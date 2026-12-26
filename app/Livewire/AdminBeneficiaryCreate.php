@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\ActivityLog;
+use App\Models\BeneficiaryPool;
+use App\Models\City;
+use App\Models\Governorate;
+use App\Services\SmsService;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+
+#[Layout('layouts.dashboard')]
+class AdminBeneficiaryCreate extends Component
+{
+    public string $fullName = '';
+    public string $phone = '';
+    public ?int $governorateId = null;
+    public ?int $cityId = null;
+    public string $address = '';
+    public int $familySize = 5;
+    public string $notes = '';
+
+    public function mount(): void
+    {
+        $this->governorateId = Governorate::query()->orderBy('sort_order')->value('id');
+        $this->cityId = $this->governorateId
+            ? City::query()->where('governorate_id', $this->governorateId)->where('is_active', true)->value('id')
+            : null;
+    }
+
+    public function updatedGovernorateId(): void
+    {
+        $this->cityId = $this->governorateId
+            ? City::query()->where('governorate_id', $this->governorateId)->where('is_active', true)->value('id')
+            : null;
+    }
+
+    public function save()
+    {
+        $this->phone = substr(preg_replace('/\D+/', '', $this->phone), 0, 10);
+
+        $this->validate([
+            'fullName' => 'required|string|max:140',
+            'phone' => 'required|digits:10',
+            'governorateId' => 'required|exists:governorates,id',
+            'cityId' => 'nullable|exists:cities,id',
+            'address' => 'required|string|max:300',
+            'familySize' => 'required|integer|min:1|max:25',
+            'notes' => 'nullable|string|max:500',
+        ], [
+            'phone.digits' => app()->getLocale() === 'ar'
+                ? 'رقم التواصل يجب أن يتكون من 10 أرقام فقط (مثل 0599123456).'
+                : 'Phone number must be exactly 10 digits.',
+        ]);
+
+        $normalized = SmsService::normalizePalestinianPhone($this->phone);
+        if (!$normalized) {
+            $this->addError('phone', app()->getLocale() === 'ar'
+                ? 'يرجى إدخال رقم جوال فلسطيني صحيح (059xxxxxxx أو 056xxxxxxx).'
+                : 'Please enter a valid Palestinian mobile number.');
+            return;
+        }
+
+        $gov = Governorate::query()->findOrFail($this->governorateId);
+        $code = 'BEN-' . strtoupper(substr($gov->code, 0, 3)) . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+
+        $ben = BeneficiaryPool::create([
+            'code' => $code,
+            'governorate_id' => $gov->id,
+            'city_id' => $this->cityId ?: $gov->cities()->value('id'),
+            'full_name_encrypted' => trim($this->fullName),
+            'phone_encrypted' => $normalized,
+            'phone_hash' => BeneficiaryPool::hashPhone($normalized),
+            'address_encrypted' => trim($this->address),
+            'family_size' => $this->familySize,
+            'benefits_count' => 0,
+            'priority_score' => 80,
+            'cooldown_days' => 0,
+            'is_verified' => true,
+            'is_active' => true,
+            'notes' => trim($this->notes) ?: null,
+        ]);
+
+        ActivityLog::record(
+            'beneficiaries',
+            'beneficiary.created',
+            "إضافة أسرة جديدة إلى سجل الأسر برمز ({$code}) في محافظة {$gov->name_ar}",
+            "Added new family ({$code}) in {$gov->name_en}",
+            $ben
+        );
+
+        session()->flash('status', app()->getLocale() === 'ar'
+            ? "تمت إضافة الأسرة ({$code}) بنجاح مع تشفير كامل لبياناتها."
+            : "Family ({$code}) added successfully with encrypted PII.");
+
+        return redirect()->route('admin.section', ['section' => 'beneficiaries']);
+    }
+
+    public function render()
+    {
+        return view('livewire.admin-beneficiary-create', [
+            'governorates' => Governorate::query()->orderBy('sort_order')->get(),
+            'cities' => $this->governorateId
+                ? City::query()->where('governorate_id', $this->governorateId)->where('is_active', true)->get()
+                : collect(),
+        ]);
+    }
+}

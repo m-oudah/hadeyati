@@ -370,7 +370,7 @@
             </a>
             <a href="{{ route('gift.checkout') }}" onclick="toggleSanadMobileMenu(false)"
                class="block px-4 py-2.5 rounded-xl text-sm font-extrabold text-center bg-sanad-gold text-white hover:bg-sanad-goldDark transition mt-2">
-                ✦ {{ __('wasanad.nav_gift') }}
+                {{ __('wasanad.nav_gift') }}
             </a>
             @auth
                 @if(auth()->user()->isAdmin())

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Services\CurrencyService;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 
@@ -34,5 +35,25 @@ class InvoiceController extends Controller
             'Content-Type' => 'text/html; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="hadeyati-invoice-' . $order->order_number . '.html"',
         ]);
+    }
+
+    public function printAdminOrder(Order $order, CurrencyService $currencyService): View
+    {
+        $order->load([
+            'items',
+            'packaging',
+            'governorate',
+            'city',
+            'pickupPoint',
+            'distributor',
+            'donor',
+            'beneficiary.governorate',
+            'batch',
+            'verification',
+        ]);
+
+        $nisRate = max(0.01, (float) $currencyService->getRate('ILS')->rate_from_usd);
+
+        return view('orders.admin-print', compact('order', 'nisRate'));
     }
 }

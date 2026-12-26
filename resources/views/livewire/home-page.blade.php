@@ -1,8 +1,23 @@
 @php $isAr = app()->getLocale() === 'ar'; @endphp
 <div>
-    <!-- Hero Section: Full-Bleed Half Photo with Diagonal Slanted Divider & Light Ornament Overlay -->
-    <section class="relative bg-gradient-to-br from-[#073832] via-[#0F6A5F] to-[#17554C] text-white border-b border-sanad-primaryDark overflow-hidden">
+    <!-- Hero Section: Auto-Rotating Button-Free Slider (Individual Gifting <-> Organization Services) -->
+    <section
+        x-data="{
+            slide: 0,
+            timer: null,
+            init() {
+                if (this.timer) clearInterval(this.timer);
+                this.timer = setInterval(() => {
+                    this.slide = (this.slide + 1) % 2;
+                }, 6000);
+            },
+            destroy() {
+                if (this.timer) clearInterval(this.timer);
+            }
+        }"
+        class="relative bg-gradient-to-br from-[#073832] via-[#0F6A5F] to-[#17554C] text-white border-b border-sanad-primaryDark overflow-hidden">
         <style>
+            [x-cloak] { display: none !important; }
             @media (min-width: 1024px) {
                 .hero-slant-rtl {
                     clip-path: polygon(0 0, 88% 0, 100% 100%, 0 100%);
@@ -20,40 +35,90 @@
         <!-- Text Content Column (Right Half in RTL / Left Half in LTR) -->
         <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
             <div class="w-full lg:w-[49%] lg:pe-8 space-y-6 reveal-up is-visible">
-                <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-sanad-gold/70 text-white text-xs font-extrabold shadow-sm">
-                    <span class="relative flex h-2.5 w-2.5">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sanad-gold opacity-80"></span>
-                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-sanad-gold"></span>
-                    </span>
-                    <span>🎁 {{ $isAr ? 'منصة العطاء والإهداء الكريم لأهلنا في غزة' : 'Dignified Giving & Gifting for Families in Gaza' }}</span>
-                </div>
 
-                <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.25] tracking-tight text-white">
-                    @if($isAr)
-                        اجعل عطاءك <span class="text-[#FFB37B]">هديةً كريمة</span>
-                        <span class="block mt-1">وسنداً خفيّاً يُسعد القلوب</span>
-                    @else
-                        Turn Your Generosity into a <span class="text-[#FFB37B]">Dignified Gift</span>
-                    @endif
-                </h1>
+                <!-- Stacked Auto-Sliding Headline, Subtitle & CTAs (Zero Layout Shift) -->
+                <div class="grid">
+                    <!-- Slide 0: Individual Gifting -->
+                    <div class="col-start-1 row-start-1 space-y-6 transition-all duration-700 ease-out"
+                         :class="slide === 0 ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 -translate-y-4 pointer-events-none'">
+                        <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-sanad-gold/70 text-white text-xs font-extrabold shadow-sm">
+                            <span class="relative flex h-2.5 w-2.5">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sanad-gold opacity-80"></span>
+                                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-sanad-gold"></span>
+                            </span>
+                            <span>🎁 {{ $isAr ? 'منصة العطاء والإهداء الكريم لأهلنا في غزة' : 'Dignified Giving & Gifting for Families in Gaza' }}</span>
+                        </div>
 
-                <p class="text-base sm:text-lg text-white/90 leading-relaxed font-medium">
-                    {{ $isAr
-                        ? 'أرسل سلة غذائية مغلفة كهدية، أو طرد رعاية للأطفال، أو أصنافاً أساسية لعائلة تعرفها في غزة — أو تبرّع بها لأسرة موثقة عبر ميزة الصدقة الخفية مع توثيق أعمى يحفظ الكرامة.'
-                        : 'Send a gift-wrapped food basket, infant care pack, or essential staples to a family you know in Gaza — or donate discreetly to a verified family with privacy-first Blind OTP proof.' }}
-                </p>
+                        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.25] tracking-tight text-white">
+                            @if($isAr)
+                                اجعل عطاءك <span class="text-[#FFB37B]">هديةً كريمة</span>
+                                <span class="block mt-1">وسنداً خفيّاً يُسعد القلوب</span>
+                            @else
+                                Turn Your Generosity into a <span class="text-[#FFB37B]">Dignified Gift</span>
+                            @endif
+                        </h1>
 
-                <!-- Primary Giving CTAs -->
-                <div class="flex flex-wrap items-center gap-3.5 pt-1">
-                    <a href="{{ route('gift.checkout', ['mode' => 'blind_pool']) }}"
-                       class="btn-shimmer px-7 py-4 rounded-2xl bg-sanad-gold text-white font-black text-sm hover:bg-sanad-goldDark hover:shadow-xl hover:shadow-sanad-gold/35 hover:-translate-y-0.5 transition duration-300 flex items-center gap-2">
-                        <span>🎁</span>
-                        <span>{{ $isAr ? 'أهدِ أسرة موثقة الآن' : 'Gift a Verified Family Now' }}</span>
-                    </a>
-                    <a href="{{ route('gifts.index') }}"
-                       class="btn-shimmer px-7 py-4 rounded-2xl bg-white/15 backdrop-blur-sm text-white border-2 border-white/40 font-extrabold text-sm hover:bg-white hover:text-sanad-primaryDark hover:shadow-lg hover:-translate-y-0.5 transition duration-300">
-                        {{ __('wasanad.hero_cta_primary') }}
-                    </a>
+                        <p class="text-base sm:text-lg text-white/90 leading-relaxed font-medium">
+                            {{ $isAr
+                                ? 'أرسل سلة غذائية مغلفة كهدية، أو طرد رعاية للأطفال، أو أصنافاً أساسية لعائلة تعرفها في غزة — أو تبرّع بها لأسرة موثقة عبر ميزة الصدقة الخفية مع توثيق أعمى يحفظ الكرامة.'
+                                : 'Send a gift-wrapped food basket, infant care pack, or essential staples to a family you know in Gaza — or donate discreetly to a verified family with privacy-first Blind OTP proof.' }}
+                        </p>
+
+                        <!-- Primary Giving CTAs -->
+                        <div class="flex flex-wrap items-center gap-3.5 pt-1">
+                            <a href="{{ route('gift.checkout', ['mode' => 'blind_pool']) }}"
+                               class="btn-shimmer px-7 py-4 rounded-2xl bg-sanad-gold text-white font-black text-sm hover:bg-sanad-goldDark hover:shadow-xl hover:shadow-sanad-gold/35 hover:-translate-y-0.5 transition duration-300 flex items-center gap-2">
+                                <span>🎁</span>
+                                <span>{{ $isAr ? 'أهدِ أسرة موثقة الآن' : 'Gift a Verified Family Now' }}</span>
+                            </a>
+                            <a href="{{ route('gifts.index') }}"
+                               class="btn-shimmer px-7 py-4 rounded-2xl bg-white/15 backdrop-blur-sm text-white border-2 border-white/40 font-extrabold text-sm hover:bg-white hover:text-sanad-primaryDark hover:shadow-lg hover:-translate-y-0.5 transition duration-300">
+                                {{ __('wasanad.hero_cta_primary') }}
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Slide 1: Organizations & Bulk Campaigns Service -->
+                    <div x-cloak
+                         class="col-start-1 row-start-1 space-y-6 transition-all duration-700 ease-out"
+                         :class="slide === 1 ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-4 pointer-events-none'">
+                        <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-sanad-gold/70 text-white text-xs font-extrabold shadow-sm">
+                            <span class="relative flex h-2.5 w-2.5">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sanad-gold opacity-80"></span>
+                                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-sanad-gold"></span>
+                            </span>
+                            <span>🏢 {{ $isAr ? 'خدمات المؤسسات والجمعيات والمبادرات الخيرية' : 'For Organizations, Charities & Initiatives' }}</span>
+                        </div>
+
+                        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.25] tracking-tight text-white">
+                            @if($isAr)
+                                نفّذ حملات <span class="text-[#FFB37B]">مؤسستك</span>
+                                <span class="block mt-1">لإغاثة أسر غزة بكرامة وشفافية</span>
+                            @else
+                                Run Your <span class="text-[#FFB37B]">Organization</span>
+                                <span class="block mt-1">Campaigns Across Gaza in Dignity</span>
+                            @endif
+                        </h2>
+
+                        <p class="text-base sm:text-lg text-white/90 leading-relaxed font-medium">
+                            {{ $isAr
+                                ? 'أدِر كشوف المستفيدين، استورد قوائم Excel وطابقها تلقائياً لمنع التكرار، وتابع توزيع الطرود عبر متاجرنا المعتمدة في محافظات غزة الخمس مع تقارير إغلاق دقيقة وتوثيق Blind OTP.'
+                                : 'Manage beneficiary lists, import and match Excel sheets automatically, track distribution across our Gaza partner stores, and export auditable Blind OTP closure reports.' }}
+                        </p>
+
+                        <!-- Organization Service CTAs -->
+                        <div class="flex flex-wrap items-center gap-3.5 pt-1">
+                            <a href="{{ route('contact') }}"
+                               class="btn-shimmer px-7 py-4 rounded-2xl bg-sanad-gold text-white font-black text-sm hover:bg-sanad-goldDark hover:shadow-xl hover:shadow-sanad-gold/35 hover:-translate-y-0.5 transition duration-300 flex items-center gap-2">
+                                <span>✉</span>
+                                <span>{{ $isAr ? 'تواصل معنا الآن' : 'Contact Us Now' }}</span>
+                            </a>
+                            <a href="{{ route('services.organizations') }}"
+                               class="btn-shimmer px-7 py-4 rounded-2xl bg-white/15 backdrop-blur-sm text-white border-2 border-white/40 font-extrabold text-sm hover:bg-white hover:text-sanad-primaryDark hover:shadow-lg hover:-translate-y-0.5 transition duration-300">
+                                {{ $isAr ? 'تعرّف على خدمات المؤسسات' : 'Explore Organization Services' }}
+                            </a>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Quick Giving Impact Counters -->
@@ -74,15 +139,23 @@
             </div>
         </div>
 
-        <!-- Full-Bleed Left-Half Photo (RTL) / Right-Half Photo (LTR) with Slanted Diagonal Divider -->
+        <!-- Full-Bleed Left-Half Photo (RTL) / Right-Half Photo (LTR) with Crossfade Slider & Slanted Divider -->
         <div class="relative h-80 sm:h-96 lg:h-auto lg:absolute lg:inset-y-0 lg:end-0 lg:w-[51%] overflow-hidden {{ $isAr ? 'hero-slant-rtl' : 'hero-slant-ltr' }}">
+            <!-- Slide 0 Photo: Gaza Delivery Courier -->
             <img src="{{ asset('images/hero-gifting.jpg') }}?v=7"
-                 onerror="this.src='{{ asset('images/hero-gifting.svg') }}'"
-                 alt="{{ $isAr ? 'عامل توصيل على دراجة كهربائية يسلّم كيس هدية مرتباً لطفل عند مدخل بيت في غزة عبر هديتي' : 'Palestinian courier on an electric bike handing a gift bag to a child at a Gaza home doorway via Hadeyati' }}"
-                 class="w-full h-full object-cover object-center">
+                 alt="{{ $isAr ? 'عامل توصيل على دراجة كهربائية يسلّم كيس مواد غذائية لطفل عند مدخل بيت في غزة عبر هديتي' : 'Palestinian courier on an electric bike handing a food bag to a child at a Gaza home doorway via Hadeyati' }}"
+                 class="absolute inset-0 w-full h-full object-cover object-center transition-all duration-1000 ease-in-out"
+                 :class="slide === 0 ? 'opacity-100 scale-100' : 'opacity-0 scale-105'">
+
+            <!-- Slide 1 Photo: Organization Distribution in Gaza -->
+            <img x-cloak
+                 src="{{ asset('images/org-packing-parcels.jpg') }}?v=4"
+                 alt="{{ $isAr ? 'منسق مؤسسة في غزة يسلم كرتونة تموينية كبيرة لمستلم من غزة بكرامة' : 'Organization coordinator in Gaza handing a large food carton to a recipient in dignity' }}"
+                 class="absolute inset-0 w-full h-full object-cover object-center transition-all duration-1000 ease-in-out"
+                 :class="slide === 1 ? 'opacity-100 scale-100' : 'opacity-0 scale-105'">
 
             <!-- Soft Edge & Bottom Tint for Blending -->
-            <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#073832]/60 via-transparent to-[#073832]/15"></div>
+            <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#073832]/60 via-transparent to-[#073832]/15 z-10"></div>
 
             <!-- Subtle Diagonal Orange Accent Line along the Slanted Divider -->
             <svg aria-hidden="true" class="hidden lg:block pointer-events-none absolute inset-0 w-full h-full z-10" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -93,10 +166,11 @@
                 @endif
             </svg>
 
-            <!-- Caption Pill on Bottom of Photo -->
+            <!-- Dynamic Caption Pill on Bottom of Photo -->
             <div class="absolute bottom-5 start-6 lg:start-14 z-20">
-                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sanad-gold/95 text-white text-xs font-extrabold shadow-lg">
-                    ✦ {{ $isAr ? 'هدية مغلّفة ببطاقة دعاء ومحبة' : 'Gift-wrapped with a personal prayer card' }}
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sanad-gold/95 text-white text-xs font-extrabold shadow-lg transition-all duration-500">
+                    <span x-show="slide === 0">{{ $isAr ? 'هدية مغلّفة ببطاقة دعاء ومحبة' : 'Gift-wrapped with a personal prayer card' }}</span>
+                    <span x-show="slide === 1" style="display: none;">{{ $isAr ? 'توزيع مؤسسي منظم يحفظ خصوصية وكرامة الأسر' : 'Organized institutional distribution in dignity' }}</span>
                 </div>
             </div>
         </div>
@@ -241,7 +315,7 @@
         <div class="mt-10 rounded-3xl bg-gradient-to-r from-[#FFF4EC] via-white to-[#E6F4F1] border-2 border-sanad-gold/45 p-7 sm:p-9 flex flex-col lg:flex-row items-center justify-between gap-6 shadow-md reveal-up">
             <div class="flex items-start gap-4 max-w-2xl">
                 <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sanad-gold to-sanad-goldDark text-white flex items-center justify-center text-2xl shadow-lg shrink-0">
-                    ✦
+                    🎁
                 </div>
                 <div class="space-y-1.5">
                     <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-sanad-gold/15 text-sanad-goldDark text-[11px] font-extrabold">
@@ -756,7 +830,7 @@
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center max-w-2xl mx-auto mb-10 reveal-up">
                 <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold border border-sanad-primary/20">
-                    ✦ {{ $isAr ? 'شركاء العطاء الميداني' : 'Solidarity Partners' }}
+                    {{ $isAr ? 'شركاء العطاء الميداني' : 'Solidarity Partners' }}
                 </span>
                 <h2 class="text-2xl sm:text-3xl font-black text-sanad-primary mt-3">
                     {{ $isAr ? 'خدمات المؤسسات والموزعين الميدانيين' : 'For Organizations & Field Distributors' }}
@@ -772,7 +846,7 @@
                     <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-sanad-gold to-sanad-primary"></div>
                     <div class="space-y-3">
                         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sanad-goldLight text-sanad-goldDark text-xs font-extrabold border border-sanad-gold/40">
-                            ✦ {{ $isAr ? 'خدمات المؤسسات والمبادرين' : 'Organizations & Initiatives' }}
+                            {{ $isAr ? 'خدمات المؤسسات والمبادرين' : 'Organizations & Initiatives' }}
                         </div>
                         <h3 class="text-xl font-black text-sanad-primary">
                             {{ $isAr ? 'حملات الكميات وتقارير الإغلاق للمؤسسات' : 'Bulk Campaigns & Closure Reports' }}
@@ -907,7 +981,7 @@
                         {{ $isAr ? 'جاهز لإرسال هديتك الكريمة وإدخال السرور اليوم؟' : 'Ready to Send Your Dignified Gift Today?' }}
                     </h3>
                     <p class="text-xs sm:text-sm text-white/85 mt-2 max-w-xl mx-auto">
-                        {{ $isAr ? 'اختر سلة أو صنفاً أساسياً وأتمّ الإهداء في 4 خطوات بسيطة مع وصل فاتورة فوري وتوثيق Blind OTP.' : 'Choose a basket or essential item and complete your gift in 4 simple steps with instant receipt and Blind OTP.' }}
+                        {{ $isAr ? 'اختر سلة أو صنفاً أساسياً وأتمّ الإهداء في 4 خطوات بسيطة مع وصل فاتورة فوري ومتابعة حالة الطلب.' : 'Choose a basket or essential item and complete your gift in 4 simple steps with instant receipt and live order tracking.' }}
                     </p>
                     <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
                         <a href="{{ route('gift.checkout', ['mode' => 'blind_pool']) }}" class="btn-shimmer px-7 py-3.5 rounded-2xl bg-sanad-gold text-white font-extrabold text-sm hover:bg-sanad-goldDark hover:shadow-lg transition">

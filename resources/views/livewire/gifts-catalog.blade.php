@@ -5,7 +5,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-6">
             <div class="max-w-2xl space-y-2.5">
                 <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 border border-sanad-gold/50 text-xs font-extrabold">
-                    ✦ {{ $isAr ? 'دليل السلال والهدايا والأصناف' : 'Complete Gifts & Baskets Catalog' }}
+                    {{ $isAr ? 'دليل السلال والهدايا والأصناف' : 'Complete Gifts & Baskets Catalog' }}
                 </span>
                 <h1 class="text-2xl sm:text-4xl font-black">
                     {{ $isAr ? 'السلال والهدايا والأصناف الأساسية' : 'Baskets, Gifts & Essential Items' }}
@@ -18,31 +18,16 @@
             </div>
             <a href="{{ route('gift.checkout', ['mode' => 'blind_pool']) }}"
                class="btn-shimmer px-6 py-3 rounded-2xl bg-sanad-gold text-white text-xs sm:text-sm font-extrabold hover:bg-sanad-goldDark transition shadow-lg">
-                ✦ {{ __('wasanad.hero_cta_blind') }}
+                {{ __('wasanad.hero_cta_blind') }}
             </a>
         </div>
     </section>
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-        <!-- Complete Filters Card (Category, Package Type, Price Range, Sort, Search — NO Governorate) -->
-        <div class="bg-white rounded-3xl border border-sanad-border p-6 shadow-md shadow-sanad-primary/5 space-y-5">
-            <!-- Category Pills -->
-            <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs font-extrabold text-sanad-primary me-1">{{ $isAr ? 'التصنيف:' : 'Category:' }}</span>
-                <button wire:click="$set('categoryId', null)"
-                        class="px-4 py-2 rounded-full text-xs font-extrabold transition {{ $categoryId === null ? 'bg-sanad-primary text-white shadow-sm' : 'bg-sanad-surface text-sanad-slate border border-sanad-border hover:border-sanad-primary' }}">
-                    {{ __('wasanad.category_all') }}
-                </button>
-                @foreach($categories as $cat)
-                    <button wire:click="$set('categoryId', {{ $cat->id }})"
-                            class="px-4 py-2 rounded-full text-xs font-extrabold transition {{ $categoryId === $cat->id ? 'bg-sanad-primary text-white shadow-sm' : 'bg-sanad-surface text-sanad-slate border border-sanad-border hover:border-sanad-primary' }}">
-                        {{ $cat->localized('name') }}
-                    </button>
-                @endforeach
-            </div>
-
+        <!-- Filters Card (Package Type, Price Range, Sort, Search) -->
+        <div class="bg-white rounded-3xl border border-sanad-border p-6 shadow-md shadow-sanad-primary/5">
             <!-- Package Type + Price Range + Sort + Search -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 pt-4 border-t border-sanad-border/80 items-center">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-center">
                 <div class="lg:col-span-3">
                     <label class="block text-[11px] font-bold text-slate-500 mb-1">{{ $isAr ? 'نوع الصنف / الباكج' : 'Package Type' }}</label>
                     <select wire:model.live="type" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2.5 text-xs font-bold text-sanad-slate focus:outline-none focus:border-sanad-primary">

@@ -1,0 +1,112 @@
+@php $isAr = app()->getLocale() === 'ar'; @endphp
+<div class="space-y-6">
+    <!-- Top Breadcrumb -->
+    <nav aria-label="Breadcrumb" class="bg-white rounded-2xl border border-sanad-border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <ol class="flex items-center gap-2 text-xs sm:text-sm font-bold">
+            <li>
+                <a href="{{ route('admin.dashboard') }}" class="text-slate-500 hover:text-sanad-primary transition">
+                    {{ $isAr ? 'لوحة مدير النظام' : 'Admin Dashboard' }}
+                </a>
+            </li>
+            <li class="text-slate-300">/</li>
+            <li>
+                <a href="{{ route('admin.section', ['section' => 'beneficiaries']) }}" class="text-slate-500 hover:text-sanad-primary transition">
+                    {{ $isAr ? 'سجل الأسر (Blind Pool)' : 'Beneficiary Pool' }}
+                </a>
+            </li>
+            <li class="text-slate-300">/</li>
+            <li class="text-sanad-primary font-black">{{ $isAr ? 'إضافة أسرة جديدة' : 'Add New Family' }}</li>
+        </ol>
+
+        <a href="{{ route('admin.section', ['section' => 'beneficiaries']) }}"
+           class="px-4 py-2 rounded-xl border border-sanad-border bg-sanad-surface text-xs font-extrabold text-sanad-slate hover:border-sanad-primary transition">
+            {{ $isAr ? '← العودة لسجل الأسر' : '← Back to Families' }}
+        </a>
+    </nav>
+
+    <!-- Add Family Form Card -->
+    <div class="bg-white rounded-3xl border border-sanad-border p-6 sm:p-8 shadow-sm max-w-3xl">
+        <div class="border-b border-sanad-border pb-4 mb-6">
+            <h1 class="text-xl font-black text-sanad-primary">
+                👨‍👩‍👧‍👦 {{ $isAr ? 'إضافة أسرة جديدة إلى سجل الأسر الموثقة' : 'Add New Verified Family' }}
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">
+                {{ $isAr ? 'تُحفظ البيانات الحساسة (الاسم، رقم التواصل، والعنوان التفصيلي) مشفّرة بالكامل، ويبدأ عدّاد عدد مرات الاستفادة من 0 لضمان عدالة التوزيع.' : 'All sensitive fields are stored encrypted and benefits counter starts at 0 for fair distribution.' }}
+            </p>
+        </div>
+
+        <form wire:submit="save" class="space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'اسم رب الأسرة / العائلة' : 'Family / Head Name' }}</label>
+                    <input type="text" wire:model="fullName"
+                           placeholder="{{ $isAr ? 'مثال: عائلة أبو محمد الكحلوت' : 'Family full name' }}"
+                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-semibold focus:outline-none focus:border-sanad-primary">
+                    @error('fullName') <span class="text-xs text-red-600 font-bold mt-1 block">{{ $message }}</span> @enderror
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'رقم التواصل (10 أرقام فقط)' : 'Contact Mobile (10 digits)' }}</label>
+                    <input type="tel" wire:model="phone" dir="ltr" inputmode="numeric" maxlength="10"
+                           placeholder="0599123456"
+                           oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)"
+                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-bold focus:outline-none focus:border-sanad-primary">
+                    @error('phone') <span class="text-xs text-red-600 font-bold mt-1 block">{{ $message }}</span> @enderror
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'المحافظة' : 'Governorate' }}</label>
+                    <select wire:model.live="governorateId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-sanad-primary">
+                        @foreach($governorates as $gov)
+                            <option value="{{ $gov->id }}">{{ $gov->localized('name') }}</option>
+                        @endforeach
+                    </select>
+                    @error('governorateId') <span class="text-xs text-red-600 font-bold mt-1 block">{{ $message }}</span> @enderror
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'المدينة / الحي (اختياري)' : 'City / Area (Optional)' }}</label>
+                    <select wire:model="cityId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-sanad-primary">
+                        <option value="">{{ $isAr ? '— اختر المدينة / الحي —' : '— Select City —' }}</option>
+                        @foreach($cities as $city)
+                            <option value="{{ $city->id }}">{{ $city->localized('name') }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'العنوان التفصيلي للأسرة (مشفّر)' : 'Detailed Family Address (Encrypted)' }}</label>
+                    <textarea wire:model="address" rows="3"
+                              placeholder="{{ $isAr ? 'الشارع، أقرب معلم معروف، تفاصيل الوصول...' : 'Street, nearest landmark, delivery directions...' }}"
+                              class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-medium focus:outline-none focus:border-sanad-primary"></textarea>
+                    @error('address') <span class="text-xs text-red-600 font-bold mt-1 block">{{ $message }}</span> @enderror
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'عدد أفراد الأسرة' : 'Family Size' }}</label>
+                    <input type="number" min="1" max="25" wire:model="familySize" dir="ltr"
+                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-bold focus:outline-none focus:border-sanad-primary">
+                    @error('familySize') <span class="text-xs text-red-600 font-bold mt-1 block">{{ $message }}</span> @enderror
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'ملاحظات إضافية (اختياري)' : 'Additional Notes (Optional)' }}</label>
+                    <input type="text" wire:model="notes"
+                           placeholder="{{ $isAr ? 'مثال: تضم أطفالاً رضع أو كبار سن...' : 'Optional notes...' }}"
+                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-medium focus:outline-none focus:border-sanad-primary">
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-sanad-border">
+                <a href="{{ route('admin.section', ['section' => 'beneficiaries']) }}"
+                   class="px-5 py-2.5 rounded-xl border border-sanad-border text-xs font-bold text-slate-600 hover:bg-sanad-surface transition">
+                    {{ $isAr ? 'إلغاء' : 'Cancel' }}
+                </a>
+                <button type="submit" wire:loading.attr="disabled"
+                        class="px-7 py-2.5 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
+                    ✓ {{ $isAr ? 'حفظ وإضافة الأسرة للسجل' : 'Save & Add Family' }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

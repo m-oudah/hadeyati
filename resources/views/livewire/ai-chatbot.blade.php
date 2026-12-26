@@ -7,8 +7,16 @@
             <!-- Header -->
             <div class="bg-gradient-to-r from-sanad-primaryDark to-sanad-primary text-white px-5 py-4 flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-lg font-black">
-                        ✦
+                    <div class="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 3v3"/>
+                            <circle cx="12" cy="2.5" r="1" fill="currentColor" stroke="none"/>
+                            <rect x="4" y="6" width="16" height="12" rx="4"/>
+                            <path d="M9 18v2l3-2"/>
+                            <circle cx="9.2" cy="11.5" r="1.2" fill="currentColor" stroke="none"/>
+                            <circle cx="14.8" cy="11.5" r="1.2" fill="currentColor" stroke="none"/>
+                            <path d="M9.5 14.8c.7.7 1.6 1 2.5 1s1.8-.3 2.5-1"/>
+                        </svg>
                     </div>
                     <div>
                         <div class="text-sm font-black leading-tight">
@@ -77,21 +85,25 @@
         </div>
     @endif
 
-    <!-- Floating Circular Chatbot Icon Button -->
+    <!-- Floating Rounded-Square AI Chat Assistant Button -->
     <button type="button" wire:click="toggle"
-            aria-label="{{ $isAr ? 'مساعد هديتي الذكي' : 'Hadeyati AI Assistant' }}"
-            title="{{ $isAr ? 'مساعد هديتي الذكي' : 'Hadeyati AI Assistant' }}"
-            class="btn-shimmer relative w-14 h-14 rounded-full bg-gradient-to-br from-sanad-primary to-sanad-primaryDark text-white shadow-xl shadow-sanad-primary/35 hover:scale-105 hover:from-sanad-gold hover:to-sanad-goldDark transition duration-300 flex items-center justify-center">
+            aria-label="{{ $isAr ? 'مساعد هديتي الذكي (AI)' : 'Hadeyati AI Assistant' }}"
+            title="{{ $isAr ? 'مساعد هديتي الذكي (AI)' : 'Hadeyati AI Assistant' }}"
+            class="btn-shimmer relative w-14 h-14 rounded-2xl bg-gradient-to-br from-sanad-primary to-sanad-primaryDark text-white shadow-xl shadow-sanad-primary/35 hover:scale-105 hover:from-sanad-gold hover:to-sanad-goldDark transition duration-300 flex items-center justify-center">
         @if(!$isOpen)
-            <span class="absolute -top-0.5 -end-0.5 flex h-3.5 w-3.5">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sanad-gold opacity-85"></span>
-                <span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-sanad-gold border-2 border-white"></span>
+            <span class="absolute -top-1 -end-1 px-1.5 py-0.5 rounded-full bg-sanad-gold border-2 border-white text-[9px] font-black leading-none text-white tracking-tight shadow-sm ltr-num">
+                AI
             </span>
-            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-                <circle cx="9.5" cy="11.5" r="0.9" fill="currentColor" stroke="none"/>
-                <circle cx="12.5" cy="11.5" r="0.9" fill="currentColor" stroke="none"/>
-                <circle cx="15.5" cy="11.5" r="0.9" fill="currentColor" stroke="none"/>
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.5v2.8"/>
+                <circle cx="12" cy="2" r="1" fill="currentColor" stroke="none"/>
+                <rect x="3.5" y="5.5" width="17" height="12" rx="4.5"/>
+                <path d="M2 10.5v2"/>
+                <path d="M22 10.5v2"/>
+                <path d="M8.5 17.5L6.5 21l4.8-3.5"/>
+                <circle cx="9.2" cy="11.2" r="1.25" fill="currentColor" stroke="none"/>
+                <circle cx="14.8" cy="11.2" r="1.25" fill="currentColor" stroke="none"/>
+                <path d="M9.6 14.4c.7.6 1.5.9 2.4.9s1.7-.3 2.4-.9"/>
             </svg>
         @else
             <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">

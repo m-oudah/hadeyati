@@ -5,7 +5,7 @@
     <div class="mb-10 p-8 rounded-3xl bg-gradient-to-r from-sanad-primary via-sanad-primaryDark to-sanad-emerald text-white shadow-xl shadow-sanad-primary/15 relative overflow-hidden">
         <div class="relative z-10 max-w-2xl">
             <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-extrabold">
-                ✦ {{ $isAr ? 'فريق هديتي في خدمتك' : 'Hadeyati Support Team' }}
+                {{ $isAr ? 'فريق هديتي في خدمتك' : 'Hadeyati Support Team' }}
             </span>
             <h1 class="text-2xl sm:text-4xl font-black mt-3">
                 {{ $isAr ? 'تواصل معنا' : 'Contact Us' }}
@@ -43,7 +43,7 @@
                 </div>
 
                 <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-sanad-goldLight/60 border border-sanad-gold/40">
-                    <span class="w-10 h-10 rounded-xl bg-sanad-gold text-white flex items-center justify-center font-black shrink-0">✦</span>
+                    <span class="w-10 h-10 rounded-xl bg-sanad-gold text-white flex items-center justify-center font-black shrink-0">📍</span>
                     <div>
                         <div class="text-xs font-bold text-sanad-primary">{{ $isAr ? 'نطاق التغطية' : 'Coverage' }}</div>
                         <div class="text-xs font-semibold text-slate-600 mt-0.5 leading-relaxed">

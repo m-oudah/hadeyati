@@ -22,6 +22,15 @@
                         ? 'تم تثبيت السعر وإصدار رمز التحقق الأعمى (Blind OTP) وإرساله بسرية للمستفيد. فيما يلي كامل تفاصيل الشراء والفاتورة:'
                         : 'Price snapshot locked and private Blind OTP dispatched securely to the recipient. Full purchase details & invoice below:' }}
                 </p>
+                @if($invoiceEmailed && $completedOrder->donor_email)
+                    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sanad-emeraldLight border border-sanad-emerald/35 text-sanad-emeraldDark text-xs font-extrabold">
+                        <span>✉</span>
+                        <span>
+                            {{ $isAr ? 'تم إرسال نسخة من الفاتورة إلى بريدك الإلكتروني:' : 'A copy of your invoice has been emailed to:' }}
+                            <span class="ltr-num font-black">{{ $completedOrder->donor_email }}</span>
+                        </span>
+                    </div>
+                @endif
             </div>
 
             <!-- Two-Column Details: Purchase Info + Gifted Person Info -->
@@ -253,7 +262,6 @@
             <!-- Optional Buyer Account Prompt (Guest Checkout Always Allowed) -->
             <div class="mb-6 rounded-2xl bg-sanad-goldLight/80 border border-sanad-gold/45 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
                 <div class="font-bold text-sanad-primary flex items-center gap-2">
-                    <span>✦</span>
                     <span>
                         {{ app()->getLocale() === 'ar'
                             ? 'هل تنوي الشراء أكثر من مرة؟ يمكنك تسجيل الدخول اختيارياً لحفظ مشترياتك وتتبعها وسجل المستفيدين (أو أكمل كضيف مباشرة).'
@@ -463,7 +471,7 @@
                                 <label class="cursor-pointer rounded-2xl p-4 border-2 transition duration-200 {{ $fulfillmentMode === 'blind_pool' ? 'border-sanad-gold bg-sanad-goldLight shadow-sm' : 'border-sanad-border hover:border-sanad-gold/60' }}">
                                     <input type="radio" wire:model.live="fulfillmentMode" value="blind_pool" class="sr-only">
                                     <div class="font-extrabold text-sm text-sanad-primary">
-                                        ✦ {{ __('wasanad.hero_cta_blind') }}
+                                        {{ __('wasanad.hero_cta_blind') }}
                                     </div>
                                     <p class="text-xs text-slate-600 mt-1 leading-relaxed">
                                         {{ app()->getLocale() === 'ar' ? 'إسناد تلقائي لأسرة موثقة مع فصل تام للبيانات ومنع تكرار الإسناد.' : 'Auto-matched with a verified family with full privacy & cooldown.' }}
@@ -496,7 +504,7 @@
                                 </div>
                             @else
                                 <div class="rounded-2xl bg-sanad-goldLight border border-sanad-gold/50 p-5 text-xs text-sanad-slate leading-relaxed space-y-2">
-                                    <div class="font-extrabold text-sanad-primary">✦ {{ __('wasanad.blind_pool_title') }}</div>
+                                    <div class="font-extrabold text-sanad-primary">{{ __('wasanad.blind_pool_title') }}</div>
                                     <p>{{ __('wasanad.blind_pool_desc') }}</p>
                                     <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/80 border border-sanad-gold/40 text-[11px] font-extrabold text-sanad-primary">
                                         ✓ {{ app()->getLocale() === 'ar' ? 'سيتم تخطي خطوة عنوان التسليم تلقائياً وتوكل مهمة التوجيه لإدارة المنصة.' : 'Delivery address step is automatically skipped — platform administration assigns the family & address.' }}
@@ -596,7 +604,7 @@
                             </div>
 
                             <label class="flex items-center gap-3 p-4 rounded-2xl bg-sanad-surface border border-sanad-border cursor-pointer hover:border-sanad-emerald transition">
-                                <input type="checkbox" wire:model="hideSender" class="w-4 h-4 rounded border-sanad-border text-sanad-emerald focus:ring-sanad-emerald">
+                                <input type="checkbox" wire:model.live="hideSender" class="w-4 h-4 rounded border-sanad-border text-sanad-emerald focus:ring-sanad-emerald">
                                 <div>
                                     <div class="text-sm font-extrabold text-sanad-primary">
                                         {{ app()->getLocale() === 'ar' ? 'إخفاء اسم المرسل عن المستفيد (صدقة خفية)' : 'Hide my name from the recipient (Discreet gift)' }}
@@ -606,6 +614,18 @@
                                     </div>
                                 </div>
                             </label>
+
+                            @if(!$hideSender)
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">
+                                        {{ app()->getLocale() === 'ar' ? 'اسم المانح ليظهر على بطاقة الإهداء (اختياري)' : 'Donor Name on Gift Card (Optional)' }}
+                                    </label>
+                                    <input type="text" wire:model="donorName"
+                                           placeholder="{{ app()->getLocale() === 'ar' ? 'مثال: أخوكم أبو محمد (اتركه فارغاً إن شئت)' : 'Optional donor name...' }}"
+                                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-3 text-sm font-semibold focus:outline-none focus:border-sanad-primary focus:ring-2 focus:ring-sanad-primary/15">
+                                    @error('donorName') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
+                                </div>
+                            @endif
                         </div>
 
                     {{-- ==================== STEP 5: PAYMENT (STRIPE OR JAWWAL PAY) & CONFIRM ==================== --}}
@@ -618,27 +638,14 @@
                                 </h2>
                             </div>
 
-                            <!-- Donor Contact for Receipt -->
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'اسم المانح' : 'Your Name' }}</label>
-                                    <input type="text" wire:model="donorName" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-semibold">
-                                    @error('donorName') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'البريد الإلكتروني للإيصال' : 'Receipt Email' }}</label>
-                                    <input type="email" wire:model="donorEmail" dir="ltr" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-semibold">
-                                    @error('donorEmail') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'عملة الدفع' : 'Currency' }}</label>
-                                    <select wire:model.live="currency" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-extrabold">
-                                        <option value="ILS">ILS (₪)</option>
-                                        <option value="USD">USD ($)</option>
-                                        <option value="EUR">EUR (€)</option>
-                                        <option value="JOD">JOD (د.أ)</option>
-                                    </select>
-                                </div>
+                            <!-- Optional Receipt Email (Single Currency Platform: ILS ₪) -->
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 mb-1.5">
+                                    {{ app()->getLocale() === 'ar' ? 'البريد الإلكتروني لاستلام نسخة الفاتورة (اختياري)' : 'Receipt Email for Invoice Copy (Optional)' }}
+                                </label>
+                                <input type="email" wire:model="donorEmail" dir="ltr" placeholder="name@example.com"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-semibold focus:outline-none focus:border-sanad-primary focus:ring-2 focus:ring-sanad-primary/15">
+                                @error('donorEmail') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
                             </div>
 
                             <!-- Payment Method Cards: Stripe OR Jawwal Pay -->
@@ -646,6 +653,7 @@
                                 <label class="block text-xs font-extrabold text-sanad-primary mb-2.5">
                                     {{ app()->getLocale() === 'ar' ? 'اختر طريقة الدفع:' : 'Select Payment Method:' }}
                                 </label>
+                                @error('paymentGateway') <span class="text-xs text-red-600 font-bold mb-2 block">{{ $message }}</span> @enderror
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <!-- Bank Card (Stripe) with Visa, Mastercard, Amex & Apple Pay Icons -->
                                     <label class="cursor-pointer rounded-2xl p-5 border-2 transition duration-200 {{ $paymentGateway === 'stripe' ? 'border-sanad-primary bg-sanad-primaryLight/45 shadow-md' : 'border-sanad-border hover:border-sanad-primary/50' }}">
@@ -733,7 +741,7 @@
                                         </div>
                                         <button type="button" wire:click="fillTestStripeCard"
                                                 class="px-3 py-1.5 rounded-xl bg-white border border-sanad-primary/30 text-[11px] font-extrabold text-sanad-primary hover:bg-sanad-primary hover:text-white transition">
-                                            ✦ {{ app()->getLocale() === 'ar' ? 'تعبئة بطاقة تجريبية (4242)' : 'Fill Test Card (4242)' }}
+                                            {{ app()->getLocale() === 'ar' ? 'تعبئة بطاقة تجريبية (4242)' : 'Fill Test Card (4242)' }}
                                         </button>
                                     </div>
 
@@ -880,9 +888,13 @@
                             <button type="button" wire:click="submitOrder" wire:loading.attr="disabled"
                                     class="btn-shimmer px-8 py-3.5 rounded-2xl bg-gradient-to-r from-sanad-emerald to-sanad-primary text-white text-sm font-black hover:shadow-xl hover:shadow-sanad-emerald/30 hover:-translate-y-0.5 transition duration-300">
                                 <span wire:loading.remove>
-                                    {{ $paymentGateway === 'jawwal_pay'
-                                        ? (app()->getLocale() === 'ar' ? 'تأكيد الدفع عبر جوال بي' : 'Confirm with Jawwal Pay')
-                                        : (app()->getLocale() === 'ar' ? 'تأكيد الدفع بالبطاقة (Stripe)' : 'Confirm Card Payment (Stripe)') }}
+                                    @if($paymentGateway === 'jawwal_pay')
+                                        {{ app()->getLocale() === 'ar' ? 'تأكيد الدفع عبر جوال بي' : 'Confirm with Jawwal Pay' }}
+                                    @elseif($paymentGateway === 'stripe')
+                                        {{ app()->getLocale() === 'ar' ? 'تأكيد الدفع بالبطاقة (Stripe)' : 'Confirm Card Payment (Stripe)' }}
+                                    @else
+                                        {{ app()->getLocale() === 'ar' ? 'تأكيد الدفع' : 'Confirm Payment' }}
+                                    @endif
                                 </span>
                                 <span wire:loading>{{ app()->getLocale() === 'ar' ? 'جاري التثبيت...' : 'Processing...' }}</span>
                             </button>

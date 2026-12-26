@@ -39,7 +39,25 @@
         .btn { padding: 10px 20px; border-radius: 12px; border: none; font-family: 'Cairo', sans-serif; font-weight: 800; font-size: 13px; cursor: pointer; text-decoration: none; }
         .btn-primary { background: #0F6A5F; color: #FFFFFF; }
         .btn-orange { background: #EA7226; color: #FFFFFF; }
-        @media print { .actions { display: none; } body { background: #FFFFFF; padding: 0; } .invoice-box { box-shadow: none; border: none; } }
+        @page {
+            size: A4;
+            margin: 0;
+        }
+        @media print {
+            html, body {
+                background: #FFFFFF;
+                margin: 0;
+                padding: 12mm;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .actions { display: none !important; }
+            .invoice-box {
+                box-shadow: none;
+                border: 1px solid #E2E8F0;
+                max-width: 100%;
+            }
+        }
     </style>
 </head>
 <body>

@@ -51,6 +51,8 @@
     <style>
         *, *::before, *::after { font-family: 'Cairo', sans-serif; }
         .ltr-num { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+        td.ltr-num, th.ltr-num { display: table-cell; }
+        [x-cloak] { display: none !important; }
     </style>
     @livewireStyles
 </head>
@@ -75,55 +77,94 @@
                 <x-brand-logo variant="dark" size="sm" />
             </div>
 
-            <!-- Role Info Card -->
-            <div class="px-5 py-4 border-b border-white/10 bg-black/15">
-                <div class="text-xs font-extrabold truncate">{{ $user?->organization_name ?? $user?->name }}</div>
-                <div class="text-[11px] text-white/70 truncate ltr-num">{{ $user?->email }}</div>
-                @if($user?->governorate)
-                    <div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sanad-emerald/30 border border-sanad-emerald/50 text-[10px] font-bold">
-                        ● {{ $user->governorate->localized('name') }}
-                    </div>
-                @endif
-            </div>
-
             <!-- Role-Specific Navigation -->
             <nav class="p-4 flex-1 space-y-1 text-sm font-bold overflow-y-auto">
                 @if($user?->isAdmin())
                     @php
-                        $currentAdminSection = request()->routeIs('admin.*') ? (request()->route('section') ?? 'overview') : null;
-                        $adminLinks = [
-                            ['section' => 'overview',      'icon' => '◈', 'label' => $isAr ? 'نظرة عامة' : 'Overview'],
-                            ['section' => 'baskets',       'icon' => '🎁', 'label' => $isAr ? 'إدارة السلال' : 'Manage Baskets'],
-                            ['section' => 'catalog',       'icon' => '📦', 'label' => $isAr ? 'إدارة الأصناف' : 'Manage Items'],
-                            ['section' => 'pricing',       'icon' => '₪', 'label' => $isAr ? 'تسعيرة المحافظات' : 'Delivery Pricing'],
-                            ['section' => 'beneficiaries', 'icon' => '✦', 'label' => $isAr ? 'سجل الأسر (Blind Pool)' : 'Beneficiary Pool'],
-                            ['section' => 'orders',        'icon' => '✓', 'label' => $isAr ? 'الطلبات والاستثناءات' : 'Orders & Exceptions'],
-                            ['section' => 'sms-settings',  'icon' => '⚙', 'label' => $isAr ? 'قوالب SMS والإعدادات' : 'SMS & Settings'],
-                            ['section' => 'contacts',      'icon' => '✉', 'label' => $isAr ? 'رسائل التواصل' : 'Contact Messages'],
-                            ['section' => 'backups',       'icon' => '🗄', 'label' => $isAr ? 'النسخ الاحتياطي' : 'Database Backups'],
+                        $currentAdminSection = match(true) {
+                            request()->routeIs('admin.orders.show') => 'orders',
+                            request()->routeIs('admin.beneficiaries.create') => 'beneficiaries',
+                            request()->routeIs('admin.*') => (request()->route('section') ?? 'overview'),
+                            default => null,
+                        };
+                        $undeliveredOrdersBadge = \App\Models\Order::query()
+                            ->where('payment_status', 'paid')
+                            ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
+                            ->count();
+                        $undeliveredBlindBadge = \App\Models\Order::query()
+                            ->where('payment_status', 'paid')
+                            ->where('fulfillment_mode', 'blind_pool')
+                            ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
+                            ->count();
+
+                        $adminLinkGroups = [
+                            [
+                                'title' => null,
+                                'links' => [
+                                    ['section' => 'overview', 'icon' => '⌂', 'label' => $isAr ? 'الرئيسية' : 'Home', 'badge' => 0],
+                                ],
+                            ],
+                            [
+                                'title' => $isAr ? 'الطلبات والمستفيدون' : 'Orders & Beneficiaries',
+                                'links' => [
+                                    ['section' => 'orders',        'icon' => '✓',  'label' => $isAr ? 'الطلبات' : 'Orders', 'badge' => $undeliveredOrdersBadge],
+                                    ['section' => 'blind-orders',  'icon' => '🤲', 'label' => $isAr ? 'طلبات لا أعرف عائلة' : 'Blind Pool Orders', 'badge' => $undeliveredBlindBadge],
+                                    ['section' => 'beneficiaries', 'icon' => '👨‍👩‍👧‍👦', 'label' => $isAr ? 'سجل الأسر (Blind Pool)' : 'Beneficiary Pool', 'badge' => 0],
+                                ],
+                            ],
+                            [
+                                'title' => $isAr ? 'المتجر والتسعير' : 'Catalog & Pricing',
+                                'links' => [
+                                    ['section' => 'baskets', 'icon' => '🎁', 'label' => $isAr ? 'إدارة السلال' : 'Manage Baskets', 'badge' => 0],
+                                    ['section' => 'catalog', 'icon' => '📦', 'label' => $isAr ? 'إدارة الأصناف' : 'Manage Items', 'badge' => 0],
+                                    ['section' => 'pricing', 'icon' => '₪',  'label' => $isAr ? 'تسعيرة المحافظات' : 'Delivery Pricing', 'badge' => 0],
+                                ],
+                            ],
+                            [
+                                'title' => $isAr ? 'المستخدمون والتواصل' : 'Users & Support',
+                                'links' => [
+                                    ['section' => 'users',    'icon' => '👥', 'label' => $isAr ? 'حسابات وصلاحيات المستخدمين' : 'Users & Permissions', 'badge' => 0],
+                                    ['section' => 'contacts', 'icon' => '✉',  'label' => $isAr ? 'رسائل التواصل' : 'Contact Messages', 'badge' => 0],
+                                ],
+                            ],
+                            [
+                                'title' => $isAr ? 'النظام والرقابة' : 'System & Governance',
+                                'links' => [
+                                    ['section' => 'sms-settings',  'icon' => '⚙',  'label' => $isAr ? 'قوالب SMS والإعدادات' : 'SMS & Settings', 'badge' => 0],
+                                    ['section' => 'activity-logs', 'icon' => '📜', 'label' => $isAr ? 'سجل الحركات' : 'Activity Logs', 'badge' => 0],
+                                    ['section' => 'backups',       'icon' => '🗄', 'label' => $isAr ? 'النسخ الاحتياطي' : 'Database Backups', 'badge' => 0],
+                                ],
+                            ],
                         ];
                     @endphp
-                    @foreach($adminLinks as $link)
-                        @php
-                            $href = $link['section'] === 'overview'
-                                ? route('admin.dashboard')
-                                : route('admin.section', ['section' => $link['section']]);
-                            $isActive = $currentAdminSection === $link['section'];
-                        @endphp
-                        <a href="{{ $href }}" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl transition {{ $isActive ? 'bg-white text-sanad-primaryDark shadow-sm' : 'text-white/85 hover:bg-white/10' }}">
-                            <span class="w-5 text-center">{{ $link['icon'] }}</span>
-                            <span>{{ $link['label'] }}</span>
-                        </a>
+                    @foreach($adminLinkGroups as $groupIndex => $group)
+                        <div class="{{ $groupIndex > 0 ? 'pt-3 mt-2 border-t border-white/10' : '' }} space-y-1">
+                            @if(!empty($group['title']))
+                                <div class="px-3.5 pb-1 text-[10px] font-black uppercase tracking-wider text-sanad-goldLight/80">
+                                    {{ $group['title'] }}
+                                </div>
+                            @endif
+                            @foreach($group['links'] as $link)
+                                @php
+                                    $href = $link['section'] === 'overview'
+                                        ? route('admin.dashboard')
+                                        : route('admin.section', ['section' => $link['section']]);
+                                    $isActive = $currentAdminSection === $link['section'];
+                                @endphp
+                                <a href="{{ $href }}" class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl transition {{ $isActive ? 'bg-white text-sanad-primaryDark shadow-sm' : 'text-white/85 hover:bg-white/10' }}">
+                                    <span class="flex items-center gap-2.5 min-w-0">
+                                        <span class="w-5 text-center shrink-0">{{ $link['icon'] }}</span>
+                                        <span class="truncate">{{ $link['label'] }}</span>
+                                    </span>
+                                    @if(($link['badge'] ?? 0) > 0)
+                                        <span class="px-2 py-0.5 rounded-full text-[11px] font-black ltr-num shrink-0 bg-sanad-gold text-white shadow-sm">
+                                            {{ $link['badge'] }}
+                                        </span>
+                                    @endif
+                                </a>
+                            @endforeach
+                        </div>
                     @endforeach
-
-                    <div class="pt-3 mt-3 border-t border-white/10 space-y-1">
-                        <a href="{{ route('organization.dashboard') }}" class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs {{ request()->routeIs('organization.*') ? 'bg-white text-sanad-primaryDark shadow-sm' : 'text-white/75 hover:bg-white/10' }}">
-                            <span>▤</span><span>{{ $isAr ? 'بوابة المؤسسات' : 'Organizations View' }}</span>
-                        </a>
-                        <a href="{{ route('distributor.portal') }}" class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs {{ request()->routeIs('distributor.*') ? 'bg-white text-sanad-primaryDark shadow-sm' : 'text-white/75 hover:bg-white/10' }}">
-                            <span>✓</span><span>{{ $isAr ? 'بوابة الموزع الميداني' : 'Distributor View' }}</span>
-                        </a>
-                    </div>
                 @elseif($user?->isOrganization())
                     <a href="{{ route('organization.campaigns.create') }}" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl {{ request()->routeIs('organization.campaigns.create') ? 'bg-sanad-gold text-white shadow-sm' : 'bg-sanad-gold/20 text-sanad-goldLight hover:bg-sanad-gold hover:text-white transition' }}">
                         <span>+</span><span>{{ $isAr ? 'إنشاء حملة جديدة' : 'Create Campaign' }}</span>
@@ -135,7 +176,7 @@
                         <span>✓</span><span>{{ $isAr ? 'المستفيدين وسجل الاستفادة' : 'Beneficiaries & History' }}</span>
                     </a>
                     <a href="{{ route('organization.dashboard', ['tab' => 'candidates']) }}" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl {{ request()->routeIs('organization.dashboard') && request('tab') === 'candidates' ? 'bg-white text-sanad-primaryDark shadow-sm' : 'text-white/85 hover:bg-white/10' }}">
-                        <span>✦</span><span>{{ $isAr ? 'مرشحين للاستفادة' : 'Candidates' }}</span>
+                        <span>👤</span><span>{{ $isAr ? 'مرشحين للاستفادة' : 'Candidates' }}</span>
                     </a>
                 @elseif($user?->isDistributor())
                     <a href="{{ route('distributor.portal') }}" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-white text-sanad-primaryDark shadow-sm">
@@ -176,13 +217,52 @@
                         {{ $isAr ? 'مساحة عمل مخصصة بصلاحيات دورك — هديتي' : 'Dedicated role-based workspace — Hadeyati' }}
                     </p>
                 </div>
-                <div class="flex items-center gap-2 text-xs">
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button type="submit" class="px-4 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 hover:bg-red-600 hover:text-white font-extrabold transition">
-                            {{ $isAr ? 'تسجيل الخروج' : 'Sign Out' }}
-                        </button>
-                    </form>
+                <div class="relative" x-data="{ open: false }" @click.outside="open = false">
+                    <button type="button" @click="open = !open"
+                            class="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-sanad-surface border border-sanad-border hover:border-sanad-primary transition shadow-sm">
+                        <span class="w-8 h-8 rounded-xl bg-sanad-primary text-white flex items-center justify-center text-xs font-black shrink-0">
+                            {{ mb_substr($user?->name ?? 'U', 0, 1) }}
+                        </span>
+                        <span class="text-start hidden sm:block">
+                            <span class="block text-xs font-extrabold text-sanad-primary leading-tight max-w-[160px] truncate">
+                                {{ $user?->organization_name ?? $user?->name }}
+                            </span>
+                            <span class="block text-[10px] text-slate-500 font-semibold ltr-num max-w-[160px] truncate">
+                                {{ $user?->email }}
+                            </span>
+                        </span>
+                        <svg class="w-4 h-4 text-slate-500 transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+
+                    <div x-show="open" x-cloak
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                         x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 scale-100"
+                         x-transition:leave-end="opacity-0 scale-95"
+                         class="absolute {{ $isAr ? 'left-0' : 'right-0' }} mt-2 w-56 rounded-2xl bg-white border border-sanad-border shadow-xl py-2 z-50">
+                        <div class="px-4 py-2.5 border-b border-sanad-border sm:hidden">
+                            <div class="text-xs font-extrabold text-sanad-primary truncate">{{ $user?->organization_name ?? $user?->name }}</div>
+                            <div class="text-[11px] text-slate-500 truncate ltr-num">{{ $user?->email }}</div>
+                        </div>
+                        <a href="{{ route('profile.edit') }}"
+                           class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-extrabold text-sanad-slate hover:bg-sanad-primaryLight hover:text-sanad-primary transition">
+                            <span>👤</span>
+                            <span>{{ $isAr ? 'الملف الشخصي' : 'My Profile' }}</span>
+                        </a>
+                        <div class="my-1 border-t border-sanad-border"></div>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit"
+                                    class="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-extrabold text-red-600 hover:bg-red-50 transition text-start">
+                                <span>↪</span>
+                                <span>{{ $isAr ? 'تسجيل الخروج' : 'Sign Out' }}</span>
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </header>
 

@@ -16,7 +16,7 @@
             </a>
             <a href="{{ route('organization.dashboard', ['tab' => 'candidates']) }}"
                class="px-4 py-2 rounded-xl text-xs font-extrabold transition {{ $activeTab === 'candidates' ? 'bg-sanad-gold text-white shadow-sm' : 'text-slate-600 hover:bg-sanad-surface' }}">
-                ✦ {{ $isAr ? 'مرشحين' : 'Candidates' }} ({{ $kpis['candidates_count'] }})
+                {{ $isAr ? 'مرشحين' : 'Candidates' }} ({{ $kpis['candidates_count'] }})
             </a>
         </div>
         <a href="{{ route('organization.campaigns.create') }}"
@@ -51,7 +51,7 @@
             <!-- Direct Bulk Campaign -->
             <div class="bg-white rounded-2xl border border-sanad-border p-6 space-y-4">
                 <h2 class="text-sm font-black text-sanad-primary">
-                    ✦ {{ $isAr ? 'طلب كميات مباشر (عبر سجل الأسر الموثقة)' : 'Direct Bulk Campaign (Blind Pool)' }}
+                    {{ $isAr ? 'طلب كميات مباشر (عبر سجل الأسر الموثقة)' : 'Direct Bulk Campaign (Blind Pool)' }}
                 </h2>
                 <form method="POST" action="{{ route('organization.bulk') }}" class="space-y-3">
                     @csrf
@@ -246,7 +246,7 @@
         <div class="bg-white rounded-2xl border border-sanad-gold/50 p-6 space-y-4 shadow-sm">
             <div>
                 <h2 class="text-sm font-black text-sanad-primary">
-                    ✦ {{ $isAr ? 'طرح مرشح جديد للاستفادة' : 'Nominate New Candidate for Benefit' }}
+                    {{ $isAr ? 'طرح مرشح جديد للاستفادة' : 'Nominate New Candidate for Benefit' }}
                 </h2>
                 <p class="text-xs text-slate-500 mt-0.5">
                     {{ $isAr ? 'أضف بيانات الشخص أو الأسرة المطروحة للاستفادة الجديدة (تُحفظ البيانات الحساسة مشفّرة بالكامل).' : 'Add a person or family proposed for a new benefit (PII stored encrypted).' }}

@@ -21,6 +21,7 @@ class BeneficiaryPool extends Model
         'national_id_encrypted',
         'address_encrypted',
         'family_size',
+        'benefits_count',
         'priority_score',
         'last_served_at',
         'cooldown_days',
@@ -46,6 +47,7 @@ class BeneficiaryPool extends Model
         'is_verified' => 'boolean',
         'is_active' => 'boolean',
         'family_size' => 'integer',
+        'benefits_count' => 'integer',
         'priority_score' => 'integer',
         'cooldown_days' => 'integer',
     ];
@@ -65,27 +67,23 @@ class BeneficiaryPool extends Model
         return $this->hasMany(Order::class, 'beneficiary_pool_id');
     }
 
+    /**
+     * Fairness-based eligibility ordered by fewest benefits_count first (no cooldown blocking).
+     */
     public function scopeEligibleForGovernorate(Builder $query, int $governorateId): Builder
     {
         return $query
             ->where('governorate_id', $governorateId)
             ->where('is_verified', true)
             ->where('is_active', true)
-            ->where(function (Builder $q) {
-                $q->whereNull('last_served_at')
-                    ->orWhereRaw('DATE_ADD(last_served_at, INTERVAL cooldown_days DAY) <= ?', [now()]);
-            })
+            ->orderBy('benefits_count', 'asc')
             ->orderByDesc('priority_score')
             ->orderByRaw('last_served_at IS NOT NULL, last_served_at ASC');
     }
 
     public function isInCooldown(): bool
     {
-        if (!$this->last_served_at) {
-            return false;
-        }
-
-        return $this->last_served_at->copy()->addDays($this->cooldown_days)->isFuture();
+        return false;
     }
 
     public static function hashPhone(string $normalizedPhone): string

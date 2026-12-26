@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\ActivityLog;
 use App\Models\BasketItem;
 use App\Models\BeneficiaryPool;
 use App\Models\Category;
@@ -21,19 +22,25 @@ use App\Services\DatabaseBackupService;
 use App\Services\OrdersCounterService;
 use App\Services\SmsService;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use Livewire\WithPagination;
 
 #[Layout('layouts.dashboard')]
 class AdminDashboard extends Component
 {
-    use WithFileUploads;
+    use WithFileUploads, WithPagination;
     public string $activeTab = 'overview'; // overview | baskets | catalog | pricing | beneficiaries | orders | sms-settings | contacts | backups
     public bool $showCounterGlobally = true;
     public ?string $notice = null;
     public string $backupNote = '';
+    public string $logSearch = '';
+    public string $logCategory = 'all';
+    public string $logRole = 'all';
 
     // Basket Management Filters & Popup Modal
     public bool $showBasketModal = false;
@@ -71,22 +78,55 @@ class AdminDashboard extends Component
     // Inline Governorate Fee Edits: [gov_id => fee]
     public array $govFeeEdits = [];
 
-    // New Beneficiary Pool Form
+    // Beneficiary Pool Table Filters, Sort & Bulk Status
+    public string $benSearch = '';
+    public ?int $benFilterGovernorateId = null;
+    public string $benFilterStatus = 'all'; // all | active | paused
+    public string $benSortBy = 'least_benefited'; // least_benefited | most_benefited | newest | largest_family
+    public array $selectedBeneficiaryIds = [];
+    public string $bulkBenStatus = '';
+
+    // Legacy Beneficiary Pool Form fields (kept for compatibility)
     public string $benName = '';
     public string $benPhone = '';
     public ?int $benGovernorateId = null;
     public int $benFamilySize = 5;
-    public int $benCooldownDays = 14;
+    public int $benCooldownDays = 0;
 
-    // Order Assignment, Details Modal & Exception Reason
+    // Order Assignment, Blind Family Assignment, Filters & Exception Reason
     public array $orderDistributor = [];
+    public array $orderBeneficiary = [];
     public array $exceptionReasons = [];
     public ?int $viewingOrderId = null;
+    public string $orderSearch = '';
+    public string $orderFilterStatus = 'all'; // all | pending | with_distributor | delivered
+    public ?int $orderFilterGovernorateId = null;
+    public string $orderSortBy = 'newest'; // newest | oldest | total_desc | total_asc
+    public array $selectedOrderIds = [];
+    public string $bulkOrderStatus = '';
+    public ?int $bulkDistributorId = null;
 
     // SMS Template Edit
     public array $smsBodiesAr = [];
     public int $otpMaxAttempts = 5;
     public int $defaultCooldownDays = 14;
+
+    // Users & Permissions Management
+    public string $userSearch = '';
+    public string $userFilterRole = 'all'; // all | admin | organization | distributor | customer
+    public string $userFilterStatus = 'all'; // all | active | inactive
+    public array $selectedUserIds = [];
+    public string $bulkUserStatus = '';
+    public bool $showUserModal = false;
+    public ?int $editingUserId = null;
+    public string $userName = '';
+    public string $userEmail = '';
+    public string $userPassword = '';
+    public string $userRole = User::ROLE_DISTRIBUTOR;
+    public string $userPhone = '';
+    public string $userOrgName = '';
+    public ?int $userGovernorateId = null;
+    public bool $userIsActive = true;
 
     protected function nisRate(): float
     {
@@ -95,7 +135,7 @@ class AdminDashboard extends Component
 
     public function mount(string $section = 'overview'): void
     {
-        $allowed = ['overview', 'baskets', 'catalog', 'pricing', 'beneficiaries', 'orders', 'sms-settings', 'contacts', 'backups'];
+        $allowed = ['overview', 'baskets', 'catalog', 'pricing', 'beneficiaries', 'orders', 'blind-orders', 'users', 'sms-settings', 'contacts', 'backups', 'activity-logs'];
         $this->activeTab = in_array($section, $allowed, true) ? $section : 'overview';
 
         $this->showCounterGlobally = (bool) Setting::getValue('show_orders_counter_globally', true);
@@ -320,6 +360,13 @@ class AdminDashboard extends Component
         }
 
         $wasEdit = $this->editingBasketId !== null;
+        ActivityLog::record(
+            'baskets',
+            $wasEdit ? 'basket.updated' : 'basket.created',
+            $wasEdit ? "تعديل بيانات السلة ({$basket->name_ar})" : "إنشاء سلة جديدة ({$basket->name_ar})",
+            $wasEdit ? "Updated basket ({$basket->name_en})" : "Created basket ({$basket->name_en})",
+            $basket
+        );
         $this->resetBasketForm();
         $this->showBasketModal = false;
         $this->notice = $wasEdit
@@ -478,6 +525,7 @@ class AdminDashboard extends Component
         $this->resetSingleItemForm();
         $this->showItemModal = false;
         $this->notice = $msg;
+        ActivityLog::record('items', 'item.saved', $msg, $msg, $item);
     }
 
     public function toggleItemAvailability(int $itemId): void
@@ -494,6 +542,7 @@ class AdminDashboard extends Component
         $item = Item::query()->where('type', 'single_item')->findOrFail($itemId);
         $name = $item->name_ar;
         $item->delete();
+        ActivityLog::record('items', 'item.deleted', "حذف الصنف الفردي ({$name})", "Deleted item ({$name})");
         $this->notice = app()->getLocale() === 'ar'
             ? "تم حذف الصنف ({$name}) بنجاح."
             : "Deleted item ({$name}).";
@@ -554,6 +603,97 @@ class AdminDashboard extends Component
         $ben->update(['is_active' => !$ben->is_active]);
     }
 
+    public function updatedOrderSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedOrderFilterStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedOrderFilterGovernorateId(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedOrderSortBy(): void
+    {
+        $this->resetPage();
+    }
+
+    public function resetOrderFilters(): void
+    {
+        $this->orderSearch = '';
+        $this->orderFilterStatus = 'all';
+        $this->orderFilterGovernorateId = null;
+        $this->orderSortBy = 'newest';
+        $this->selectedOrderIds = [];
+        $this->resetPage();
+    }
+
+    public function toggleSelectPageOrders(array $pageIds): void
+    {
+        $pageIds = array_map('intval', $pageIds);
+        $current = array_map('intval', $this->selectedOrderIds);
+        $allSelected = !empty($pageIds) && count(array_diff($pageIds, $current)) === 0;
+
+        if ($allSelected) {
+            $this->selectedOrderIds = array_values(array_diff($current, $pageIds));
+        } else {
+            $this->selectedOrderIds = array_values(array_unique(array_merge($current, $pageIds)));
+        }
+    }
+
+    public function clearSelectedOrders(): void
+    {
+        $this->selectedOrderIds = [];
+        $this->bulkOrderStatus = '';
+        $this->bulkDistributorId = null;
+        $this->resetErrorBag(['selectedOrderIds', 'bulkOrderStatus', 'bulkDistributorId']);
+    }
+
+    public function applyBulkOrderStatus(): void
+    {
+        $rules = [
+            'selectedOrderIds' => 'required|array|min:1',
+            'bulkOrderStatus' => 'required|in:pending,out_for_delivery,delivered_otp',
+        ];
+        if ($this->bulkOrderStatus === 'out_for_delivery') {
+            $rules['bulkDistributorId'] = 'required|exists:users,id';
+        }
+
+        $this->validate($rules, [
+            'selectedOrderIds.required' => app()->getLocale() === 'ar' ? 'يرجى تحديد طلب واحد على الأقل.' : 'Please select at least one order.',
+            'bulkOrderStatus.required' => app()->getLocale() === 'ar' ? 'يرجى اختيار الحالة الجديدة.' : 'Please select the new status.',
+            'bulkDistributorId.required' => app()->getLocale() === 'ar' ? 'يرجى اختيار اسم الموزع قبل تغيير الحالة إلى تم التسليم للموزع.' : 'Please select a distributor first.',
+        ]);
+
+        $ids = array_map('intval', $this->selectedOrderIds);
+        $updateData = ['delivery_status' => $this->bulkOrderStatus];
+        if ($this->bulkOrderStatus === 'out_for_delivery') {
+            $updateData['distributor_id'] = $this->bulkDistributorId;
+        } elseif ($this->bulkOrderStatus === 'delivered_otp') {
+            $updateData['delivered_at'] = now();
+        }
+
+        $updated = Order::query()->whereIn('id', $ids)->update($updateData);
+        ActivityLog::record(
+            'orders',
+            'order.bulk_status_changed',
+            "تغيير جماعي لحالة ({$updated}) طلب إلى ({$this->bulkOrderStatus})",
+            "Bulk updated {$updated} order(s) to ({$this->bulkOrderStatus})",
+            null,
+            ['order_ids' => $ids, 'status' => $this->bulkOrderStatus]
+        );
+
+        $this->clearSelectedOrders();
+        $this->notice = app()->getLocale() === 'ar'
+            ? "تم تحديث حالة ({$updated}) طلب بنجاح."
+            : "Updated status for {$updated} order(s) successfully.";
+    }
+
     public function viewOrderDetails(int $orderId): void
     {
         $this->viewingOrderId = $orderId;
@@ -562,6 +702,36 @@ class AdminDashboard extends Component
     public function closeOrderDetails(): void
     {
         $this->viewingOrderId = null;
+    }
+
+    public function assignBeneficiaryToBlindOrder(int $orderId, BlindOtpService $blindOtpService): void
+    {
+        $beneficiaryId = $this->orderBeneficiary[$orderId] ?? null;
+        if (!$beneficiaryId) {
+            return;
+        }
+
+        $order = Order::query()->where('fulfillment_mode', 'blind_pool')->findOrFail($orderId);
+        $beneficiary = BeneficiaryPool::query()->findOrFail($beneficiaryId);
+
+        $order->update([
+            'beneficiary_pool_id' => $beneficiary->id,
+            'governorate_id' => $beneficiary->governorate_id,
+            'city_id' => $beneficiary->city_id,
+        ]);
+
+        $beneficiary->update([
+            'last_served_at' => now(),
+            'benefits_count' => ((int) $beneficiary->benefits_count) + 1,
+        ]);
+
+        if ($order->payment_status === 'paid') {
+            $blindOtpService->issueOtp($order->fresh(['beneficiary']));
+        }
+
+        $this->notice = app()->getLocale() === 'ar'
+            ? "تم تعيين الأسرة ({$beneficiary->code}) للطلب {$order->order_number} وإصدار رمز التحقق الأعمى (Blind OTP)."
+            : "Assigned family ({$beneficiary->code}) to order {$order->order_number} and issued Blind OTP.";
     }
 
     public function assignDistributor(int $orderId): void
@@ -624,6 +794,12 @@ class AdminDashboard extends Component
     public function createDatabaseBackup(DatabaseBackupService $backupService): void
     {
         $meta = $backupService->createBackup($this->backupNote ?: null, auth()->user()?->name);
+        ActivityLog::record(
+            'backups',
+            'backup.created',
+            "إنشاء نسخة احتياطية لقاعدة البيانات ({$meta['filename']} — {$meta['size_human']})",
+            "Created database backup ({$meta['filename']} — {$meta['size_human']})"
+        );
         $this->backupNote = '';
         $this->notice = app()->getLocale() === 'ar'
             ? "تم إنشاء وحفظ النسخة الاحتياطية ({$meta['filename']} — {$meta['size_human']}) بنجاح داخل سجل الموقع."
@@ -633,6 +809,12 @@ class AdminDashboard extends Component
     public function createAndDownloadBackup(DatabaseBackupService $backupService)
     {
         $meta = $backupService->createBackup($this->backupNote ?: null, auth()->user()?->name);
+        ActivityLog::record(
+            'backups',
+            'backup.created',
+            "إنشاء نسخة احتياطية لقاعدة البيانات ({$meta['filename']} — {$meta['size_human']})",
+            "Created database backup ({$meta['filename']} — {$meta['size_human']})"
+        );
         $this->backupNote = '';
         $this->notice = app()->getLocale() === 'ar'
             ? "تم إنشاء النسخة الاحتياطية ({$meta['filename']}) وجارٍ تحميلها على جهازك."
@@ -644,10 +826,376 @@ class AdminDashboard extends Component
     public function deleteDatabaseBackup(string $filename, DatabaseBackupService $backupService): void
     {
         if ($backupService->deleteBackup($filename)) {
+            ActivityLog::record(
+                'backups',
+                'backup.deleted',
+                "حذف النسخة الاحتياطية ({$filename}) من الأرشيف",
+                "Deleted database backup ({$filename})"
+            );
             $this->notice = app()->getLocale() === 'ar'
                 ? "تم حذف النسخة الاحتياطية ({$filename}) من سجل الموقع."
                 : "Deleted backup ({$filename}).";
         }
+    }
+
+    public function updatedBenSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedBenFilterGovernorateId(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedBenFilterStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedBenSortBy(): void
+    {
+        $this->resetPage();
+    }
+
+    public function resetBeneficiaryFilters(): void
+    {
+        $this->benSearch = '';
+        $this->benFilterGovernorateId = null;
+        $this->benFilterStatus = 'all';
+        $this->benSortBy = 'least_benefited';
+        $this->selectedBeneficiaryIds = [];
+        $this->resetPage();
+    }
+
+    public function toggleSelectPageBeneficiaries(array $pageIds): void
+    {
+        $pageIds = array_map('intval', $pageIds);
+        $current = array_map('intval', $this->selectedBeneficiaryIds);
+        $allSelected = !empty($pageIds) && count(array_diff($pageIds, $current)) === 0;
+
+        $this->selectedBeneficiaryIds = $allSelected
+            ? array_values(array_diff($current, $pageIds))
+            : array_values(array_unique(array_merge($current, $pageIds)));
+    }
+
+    public function clearSelectedBeneficiaries(): void
+    {
+        $this->selectedBeneficiaryIds = [];
+        $this->bulkBenStatus = '';
+    }
+
+    public function applyBulkBeneficiaryStatus(): void
+    {
+        $this->validate([
+            'selectedBeneficiaryIds' => 'required|array|min:1',
+            'bulkBenStatus' => 'required|in:active,paused',
+        ]);
+
+        $ids = array_map('intval', $this->selectedBeneficiaryIds);
+        $isActive = $this->bulkBenStatus === 'active';
+        $updated = BeneficiaryPool::query()->whereIn('id', $ids)->update(['is_active' => $isActive]);
+
+        ActivityLog::record(
+            'beneficiaries',
+            'beneficiary.bulk_status_changed',
+            "تغيير جماعي لحالة ({$updated}) أسرة إلى (" . ($isActive ? 'نشطة' : 'موقوفة') . ')',
+            "Bulk updated {$updated} families to " . ($isActive ? 'active' : 'paused')
+        );
+
+        $this->clearSelectedBeneficiaries();
+        $this->notice = app()->getLocale() === 'ar'
+            ? "تم تحديث حالة ({$updated}) أسرة بنجاح."
+            : "Updated status for {$updated} families.";
+    }
+
+    public function updatedLogSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedLogCategory(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedLogRole(): void
+    {
+        $this->resetPage();
+    }
+
+    public function resetLogFilters(): void
+    {
+        $this->logSearch = '';
+        $this->logCategory = 'all';
+        $this->logRole = 'all';
+        $this->resetPage();
+    }
+
+    public function updatedUserSearch(): void
+    {
+        $this->selectedUserIds = [];
+        $this->resetPage();
+    }
+
+    public function updatedUserFilterRole(): void
+    {
+        $this->selectedUserIds = [];
+        $this->resetPage();
+    }
+
+    public function updatedUserFilterStatus(): void
+    {
+        $this->selectedUserIds = [];
+        $this->resetPage();
+    }
+
+    public function resetUserFilters(): void
+    {
+        $this->userSearch = '';
+        $this->userFilterRole = 'all';
+        $this->userFilterStatus = 'all';
+        $this->selectedUserIds = [];
+        $this->resetPage();
+    }
+
+    public function clearSelectedUsers(): void
+    {
+        $this->selectedUserIds = [];
+        $this->bulkUserStatus = '';
+    }
+
+    public function openCreateUserModal(): void
+    {
+        $this->resetValidation();
+        $this->editingUserId = null;
+        $this->userName = '';
+        $this->userEmail = '';
+        $this->userPassword = '';
+        $this->userRole = User::ROLE_DISTRIBUTOR;
+        $this->userPhone = '';
+        $this->userOrgName = '';
+        $this->userGovernorateId = null;
+        $this->userIsActive = true;
+        $this->showUserModal = true;
+    }
+
+    public function openEditUserModal(int $userId): void
+    {
+        $user = User::query()->find($userId);
+        if (!$user) {
+            return;
+        }
+        $this->resetValidation();
+        $this->editingUserId = $user->id;
+        $this->userName = $user->name;
+        $this->userEmail = $user->email;
+        $this->userPassword = '';
+        $this->userRole = $user->role;
+        $this->userPhone = (string) ($user->phone ?? '');
+        $this->userOrgName = (string) ($user->organization_name ?? '');
+        $this->userGovernorateId = $user->governorate_id;
+        $this->userIsActive = (bool) $user->is_active;
+        $this->showUserModal = true;
+    }
+
+    public function closeUserModal(): void
+    {
+        $this->showUserModal = false;
+        $this->editingUserId = null;
+        $this->userPassword = '';
+        $this->resetValidation();
+    }
+
+    public function saveUser(): void
+    {
+        $isEditing = $this->editingUserId !== null;
+        $rules = [
+            'userName' => 'required|string|max:120',
+            'userEmail' => [
+                'required',
+                'email',
+                'max:150',
+                Rule::unique('users', 'email')->ignore($this->editingUserId),
+            ],
+            'userRole' => ['required', Rule::in([User::ROLE_ADMIN, User::ROLE_ORGANIZATION, User::ROLE_DISTRIBUTOR, User::ROLE_CUSTOMER])],
+            'userPhone' => 'nullable|string|max:32',
+            'userOrgName' => 'nullable|string|max:160',
+            'userGovernorateId' => 'nullable|exists:governorates,id',
+            'userIsActive' => 'boolean',
+            'userPassword' => $isEditing ? 'nullable|string|min:6|max:100' : 'required|string|min:6|max:100',
+        ];
+
+        $this->validate($rules);
+
+        // Prevent current admin from demoting or deactivating their own account
+        if ($isEditing && $this->editingUserId === auth()->id()) {
+            $this->userRole = User::ROLE_ADMIN;
+            $this->userIsActive = true;
+        }
+
+        $payload = [
+            'name' => trim($this->userName),
+            'email' => strtolower(trim($this->userEmail)),
+            'role' => $this->userRole,
+            'phone' => trim($this->userPhone) !== '' ? trim($this->userPhone) : null,
+            'organization_name' => trim($this->userOrgName) !== '' ? trim($this->userOrgName) : null,
+            'governorate_id' => $this->userGovernorateId ?: null,
+            'is_active' => $this->userIsActive,
+        ];
+
+        if (trim($this->userPassword) !== '') {
+            $payload['password'] = Hash::make($this->userPassword);
+        }
+
+        if ($isEditing) {
+            $user = User::query()->findOrFail($this->editingUserId);
+            $user->update($payload);
+            ActivityLog::record(
+                'users',
+                'user.updated',
+                "تعديل بيانات وصلاحيات المستخدم: {$user->name} ({$user->role})",
+                "Updated user account & permissions: {$user->name} ({$user->role})",
+                $user
+            );
+            $this->notice = app()->getLocale() === 'ar'
+                ? "تم تحديث حساب المستخدم ({$user->name}) بنجاح."
+                : "Updated user ({$user->name}) successfully.";
+        } else {
+            $payload['locale'] = app()->getLocale();
+            $user = User::query()->create($payload);
+            ActivityLog::record(
+                'users',
+                'user.created',
+                "إنشاء حساب مستخدم جديد: {$user->name} ({$user->email}) — الصلاحية: {$user->role}",
+                "Created new user: {$user->name} ({$user->email}) — role: {$user->role}",
+                $user
+            );
+            $this->notice = app()->getLocale() === 'ar'
+                ? "تم إنشاء حساب المستخدم ({$user->name}) بنجاح."
+                : "Created user ({$user->name}) successfully.";
+        }
+
+        $this->closeUserModal();
+    }
+
+    public function updateUserRole(int $userId, string $newRole): void
+    {
+        if (!in_array($newRole, [User::ROLE_ADMIN, User::ROLE_ORGANIZATION, User::ROLE_DISTRIBUTOR, User::ROLE_CUSTOMER], true)) {
+            return;
+        }
+        if ($userId === auth()->id()) {
+            $this->notice = app()->getLocale() === 'ar'
+                ? 'لا يمكنك تغيير صلاحية حسابك الحالي.'
+                : 'You cannot change your own role.';
+            return;
+        }
+
+        $user = User::query()->find($userId);
+        if (!$user || $user->role === $newRole) {
+            return;
+        }
+
+        $oldRole = $user->role;
+        $user->update(['role' => $newRole]);
+
+        ActivityLog::record(
+            'users',
+            'user.role_changed',
+            "تغيير صلاحية المستخدم ({$user->name}) من {$oldRole} إلى {$newRole}",
+            "Changed role for {$user->name} from {$oldRole} to {$newRole}",
+            $user
+        );
+
+        $this->notice = app()->getLocale() === 'ar'
+            ? "تم تحديث صلاحية ({$user->name}) بنجاح."
+            : "Updated role for ({$user->name}).";
+    }
+
+    public function toggleUserActive(int $userId): void
+    {
+        if ($userId === auth()->id()) {
+            $this->notice = app()->getLocale() === 'ar'
+                ? 'لا يمكنك إيقاف حسابك الحالي.'
+                : 'You cannot deactivate your own account.';
+            return;
+        }
+
+        $user = User::query()->find($userId);
+        if (!$user) {
+            return;
+        }
+
+        $newState = !$user->is_active;
+        $user->update(['is_active' => $newState]);
+
+        ActivityLog::record(
+            'users',
+            'user.status_toggled',
+            "تغيير حالة حساب ({$user->name}) إلى: " . ($newState ? 'نشط' : 'موقوف'),
+            "Changed account status for {$user->name} to " . ($newState ? 'active' : 'inactive'),
+            $user
+        );
+
+        $this->notice = app()->getLocale() === 'ar'
+            ? ($newState ? "تم تفعيل حساب ({$user->name})." : "تم إيقاف حساب ({$user->name}).")
+            : ($newState ? "Activated ({$user->name})." : "Deactivated ({$user->name}).");
+    }
+
+    public function applyBulkUserStatus(): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $this->selectedUserIds), fn (int $id) => $id !== auth()->id())));
+        if (empty($ids) || !in_array($this->bulkUserStatus, ['active', 'inactive'], true)) {
+            $this->notice = app()->getLocale() === 'ar'
+                ? 'يرجى تحديد مستخدم واحد على الأقل واختيار الحالة.'
+                : 'Please select at least one user and a target status.';
+            return;
+        }
+
+        $isActive = $this->bulkUserStatus === 'active';
+        $updated = User::query()->whereIn('id', $ids)->update(['is_active' => $isActive]);
+
+        ActivityLog::record(
+            'users',
+            'user.bulk_status_changed',
+            "تحديث جماعي لحالة ({$updated}) حساب مستخدم إلى: " . ($isActive ? 'نشط' : 'موقوف'),
+            "Bulk updated {$updated} user accounts to " . ($isActive ? 'active' : 'inactive')
+        );
+
+        $this->clearSelectedUsers();
+        $this->notice = app()->getLocale() === 'ar'
+            ? "تم تحديث حالة ({$updated}) مستخدم بنجاح."
+            : "Updated status for {$updated} users.";
+    }
+
+    public function deleteUser(int $userId): void
+    {
+        if ($userId === auth()->id()) {
+            $this->notice = app()->getLocale() === 'ar'
+                ? 'لا يمكنك حذف حسابك الحالي.'
+                : 'You cannot delete your own account.';
+            return;
+        }
+
+        $user = User::query()->find($userId);
+        if (!$user) {
+            return;
+        }
+
+        $name = $user->name;
+        $email = $user->email;
+        $user->delete();
+
+        ActivityLog::record(
+            'users',
+            'user.deleted',
+            "حذف حساب المستخدم: {$name} ({$email})",
+            "Deleted user account: {$name} ({$email})"
+        );
+
+        $this->notice = app()->getLocale() === 'ar'
+            ? "تم حذف حساب المستخدم ({$name}) بنجاح."
+            : "Deleted user ({$name}) successfully.";
     }
 
     public function render()
@@ -708,6 +1256,180 @@ class AdminDashboard extends Component
                 ->find($this->viewingOrderId)
             : null;
 
+        $undeliveredOrdersCount = Order::query()
+            ->where('payment_status', 'paid')
+            ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
+            ->count();
+
+        $undeliveredBlindOrdersCount = Order::query()
+            ->where('payment_status', 'paid')
+            ->where('fulfillment_mode', 'blind_pool')
+            ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
+            ->count();
+
+        $paginatedBlindOrders = null;
+        if ($this->activeTab === 'blind-orders') {
+            $blindQuery = Order::query()
+                ->with(['governorate', 'distributor', 'beneficiary.governorate', 'verification', 'items.item'])
+                ->where('fulfillment_mode', 'blind_pool');
+
+            if (trim($this->orderSearch) !== '') {
+                $term = '%' . trim($this->orderSearch) . '%';
+                $blindQuery->where(function ($q) use ($term) {
+                    $q->where('order_number', 'like', $term)
+                      ->orWhere('donor_name', 'like', $term)
+                      ->orWhere('donor_email', 'like', $term);
+                });
+            }
+            if ($this->orderFilterGovernorateId) {
+                $blindQuery->where('governorate_id', $this->orderFilterGovernorateId);
+            }
+            if ($this->orderFilterStatus === 'unassigned') {
+                $blindQuery->whereNull('beneficiary_pool_id');
+            } elseif ($this->orderFilterStatus === 'pending') {
+                $blindQuery->where('delivery_status', 'pending');
+            } elseif ($this->orderFilterStatus === 'with_distributor') {
+                $blindQuery->whereIn('delivery_status', ['assigned', 'out_for_delivery']);
+            } elseif ($this->orderFilterStatus === 'delivered') {
+                $blindQuery->whereIn('delivery_status', ['delivered_otp', 'delivered_exception']);
+            }
+
+            match ($this->orderSortBy) {
+                'oldest' => $blindQuery->orderBy('id', 'asc'),
+                'total_desc' => $blindQuery->orderBy('total_usd', 'desc'),
+                'total_asc' => $blindQuery->orderBy('total_usd', 'asc'),
+                default => $blindQuery->orderByRaw('CASE WHEN beneficiary_pool_id IS NULL THEN 0 ELSE 1 END')->latest(),
+            };
+
+            $paginatedBlindOrders = $blindQuery->paginate(15);
+        }
+
+        $blindPoolOrders = collect();
+
+        $allActiveBeneficiaries = BeneficiaryPool::query()
+            ->with('governorate')
+            ->where('is_active', true)
+            ->orderBy('governorate_id')
+            ->get();
+
+        $ordersQuery = Order::query()->with(['governorate', 'distributor', 'verification', 'items.item']);
+        if ($this->activeTab === 'orders') {
+            if (trim($this->orderSearch) !== '') {
+                $term = '%' . trim($this->orderSearch) . '%';
+                $ordersQuery->where(function ($q) use ($term) {
+                    $q->where('order_number', 'like', $term)
+                      ->orWhere('donor_name', 'like', $term)
+                      ->orWhere('donor_email', 'like', $term);
+                });
+            }
+            if ($this->orderFilterGovernorateId) {
+                $ordersQuery->where('governorate_id', $this->orderFilterGovernorateId);
+            }
+            if ($this->orderFilterStatus === 'pending') {
+                $ordersQuery->where('delivery_status', 'pending');
+            } elseif ($this->orderFilterStatus === 'with_distributor') {
+                $ordersQuery->whereIn('delivery_status', ['assigned', 'out_for_delivery']);
+            } elseif ($this->orderFilterStatus === 'delivered') {
+                $ordersQuery->whereIn('delivery_status', ['delivered_otp', 'delivered_exception']);
+            }
+
+            match ($this->orderSortBy) {
+                'oldest' => $ordersQuery->orderBy('id', 'asc'),
+                'total_desc' => $ordersQuery->orderBy('total_usd', 'desc'),
+                'total_asc' => $ordersQuery->orderBy('total_usd', 'asc'),
+                default => $ordersQuery->latest(),
+            };
+        } else {
+            $ordersQuery->latest();
+        }
+
+        $paginatedOrders = $this->activeTab === 'orders'
+            ? $ordersQuery->paginate(15)
+            : null;
+
+        $activityLogs = null;
+        if ($this->activeTab === 'activity-logs' && \Illuminate\Support\Facades\Schema::hasTable('activity_logs')) {
+            $logsQuery = ActivityLog::query()->latest('created_at');
+            if ($this->logCategory !== 'all') {
+                $logsQuery->where('category', $this->logCategory);
+            }
+            if ($this->logRole !== 'all') {
+                $logsQuery->where('actor_role', $this->logRole);
+            }
+            if (trim($this->logSearch) !== '') {
+                $term = '%' . trim($this->logSearch) . '%';
+                $logsQuery->where(function ($q) use ($term) {
+                    $q->where('description_ar', 'like', $term)
+                      ->orWhere('description_en', 'like', $term)
+                      ->orWhere('actor_name', 'like', $term)
+                      ->orWhere('action', 'like', $term)
+                      ->orWhere('ip_address', 'like', $term);
+                });
+            }
+            $activityLogs = $logsQuery->paginate(20);
+        }
+
+        $paginatedBeneficiaries = null;
+        if ($this->activeTab === 'beneficiaries') {
+            $benQuery = BeneficiaryPool::query()->with(['governorate', 'city']);
+            if ($this->benFilterGovernorateId) {
+                $benQuery->where('governorate_id', $this->benFilterGovernorateId);
+            }
+            if ($this->benFilterStatus === 'active') {
+                $benQuery->where('is_active', true);
+            } elseif ($this->benFilterStatus === 'paused') {
+                $benQuery->where('is_active', false);
+            }
+            if (trim($this->benSearch) !== '') {
+                $term = '%' . trim($this->benSearch) . '%';
+                $benQuery->where(function ($q) use ($term) {
+                    $q->where('code', 'like', $term)
+                      ->orWhere('notes', 'like', $term);
+                });
+            }
+
+            $hasBenefitsCol = \Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'benefits_count');
+            match ($this->benSortBy) {
+                'most_benefited' => $hasBenefitsCol ? $benQuery->orderByDesc('benefits_count') : $benQuery->latest(),
+                'newest' => $benQuery->latest(),
+                'largest_family' => $benQuery->orderByDesc('family_size'),
+                default => $hasBenefitsCol ? $benQuery->orderBy('benefits_count', 'asc')->latest() : $benQuery->latest(),
+            };
+
+            $paginatedBeneficiaries = $benQuery->paginate(15);
+        }
+
+        $paginatedUsers = null;
+        $userRoleCounts = [];
+        if ($this->activeTab === 'users') {
+            $usersQuery = User::query()->with('governorate')->latest('id');
+            if ($this->userFilterRole !== 'all') {
+                $usersQuery->where('role', $this->userFilterRole);
+            }
+            if ($this->userFilterStatus === 'active') {
+                $usersQuery->where('is_active', true);
+            } elseif ($this->userFilterStatus === 'inactive') {
+                $usersQuery->where('is_active', false);
+            }
+            if (trim($this->userSearch) !== '') {
+                $term = '%' . trim($this->userSearch) . '%';
+                $usersQuery->where(function ($q) use ($term) {
+                    $q->where('name', 'like', $term)
+                      ->orWhere('email', 'like', $term)
+                      ->orWhere('phone', 'like', $term)
+                      ->orWhere('organization_name', 'like', $term);
+                });
+            }
+            $paginatedUsers = $usersQuery->paginate(15);
+            $userRoleCounts = [
+                'all' => User::query()->count(),
+                'admin' => User::query()->where('role', User::ROLE_ADMIN)->count(),
+                'organization' => User::query()->where('role', User::ROLE_ORGANIZATION)->count(),
+                'distributor' => User::query()->where('role', User::ROLE_DISTRIBUTOR)->count(),
+                'customer' => User::query()->where('role', User::ROLE_CUSTOMER)->count(),
+            ];
+        }
+
         return view('livewire.admin-dashboard', [
             'nisRate' => $nisRate,
             'categories' => Category::query()->orderBy('sort_order')->get(),
@@ -715,8 +1437,18 @@ class AdminDashboard extends Component
             'basketsList' => $basketsList,
             'presetItems' => Item::query()->where('is_active', true)->orderBy('sort_order')->get(),
             'governorates' => Governorate::query()->with('cities')->orderBy('sort_order')->get(),
-            'beneficiaries' => BeneficiaryPool::query()->with('governorate')->latest()->take(25)->get(),
-            'recentOrders' => Order::query()->with(['governorate', 'distributor', 'verification', 'items'])->latest()->take(30)->get(),
+            'beneficiaries' => $this->activeTab === 'beneficiaries' ? collect() : BeneficiaryPool::query()->with('governorate')->latest()->take(15)->get(),
+            'paginatedBeneficiaries' => $paginatedBeneficiaries,
+            'paginatedUsers' => $paginatedUsers,
+            'userRoleCounts' => $userRoleCounts,
+            'allActiveBeneficiaries' => $allActiveBeneficiaries,
+            'recentOrders' => $this->activeTab === 'orders' ? collect() : $ordersQuery->take(10)->get(),
+            'paginatedOrders' => $paginatedOrders,
+            'paginatedBlindOrders' => $paginatedBlindOrders,
+            'activityLogs' => $activityLogs,
+            'blindPoolOrders' => $blindPoolOrders,
+            'undeliveredOrdersCount' => $undeliveredOrdersCount,
+            'undeliveredBlindOrdersCount' => $undeliveredBlindOrdersCount,
             'viewingOrder' => $viewingOrder,
             'distributors' => User::query()->where('role', User::ROLE_DISTRIBUTOR)->get(),
             'smsTemplates' => SmsTemplate::all(),

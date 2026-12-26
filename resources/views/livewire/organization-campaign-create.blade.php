@@ -31,7 +31,7 @@
         <div class="bg-white rounded-3xl border-2 border-sanad-gold/60 p-6 shadow-xl space-y-5">
             <div class="flex items-center justify-between border-b border-sanad-border pb-4">
                 <div>
-                    <span class="text-xs font-extrabold text-sanad-gold">✦ {{ $isAr ? 'معالج الاستيراد والمطابقة الذكي' : 'Smart Excel Import & Comparison Wizard' }}</span>
+                    <span class="text-xs font-extrabold text-sanad-gold">{{ $isAr ? 'معالج الاستيراد والمطابقة الذكي' : 'Smart Excel Import & Comparison Wizard' }}</span>
                     <h3 class="text-lg font-black text-sanad-primary mt-0.5">
                         @if($wizardStep === 1)
                             {{ $isAr ? 'الخطوة 1: رفع ملف الأسماء (Excel / CSV)' : 'Step 1: Upload Excel / CSV File' }}

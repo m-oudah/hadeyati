@@ -8,7 +8,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-6">
             <div class="max-w-2xl space-y-2.5">
                 <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 border border-sanad-gold/50 text-xs font-extrabold">
-                    ✦ {{ $isAr ? 'خدمات المؤسسات والجمعيات والمبادرات' : 'For Organizations, Charities & Initiatives' }}
+                    {{ $isAr ? 'خدمات المؤسسات والجمعيات والمبادرات' : 'For Organizations, Charities & Initiatives' }}
                 </span>
                 <h1 class="text-2xl sm:text-4xl font-black leading-tight">
                     {{ $isAr ? 'بوابة المؤسسات لإدارة وتوزيع الطرود بكرامة' : 'Institutional Parcel Campaigns Delivered in Dignity' }}
@@ -42,7 +42,7 @@
                          class="w-full h-full object-cover group-hover:scale-105 transition duration-700">
                     <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-5">
                         <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sanad-gold text-white text-xs font-extrabold shadow-sm">
-                            ✦ {{ $isAr ? 'توزيع ميداني منظم يحفظ خصوصية وكرامة الأسر' : 'Organized field distribution preserving family dignity' }}
+                            {{ $isAr ? 'توزيع ميداني منظم يحفظ خصوصية وكرامة الأسر' : 'Organized field distribution preserving family dignity' }}
                         </span>
                     </div>
                 </div>
@@ -174,7 +174,7 @@
         <section class="bg-gradient-to-r from-sanad-primaryLight/60 via-white to-sanad-goldLight/60 rounded-3xl border border-sanad-gold/50 p-7 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
             <div class="space-y-1.5">
                 <h3 class="text-lg font-black text-sanad-primary">
-                    ✦ {{ $isAr ? 'حوكمة مالية وشفافية كاملة لحملات المؤسسات' : 'Financial Governance & Full Campaign Transparency' }}
+                    {{ $isAr ? 'حوكمة مالية وشفافية كاملة لحملات المؤسسات' : 'Financial Governance & Full Campaign Transparency' }}
                 </h3>
                 <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">
                     {{ $isAr

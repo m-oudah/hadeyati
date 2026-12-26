@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -50,6 +51,14 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        ActivityLog::record(
+            'auth',
+            'auth.registered',
+            "تسجيل حساب زبون جديد: {$user->name} ({$user->email})",
+            "New customer registered: {$user->name} ({$user->email})",
+            $user
+        );
+
         return redirect()->route('customer.dashboard')->with('status', app()->getLocale() === 'ar'
             ? 'مرحباً بك! تم إنشاء حسابك بنجاح ويمكنك الآن تتبع جميع مشترياتك والمستفيدين.'
             : 'Welcome! Your account is ready to track all your purchases and recipients.');
@@ -74,6 +83,26 @@ class AuthController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
+        if (!$user->is_active) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()->withErrors([
+                'email' => app()->getLocale() === 'ar'
+                    ? 'تم إيقاف هذا الحساب من قِبل إدارة المنصة.'
+                    : 'This account has been deactivated by the platform administrator.',
+            ])->onlyInput('email');
+        }
+
+        ActivityLog::record(
+            'auth',
+            'auth.login',
+            "تسجيل دخول المستخدم: {$user->name} ({$user->role})",
+            "User signed in: {$user->name} ({$user->role})",
+            $user
+        );
+
         return match ($user->role) {
             User::ROLE_ADMIN => redirect()->route('admin.dashboard'),
             User::ROLE_ORGANIZATION => redirect()->route('organization.dashboard'),
@@ -85,6 +114,16 @@ class AuthController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        if ($user = Auth::user()) {
+            ActivityLog::record(
+                'auth',
+                'auth.logout',
+                "تسجيل خروج المستخدم: {$user->name}",
+                "User signed out: {$user->name}",
+                $user
+            );
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

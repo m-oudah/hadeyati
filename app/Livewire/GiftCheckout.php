@@ -2,6 +2,8 @@
 
 namespace App\Livewire;
 
+use App\Mail\OrderInvoiceMail;
+use App\Models\ActivityLog;
 use App\Models\City;
 use App\Models\Governorate;
 use App\Models\Item;
@@ -17,6 +19,8 @@ use App\Services\DeliveryPricingService;
 use App\Services\OrdersCounterService;
 use App\Services\SmsService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -54,7 +58,7 @@ class GiftCheckout extends Component
     public string $donorName = '';
     public string $donorEmail = '';
     public string $currency = 'ILS';
-    public string $paymentGateway = 'stripe';
+    public string $paymentGateway = '';
 
     // Stripe Card Fields (Simulated / Gateway Ready)
     public string $cardHolderName = '';
@@ -69,6 +73,7 @@ class GiftCheckout extends Component
     public ?string $jawwalPayDemoCode = null;
 
     public ?Order $completedOrder = null;
+    public bool $invoiceEmailed = false;
     public ?string $errorMessage = null;
 
     public function mount(): void
@@ -469,8 +474,8 @@ class GiftCheckout extends Component
 
         $rules = [
             'packagingTypeId' => 'required|exists:packaging_types,id',
-            'donorName' => 'required|string|max:120',
-            'donorEmail' => 'required|email|max:150',
+            'donorName' => 'nullable|string|max:120',
+            'donorEmail' => 'nullable|email|max:150',
             'currency' => 'required|in:USD,EUR,JOD,ILS',
             'paymentGateway' => 'required|in:stripe,jawwal_pay',
         ];
@@ -484,6 +489,8 @@ class GiftCheckout extends Component
         }
 
         $this->validate($rules, [
+            'paymentGateway.required' => app()->getLocale() === 'ar' ? 'يرجى اختيار طريقة الدفع أولاً (البطاقة البنكية أو جوال بي).' : 'Please select a payment method first.',
+            'paymentGateway.in' => app()->getLocale() === 'ar' ? 'يرجى اختيار طريقة الدفع أولاً (البطاقة البنكية أو جوال بي).' : 'Please select a payment method first.',
             'cardNumber.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال رقم البطاقة البنكية.' : 'Please enter your card number.',
             'cardExpiry.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال تاريخ انتهاء البطاقة (MM/YY).' : 'Please enter card expiry (MM/YY).',
             'cardExpiry.regex' => app()->getLocale() === 'ar' ? 'صيغة تاريخ الانتهاء يجب أن تكون MM/YY.' : 'Expiry must be in MM/YY format.',
@@ -548,16 +555,9 @@ class GiftCheckout extends Component
                 $normalizedPhone,
                 $blindPoolService
             ) {
+                // For "I don't know a specific family" (blind_pool), do NOT auto-assign a family.
+                // The order appears in Admin -> "طلبات لا أعرف عائلة" where admin manually assigns a family.
                 $beneficiaryId = null;
-                if ($this->fulfillmentMode === 'blind_pool') {
-                    $beneficiary = $blindPoolService->assignFamily($this->governorateId, $this->cityId);
-                    if (!$beneficiary) {
-                        throw new \RuntimeException(app()->getLocale() === 'ar'
-                            ? 'لا توجد أسرة مؤهلة خارج فترة التبريد في هذه المحافظة حالياً.'
-                            : 'No eligible verified family outside cooldown in this governorate right now.');
-                    }
-                    $beneficiaryId = $beneficiary->id;
-                }
 
                 $order = Order::create([
                     'order_number' => Order::generateOrderNumber(),
@@ -571,8 +571,10 @@ class GiftCheckout extends Component
                     'recipient_name_encrypted' => $this->fulfillmentMode === 'specific_recipient' ? $this->recipientName : null,
                     'recipient_phone_encrypted' => $this->fulfillmentMode === 'specific_recipient' ? $normalizedPhone : null,
                     'recipient_address_encrypted' => $this->fulfillmentMode === 'specific_recipient' ? $this->recipientAddress : null,
-                    'donor_name' => $this->donorName,
-                    'donor_email' => $this->donorEmail,
+                    'donor_name' => ($this->hideSender || trim($this->donorName) === '')
+                        ? (app()->getLocale() === 'ar' ? 'فاعل خير' : 'Anonymous Donor')
+                        : trim($this->donorName),
+                    'donor_email' => trim($this->donorEmail) ?: null,
                     'hide_sender' => $this->hideSender,
                     'gift_message' => $this->giftMessage ?: null,
                     'currency' => $rate->code,
@@ -618,9 +620,37 @@ class GiftCheckout extends Component
         $prefix = $this->paymentGateway === 'jawwal_pay' ? 'JPAY' : 'STRIPE';
         $paymentRef = $prefix . '-' . strtoupper(substr(bin2hex(random_bytes(5)), 0, 10));
         $paidOrder = $ordersCounterService->markOrderPaidAndIncrementCounters($order, $this->paymentGateway, $paymentRef);
-        $blindOtpService->issueOtp($paidOrder);
+        if (!$paidOrder->isBlindPool() || $paidOrder->beneficiary_pool_id !== null) {
+            $blindOtpService->issueOtp($paidOrder);
+        }
 
-        $this->completedOrder = $paidOrder->fresh(['items', 'packaging', 'governorate', 'city', 'pickupPoint', 'beneficiary']);
+        $freshOrder = $paidOrder->fresh(['items', 'packaging', 'governorate', 'city', 'pickupPoint', 'beneficiary']);
+
+        ActivityLog::record(
+            'orders',
+            'order.created',
+            "إنشاء ودفع طلب جديد رقم {$freshOrder->order_number} (" . ($freshOrder->isBlindPool() ? 'لا أعرف عائلة معينة' : 'مستفيد محدد') . ") عبر {$freshOrder->payment_gateway}",
+            "Created and paid order {$freshOrder->order_number} via {$freshOrder->payment_gateway}",
+            $freshOrder,
+            ['actor_name' => $freshOrder->donor_name ?? 'زائر / ضيف']
+        );
+
+        // Send a copy of the exact invoice to the donor's email entered in the Payment step
+        if (!empty($freshOrder->donor_email)) {
+            try {
+                Mail::to($freshOrder->donor_email)->send(new OrderInvoiceMail($freshOrder));
+                $this->invoiceEmailed = true;
+            } catch (\Throwable $e) {
+                $this->invoiceEmailed = false;
+                Log::warning('Failed to email order invoice receipt', [
+                    'order_number' => $freshOrder->order_number,
+                    'email' => $freshOrder->donor_email,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $this->completedOrder = $freshOrder;
     }
 
     public function render(CurrencyService $currencyService, DeliveryPricingService $deliveryPricingService)

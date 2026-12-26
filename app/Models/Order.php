@@ -42,6 +42,8 @@ class Order extends Model
         'orders_counted_at',
         'delivery_status',
         'delivered_at',
+        'delivery_proof_photo',
+        'delivery_proof_note',
     ];
 
     protected $hidden = [
@@ -137,9 +139,15 @@ class Order extends Model
     public function donorSafeRecipientLabel(): string
     {
         if ($this->isBlindPool()) {
+            if (!$this->beneficiary) {
+                return app()->getLocale() === 'ar'
+                    ? 'أسرة موثقة (بانتظار التعيين من الإدارة)'
+                    : 'Verified Family (Pending Admin Assignment)';
+            }
+
             return app()->getLocale() === 'ar'
-                ? 'أسرة موثقة (محمية الخصوصية — ' . ($this->beneficiary?->code ?? 'هديتي') . ')'
-                : 'Verified Family (Privacy Protected — ' . ($this->beneficiary?->code ?? 'Hadeyati') . ')';
+                ? 'أسرة موثقة (محمية الخصوصية — ' . $this->beneficiary->code . ')'
+                : 'Verified Family (Privacy Protected — ' . $this->beneficiary->code . ')';
         }
 
         return (string) $this->recipient_name_encrypted;
@@ -147,6 +155,19 @@ class Order extends Model
 
     public static function generateOrderNumber(): string
     {
-        return 'WS-' . now()->format('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
+        $maxNumeric = (int) static::query()
+            ->whereRaw("order_number REGEXP '^[0-9]+$'")
+            ->selectRaw('MAX(CAST(order_number AS UNSIGNED)) as max_num')
+            ->value('max_num');
+
+        $next = $maxNumeric > 0
+            ? $maxNumeric + 1
+            : max(1000, ((int) static::query()->max('id')) + 1000) + 1;
+
+        while (static::query()->where('order_number', (string) $next)->exists()) {
+            $next++;
+        }
+
+        return (string) $next;
     }
 }

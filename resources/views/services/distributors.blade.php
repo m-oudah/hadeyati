@@ -37,12 +37,12 @@
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div class="lg:col-span-6 relative">
                 <div class="rounded-3xl overflow-hidden border border-sanad-border shadow-xl shadow-sanad-primary/10 bg-sanad-primaryDark aspect-[4/3] relative group">
-                    <img src="{{ asset('images/store-distributor-handover.jpg') }}?v=2"
-                         alt="{{ $isAr ? 'متجر معتمد يسلّم سلة هدية مغلفة بعناية لأسرة مستفيدة بخصوصية وكرامة' : 'Certified partner store respectfully handing a gift-wrapped basket over the counter' }}"
+                    <img src="{{ asset('images/store-distributor-handover.jpg') }}?v=4"
+                         alt="{{ $isAr ? 'شاب فلسطيني صاحب متجر في غزة يسلّم كيساً بلاستيكياً أزرق يحتوي على مواد غذائية لزبونة بخصوصية وكرامة' : 'Young Palestinian store owner in Gaza handing a blue plastic grocery bag of food supplies to a customer with dignity' }}"
                          class="w-full h-full object-cover group-hover:scale-105 transition duration-700">
                     <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-5">
                         <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sanad-gold text-white text-xs font-extrabold shadow-sm">
-                            ✦ {{ $isAr ? 'استلام كريم داخل المتجر كأي متسوق بلا إحراج أو تصوير' : 'Dignified in-store pickup with zero exposure or photos' }}
+                            {{ $isAr ? 'استلام كريم داخل المتجر كأي متسوق بلا إحراج أو تصوير' : 'Dignified in-store pickup with zero exposure or photos' }}
                         </span>
                     </div>
                 </div>
@@ -114,7 +114,7 @@
 
             <div class="lg:col-span-6 order-1 lg:order-2">
                 <div class="rounded-3xl overflow-hidden border border-sanad-border shadow-lg aspect-[4/3] relative group">
-                    <img src="{{ asset('images/store-distributor-prep.jpg') }}?v=3"
+                    <img src="{{ asset('images/store-distributor-prep.jpg') }}?v=5"
                          alt="{{ $isAr ? 'صاحب سوبرماركت في غزة يجلس أمام جهاز POS وتظهر أمامه لوحة تحكم منصة هديتي' : 'Supermarket owner in Gaza seated at a POS terminal displaying the Hadeyati store dashboard' }}"
                          class="w-full h-full object-cover group-hover:scale-105 transition duration-700">
                     <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent p-4">
@@ -140,7 +140,7 @@
                     $cards = [
                         [
                             'num' => '01',
-                            'title' => $isAr ? 'تطبيق متجر خفيف (PWA)' : 'Lightweight Store PWA',
+                            'title' => $isAr ? 'تطبيق متجر ' : 'Lightweight Store',
                             'desc' => $isAr ? 'لوحة متجر سريعة تعمل على أي جوال أو تابلت داخل المحل حتى مع ضعف الإنترنت.' : 'Fast web app running smoothly on any phone or tablet inside your shop even on weak connections.',
                         ],
                         [
@@ -174,7 +174,7 @@
         <section class="bg-gradient-to-r from-sanad-primaryLight/60 via-white to-sanad-goldLight/60 rounded-3xl border border-sanad-gold/50 p-7 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
             <div class="space-y-1.5">
                 <h3 class="text-lg font-black text-sanad-primary">
-                    ✦ {{ $isAr ? 'ميثاق الجودة والكرامة للمتاجر المعتمدة' : 'Partner Store Quality & Dignity Charter' }}
+                    {{ $isAr ? 'ميثاق الجودة والكرامة للمتاجر المعتمدة' : 'Partner Store Quality & Dignity Charter' }}
                 </h3>
                 <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">
                     {{ $isAr

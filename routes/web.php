@@ -6,13 +6,16 @@ use App\Http\Controllers\CustomerDashboardController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PreferencesController;
+use App\Livewire\AdminBeneficiaryCreate;
 use App\Livewire\AdminDashboard;
+use App\Livewire\AdminOrderShow;
 use App\Livewire\ContactPage;
 use App\Livewire\DistributorPortal;
 use App\Livewire\GiftCheckout;
 use App\Livewire\GiftsCatalog;
 use App\Livewire\HomePage;
 use App\Livewire\OrganizationCampaignCreate;
+use App\Livewire\UserProfile;
 use Illuminate\Support\Facades\Route;
 
 // Public Bilingual Storefront & Individual Gifting
@@ -39,6 +42,7 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.post')->mid
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register')->middleware('guest');
 Route::post('/register', [AuthController::class, 'register'])->name('register.post')->middleware('guest');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
+Route::get('/profile', UserProfile::class)->name('profile.edit')->middleware('auth');
 
 // Customer / Buyer Optional Dashboard (Purchase Tracking & Beneficiaries History)
 Route::middleware(['auth', 'role:customer,admin'])->group(function () {
@@ -46,7 +50,7 @@ Route::middleware(['auth', 'role:customer,admin'])->group(function () {
 });
 
 // Organization Portal (Bulk Orders, Bilingual Excel/CSV Imports, Closure Reports)
-Route::middleware(['auth', 'role:organization,admin'])->prefix('organization')->name('organization.')->group(function () {
+Route::middleware(['auth', 'role:organization'])->prefix('organization')->name('organization.')->group(function () {
     Route::get('/', [OrganizationController::class, 'dashboard'])->name('dashboard');
     Route::get('/campaigns/create', OrganizationCampaignCreate::class)->name('campaigns.create');
     Route::get('/template', [OrganizationController::class, 'downloadTemplate'])->name('template');
@@ -59,17 +63,25 @@ Route::middleware(['auth', 'role:organization,admin'])->prefix('organization')->
 });
 
 // Distributor Lightweight PWA Portal (Blind OTP Verification)
-Route::middleware(['auth', 'role:distributor,admin'])->group(function () {
+Route::middleware(['auth', 'role:distributor'])->group(function () {
     Route::get('/distributor', DistributorPortal::class)->name('distributor.portal');
 });
 
 // Admin Control Panel (Dedicated Section Pages)
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin', AdminDashboard::class)->name('admin.dashboard');
+    Route::get('/admin/beneficiaries/create', AdminBeneficiaryCreate::class)
+        ->name('admin.beneficiaries.create');
+    Route::get('/admin/orders/{order}/print', [InvoiceController::class, 'printAdminOrder'])
+        ->whereNumber('order')
+        ->name('admin.orders.print');
+    Route::get('/admin/orders/{order}', AdminOrderShow::class)
+        ->whereNumber('order')
+        ->name('admin.orders.show');
     Route::get('/admin/backups/{filename}/download', [AdminBackupController::class, 'download'])
         ->where('filename', '[A-Za-z0-9_\-\.]+')
         ->name('admin.backups.download');
     Route::get('/admin/{section}', AdminDashboard::class)
-        ->where('section', 'overview|catalog|baskets|pricing|beneficiaries|orders|sms-settings|contacts|backups')
+        ->where('section', 'overview|catalog|baskets|pricing|beneficiaries|orders|blind-orders|users|sms-settings|contacts|backups|activity-logs')
         ->name('admin.section');
 });

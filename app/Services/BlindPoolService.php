@@ -21,9 +21,6 @@ class BlindPoolService
             if ($cityId) {
                 $preferred = (clone $query)->where('city_id', $cityId)->first();
                 if ($preferred) {
-                    $preferred->last_served_at = now();
-                    $preferred->benefits_count = ((int) $preferred->benefits_count) + 1;
-                    $preferred->save();
                     return $preferred;
                 }
             }
@@ -32,10 +29,6 @@ class BlindPoolService
             if (!$beneficiary) {
                 return null;
             }
-
-            $beneficiary->last_served_at = now();
-            $beneficiary->benefits_count = ((int) $beneficiary->benefits_count) + 1;
-            $beneficiary->save();
 
             return $beneficiary;
         });

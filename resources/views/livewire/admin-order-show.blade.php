@@ -2,12 +2,14 @@
     $isAr = app()->getLocale() === 'ar';
     $printOrderUrl = route('admin.orders.print', $order);
     $isDelivered = in_array($order->delivery_status, ['delivered_otp', 'delivered_exception'], true);
+    $isCancelled = $order->delivery_status === 'cancelled';
     $isWithDistributor = in_array($order->delivery_status, ['assigned', 'out_for_delivery'], true);
-    $currentStage = $isDelivered ? 3 : ($isWithDistributor ? 2 : 1);
+    $currentStage = $isCancelled ? 0 : ($isDelivered ? 3 : ($isWithDistributor ? 2 : 1));
 
-    $statusBadge = match($currentStage) {
-        3 => ['bg-sanad-emerald text-white', $isAr ? '✓ تم التسليم' : '✓ Delivered'],
-        2 => ['bg-sanad-gold text-white', $isAr ? '📦 تم التسليم للموزع' : '📦 Handed to Distributor'],
+    $statusBadge = match(true) {
+        $isCancelled => ['bg-red-600 text-white', $isAr ? '✕ ملغي' : '✕ Cancelled'],
+        $currentStage === 3 => ['bg-sanad-emerald text-white', $isAr ? '✓ تم التسليم' : '✓ Delivered'],
+        $currentStage === 2 => ['bg-sanad-gold text-white', $isAr ? '📦 تم التسليم للموزع' : '📦 Handed to Distributor'],
         default => ['bg-sanad-primaryLight text-sanad-primary border border-sanad-primary/25', $isAr ? 'طلب جديد — قيد التجهيز' : 'New Order — Pending'],
     };
 
@@ -158,8 +160,19 @@
 
         <!-- ==================== STAGE WORKSPACE ==================== -->
         <div class="p-6">
+            @if($isCancelled)
+                <div class="rounded-2xl bg-red-50 border border-red-200 p-5 flex items-center justify-between gap-4">
+                    <div class="space-y-1">
+                        <div class="text-base font-black text-red-700">
+                            ✕ {{ $isAr ? 'هذا الطلب ملغي' : 'This Order is Cancelled' }}
+                        </div>
+                        <p class="text-xs text-red-600 font-semibold">
+                            {{ $isAr ? 'تم تحويل حالة الطلب إلى «ملغي» ولا يمكن تنفيذ أي مراحل تسليم إضافية عليه.' : 'This order has been cancelled and no further delivery stages can be performed.' }}
+                        </p>
+                    </div>
+                </div>
             {{-- ===== STAGE 1: Verify Recipient / Pick Blind Family + Assign Distributor ===== --}}
-            @if($currentStage === 1)
+            @elseif($currentStage === 1)
                 <div class="space-y-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
@@ -538,6 +551,23 @@
                     @endif
                 </div>
             @endif
+        </div>
+    @endif
+
+    @if(!$isDelivered && !$isCancelled)
+        <div class="bg-white rounded-2xl border border-red-200 p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+            <div>
+                <div class="text-sm font-black text-red-700">{{ $isAr ? 'إلغاء الطلب' : 'Cancel Order' }}</div>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    {{ $isAr ? 'تحويل حالة هذا الطلب إلى «ملغي» وإيقاف إجراءات التجهيز والتسليم.' : 'Change this order status to Cancelled and stop fulfillment.' }}
+                </p>
+            </div>
+            <button type="button"
+                    wire:click="cancelOrder"
+                    wire:confirm="{{ $isAr ? 'هل أنت متأكد من إلغاء هذا الطلب وتحويل حالته إلى ملغي؟' : 'Are you sure you want to cancel this order?' }}"
+                    class="px-6 py-2.5 rounded-xl bg-red-600 text-white text-xs sm:text-sm font-extrabold hover:bg-red-700 transition shadow-sm">
+                ✕ {{ $isAr ? 'إلغاء الطلب' : 'Cancel Order' }}
+            </button>
         </div>
     @endif
 

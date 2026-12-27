@@ -15,7 +15,7 @@
                 if (this.timer) clearInterval(this.timer);
             }
         }"
-        class="relative bg-gradient-to-br from-[#073832] via-[#0F6A5F] to-[#17554C] text-white border-b border-sanad-primaryDark overflow-hidden">
+        class="relative bg-gradient-to-br from-[#073832] via-[#0F6A5F] to-[#17554C] text-white border-b border-sanad-primaryDark overflow-hidden lg:min-h-[560px]">
         <style>
             [x-cloak] { display: none !important; }
             @media (min-width: 1024px) {
@@ -39,8 +39,9 @@
                 <!-- Stacked Auto-Sliding Headline, Subtitle & CTAs (Zero Layout Shift) -->
                 <div class="grid">
                     <!-- Slide 0: Individual Gifting -->
-                    <div class="col-start-1 row-start-1 space-y-6 transition-all duration-700 ease-out"
-                         :class="slide === 0 ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 -translate-y-4 pointer-events-none'">
+                    <div class="col-start-1 row-start-1 space-y-6 transition-[opacity,transform] duration-700 ease-out"
+                         style="opacity: 1; transform: translateY(0); pointer-events: auto;"
+                         :style="slide === 0 ? 'opacity: 1; transform: translateY(0); pointer-events: auto;' : 'opacity: 0; transform: translateY(-16px); pointer-events: none;'">
                         <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-sanad-gold/70 text-white text-xs font-extrabold shadow-sm">
                             <span class="relative flex h-2.5 w-2.5">
                                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sanad-gold opacity-80"></span>
@@ -79,9 +80,9 @@
                     </div>
 
                     <!-- Slide 1: Organizations & Bulk Campaigns Service -->
-                    <div x-cloak
-                         class="col-start-1 row-start-1 space-y-6 transition-all duration-700 ease-out"
-                         :class="slide === 1 ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-4 pointer-events-none'">
+                    <div class="col-start-1 row-start-1 space-y-6 transition-[opacity,transform] duration-700 ease-out"
+                         style="opacity: 0; transform: translateY(16px); pointer-events: none;"
+                         :style="slide === 1 ? 'opacity: 1; transform: translateY(0); pointer-events: auto;' : 'opacity: 0; transform: translateY(16px); pointer-events: none;'">
                         <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-sanad-gold/70 text-white text-xs font-extrabold shadow-sm">
                             <span class="relative flex h-2.5 w-2.5">
                                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sanad-gold opacity-80"></span>
@@ -144,15 +145,16 @@
             <!-- Slide 0 Photo: Gaza Delivery Courier -->
             <img src="{{ asset('images/hero-gifting.jpg') }}?v=7"
                  alt="{{ $isAr ? 'عامل توصيل على دراجة كهربائية يسلّم كيس مواد غذائية لطفل عند مدخل بيت في غزة عبر هديتي' : 'Palestinian courier on an electric bike handing a food bag to a child at a Gaza home doorway via Hadeyati' }}"
-                 class="absolute inset-0 w-full h-full object-cover object-center transition-all duration-1000 ease-in-out"
-                 :class="slide === 0 ? 'opacity-100 scale-100' : 'opacity-0 scale-105'">
+                 class="absolute inset-0 w-full h-full object-cover object-center transition-[opacity,transform] duration-1000 ease-in-out"
+                 style="opacity: 1; transform: scale(1);"
+                 :style="slide === 0 ? 'opacity: 1; transform: scale(1);' : 'opacity: 0; transform: scale(1.05);'">
 
             <!-- Slide 1 Photo: Organization Distribution in Gaza -->
-            <img x-cloak
-                 src="{{ asset('images/org-packing-parcels.jpg') }}?v=4"
+            <img src="{{ asset('images/org-packing-parcels.jpg') }}?v=4"
                  alt="{{ $isAr ? 'منسق مؤسسة في غزة يسلم كرتونة تموينية كبيرة لمستلم من غزة بكرامة' : 'Organization coordinator in Gaza handing a large food carton to a recipient in dignity' }}"
-                 class="absolute inset-0 w-full h-full object-cover object-center transition-all duration-1000 ease-in-out"
-                 :class="slide === 1 ? 'opacity-100 scale-100' : 'opacity-0 scale-105'">
+                 class="absolute inset-0 w-full h-full object-cover object-center transition-[opacity,transform] duration-1000 ease-in-out"
+                 style="opacity: 0; transform: scale(1.05);"
+                 :style="slide === 1 ? 'opacity: 1; transform: scale(1);' : 'opacity: 0; transform: scale(1.05);'">
 
             <!-- Soft Edge & Bottom Tint for Blending -->
             <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#073832]/60 via-transparent to-[#073832]/15 z-10"></div>

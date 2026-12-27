@@ -142,10 +142,16 @@ class BlindOtpService
             $verification->verification_method = 'blind_otp';
             $verification->save();
 
+            $wasAlreadyDelivered = in_array($lockedOrder->delivery_status, ['delivered_otp', 'delivered_exception'], true);
+
             $lockedOrder->delivery_status = 'delivered_otp';
             $lockedOrder->delivered_at = now();
             $lockedOrder->distributor_id = $lockedOrder->distributor_id ?? $distributor->id;
             $lockedOrder->save();
+
+            if (!$wasAlreadyDelivered) {
+                $lockedOrder->recordBeneficiaryBenefitIfBlind();
+            }
 
             if ($lockedOrder->organization_batch_id) {
                 $batch = $lockedOrder->batch()->lockForUpdate()->first();
@@ -198,9 +204,15 @@ class BlindOtpService
             $verification->exception_approved_by_id = $supervisor->id;
             $verification->save();
 
+            $wasAlreadyDelivered = in_array($lockedOrder->delivery_status, ['delivered_otp', 'delivered_exception'], true);
+
             $lockedOrder->delivery_status = 'delivered_exception';
             $lockedOrder->delivered_at = now();
             $lockedOrder->save();
+
+            if (!$wasAlreadyDelivered) {
+                $lockedOrder->recordBeneficiaryBenefitIfBlind();
+            }
 
             if ($lockedOrder->organization_batch_id) {
                 $batch = $lockedOrder->batch()->lockForUpdate()->first();

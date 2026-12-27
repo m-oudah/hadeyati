@@ -14,6 +14,7 @@ use Livewire\Component;
 class AdminBeneficiaryCreate extends Component
 {
     public string $fullName = '';
+    public string $nationalId = '';
     public string $phone = '';
     public ?int $governorateId = null;
     public ?int $cityId = null;
@@ -38,10 +39,12 @@ class AdminBeneficiaryCreate extends Component
 
     public function save()
     {
+        $this->nationalId = substr(preg_replace('/\D+/', '', $this->nationalId), 0, 9);
         $this->phone = substr(preg_replace('/\D+/', '', $this->phone), 0, 10);
 
         $this->validate([
             'fullName' => 'required|string|max:140',
+            'nationalId' => 'required|digits:9',
             'phone' => 'required|digits:10',
             'governorateId' => 'required|exists:governorates,id',
             'cityId' => 'nullable|exists:cities,id',
@@ -49,10 +52,23 @@ class AdminBeneficiaryCreate extends Component
             'familySize' => 'required|integer|min:1|max:25',
             'notes' => 'nullable|string|max:500',
         ], [
+            'nationalId.required' => app()->getLocale() === 'ar'
+                ? 'يرجى إدخال رقم هوية رب الأسرة.'
+                : 'Head of household National ID is required.',
+            'nationalId.digits' => app()->getLocale() === 'ar'
+                ? 'رقم الهوية يجب أن يتكون من 9 أرقام فقط.'
+                : 'National ID must be exactly 9 digits.',
             'phone.digits' => app()->getLocale() === 'ar'
                 ? 'رقم التواصل يجب أن يتكون من 10 أرقام فقط (مثل 0599123456).'
                 : 'Phone number must be exactly 10 digits.',
         ]);
+
+        if (BeneficiaryPool::existsByNationalId($this->nationalId)) {
+            $this->addError('nationalId', app()->getLocale() === 'ar'
+                ? 'رقم هوية رب الأسرة مسجل مسبقاً في سجل الأسر المرشحة ولا يمكن تكراره.'
+                : 'A family with this National ID already exists.');
+            return;
+        }
 
         $normalized = SmsService::normalizePalestinianPhone($this->phone);
         if (!$normalized) {
@@ -65,11 +81,12 @@ class AdminBeneficiaryCreate extends Component
         $gov = Governorate::query()->findOrFail($this->governorateId);
         $code = 'BEN-' . strtoupper(substr($gov->code, 0, 3)) . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
 
-        $ben = BeneficiaryPool::create([
+        $payload = [
             'code' => $code,
             'governorate_id' => $gov->id,
             'city_id' => $this->cityId ?: $gov->cities()->value('id'),
             'full_name_encrypted' => trim($this->fullName),
+            'national_id_encrypted' => $this->nationalId,
             'phone_encrypted' => $normalized,
             'phone_hash' => BeneficiaryPool::hashPhone($normalized),
             'address_encrypted' => trim($this->address),
@@ -80,7 +97,12 @@ class AdminBeneficiaryCreate extends Component
             'is_verified' => true,
             'is_active' => true,
             'notes' => trim($this->notes) ?: null,
-        ]);
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'national_id_hash')) {
+            $payload['national_id_hash'] = BeneficiaryPool::hashNationalId($this->nationalId);
+        }
+
+        $ben = BeneficiaryPool::create($payload);
 
         ActivityLog::record(
             'beneficiaries',

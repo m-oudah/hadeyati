@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminBackupController;
+use App\Http\Controllers\AdminBeneficiaryExcelController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerDashboardController;
 use App\Http\Controllers\InvoiceController;
@@ -9,12 +10,14 @@ use App\Http\Controllers\PreferencesController;
 use App\Livewire\AdminBeneficiaryCreate;
 use App\Livewire\AdminDashboard;
 use App\Livewire\AdminOrderShow;
+use App\Livewire\AdminUserForm;
 use App\Livewire\ContactPage;
 use App\Livewire\DistributorPortal;
 use App\Livewire\GiftCheckout;
 use App\Livewire\GiftsCatalog;
 use App\Livewire\HomePage;
 use App\Livewire\OrganizationCampaignCreate;
+use App\Livewire\OrganizationCandidateCreate;
 use App\Livewire\UserProfile;
 use Illuminate\Support\Facades\Route;
 
@@ -56,8 +59,12 @@ Route::middleware(['auth', 'role:organization'])->prefix('organization')->name('
     Route::get('/template', [OrganizationController::class, 'downloadTemplate'])->name('template');
     Route::post('/bulk', [OrganizationController::class, 'createBulkOrder'])->name('bulk');
     Route::post('/import', [OrganizationController::class, 'uploadImport'])->name('import');
+    Route::get('/batches/{batch}', [OrganizationController::class, 'showBatch'])->whereNumber('batch')->name('batches.show');
     Route::post('/batches/{batch}/pay', [OrganizationController::class, 'payBatch'])->name('batches.pay');
     Route::get('/batches/{batch}/export', [OrganizationController::class, 'exportClosureCsv'])->name('batches.export');
+    Route::get('/candidates/create', OrganizationCandidateCreate::class)->name('candidates.create');
+    Route::get('/candidates/export', [OrganizationController::class, 'exportCandidates'])->name('candidates.export');
+    Route::get('/candidates/template', [OrganizationController::class, 'downloadCandidatesTemplate'])->name('candidates.template');
     Route::post('/candidates', [OrganizationController::class, 'storeCandidate'])->name('candidates.store');
     Route::post('/candidates/{candidate}/status', [OrganizationController::class, 'updateCandidateStatus'])->name('candidates.status');
 });
@@ -70,8 +77,16 @@ Route::middleware(['auth', 'role:distributor'])->group(function () {
 // Admin Control Panel (Dedicated Section Pages)
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin', AdminDashboard::class)->name('admin.dashboard');
+    Route::get('/admin/users/create', AdminUserForm::class)->name('admin.users.create');
+    Route::get('/admin/users/{user}/edit', AdminUserForm::class)
+        ->whereNumber('user')
+        ->name('admin.users.edit');
     Route::get('/admin/beneficiaries/create', AdminBeneficiaryCreate::class)
         ->name('admin.beneficiaries.create');
+    Route::get('/admin/beneficiaries/export', [AdminBeneficiaryExcelController::class, 'export'])
+        ->name('admin.beneficiaries.export');
+    Route::get('/admin/beneficiaries/template', [AdminBeneficiaryExcelController::class, 'template'])
+        ->name('admin.beneficiaries.template');
     Route::get('/admin/orders/{order}/print', [InvoiceController::class, 'printAdminOrder'])
         ->whereNumber('order')
         ->name('admin.orders.print');
@@ -82,6 +97,6 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
         ->where('filename', '[A-Za-z0-9_\-\.]+')
         ->name('admin.backups.download');
     Route::get('/admin/{section}', AdminDashboard::class)
-        ->where('section', 'overview|catalog|baskets|pricing|beneficiaries|orders|blind-orders|users|sms-settings|contacts|backups|activity-logs')
+        ->where('section', 'overview|catalog|baskets|categories|pricing|beneficiaries|orders|blind-orders|users|sms-settings|contacts|backups|activity-logs')
         ->name('admin.section');
 });

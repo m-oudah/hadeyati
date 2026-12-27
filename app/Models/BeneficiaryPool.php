@@ -19,6 +19,7 @@ class BeneficiaryPool extends Model
         'phone_encrypted',
         'phone_hash',
         'national_id_encrypted',
+        'national_id_hash',
         'address_encrypted',
         'family_size',
         'benefits_count',
@@ -36,6 +37,7 @@ class BeneficiaryPool extends Model
         'national_id_encrypted',
         'address_encrypted',
         'phone_hash',
+        'national_id_hash',
     ];
 
     protected $casts = [
@@ -89,5 +91,37 @@ class BeneficiaryPool extends Model
     public static function hashPhone(string $normalizedPhone): string
     {
         return hash_hmac('sha256', $normalizedPhone, (string) config('app.key'));
+    }
+
+    public static function hashNationalId(string $nationalId): string
+    {
+        $digits = preg_replace('/\D+/', '', trim($nationalId));
+        return hash_hmac('sha256', $digits, (string) config('app.key'));
+    }
+
+    public static function existsByNationalId(string $nationalId, ?int $ignoreId = null): bool
+    {
+        $digits = preg_replace('/\D+/', '', trim($nationalId));
+        if ($digits === '') {
+            return false;
+        }
+
+        $hash = static::hashNationalId($digits);
+        if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'national_id_hash')) {
+            $q = static::query()->where('national_id_hash', $hash);
+            if ($ignoreId) {
+                $q->where('id', '!=', $ignoreId);
+            }
+            if ($q->exists()) {
+                return true;
+            }
+        }
+
+        // Fallback check for older records created before national_id_hash existed
+        return static::query()
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->whereNotNull('national_id_encrypted')
+            ->get(['id', 'national_id_encrypted'])
+            ->contains(fn (self $b) => preg_replace('/\D+/', '', (string) $b->national_id_encrypted) === $digits);
     }
 }

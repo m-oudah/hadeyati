@@ -17,6 +17,7 @@ use App\Services\CurrencyService;
 use App\Services\DeliveryPricingService;
 use App\Services\ExcelImportService;
 use App\Services\OrdersCounterService;
+use App\Services\SimpleXlsxService;
 use App\Services\SmsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,7 @@ class OrganizationController extends Controller
             : 'batches';
 
         $batches = OrganizationBatch::query()
-            ->with(['governorate', 'city'])
+            ->with(['governorate', 'city', 'orders.governorate', 'orders.items'])
             ->when(!$user->isAdmin(), fn ($q) => $q->where('organization_id', $user->id))
             ->latest()
             ->get();
@@ -109,6 +110,62 @@ class OrganizationController extends Controller
         ));
     }
 
+    public function showBatch(
+        Request $request,
+        OrganizationBatch $batch,
+        CurrencyService $currencyService
+    ): View {
+        $user = $request->user();
+        abort_unless($user->isAdmin() || (int) $batch->organization_id === (int) $user->id, 403);
+
+        $batch->load([
+            'governorate',
+            'city',
+            'orders.governorate',
+            'orders.distributor',
+            'orders.items.item',
+            'orders.beneficiary.governorate',
+            'orders.verification',
+        ]);
+
+        $nisRate = max(0.01, (float) $currencyService->getRate('ILS')->rate_from_usd);
+
+        $itemNames = $batch->orders
+            ->flatMap(fn (Order $o) => $o->items)
+            ->map(fn (OrderItem $oi) => $oi->localizedSnapshotName())
+            ->filter()
+            ->unique()
+            ->values();
+
+        $govNames = $batch->orders
+            ->map(fn (Order $o) => $o->governorate?->localized('name'))
+            ->filter()
+            ->unique()
+            ->values();
+        if ($govNames->isEmpty() && $batch->governorate) {
+            $govNames = collect([$batch->governorate->localized('name')]);
+        }
+
+        $distributorNames = $batch->orders
+            ->map(fn (Order $o) => $o->distributor?->name)
+            ->filter()
+            ->unique()
+            ->values();
+
+        $deliveredCount = $batch->orders->filter(fn (Order $o) => in_array($o->delivery_status, ['delivered_otp', 'delivered_exception'], true))->count();
+        $pendingCount = max(0, $batch->orders->count() - $deliveredCount);
+
+        return view('organization.batch-show', compact(
+            'batch',
+            'nisRate',
+            'itemNames',
+            'govNames',
+            'distributorNames',
+            'deliveredCount',
+            'pendingCount'
+        ));
+    }
+
     public function downloadTemplate(ExcelImportService $excelService): Response
     {
         $csv = $excelService->generateBilingualTemplateCsv();
@@ -116,6 +173,89 @@ class OrganizationController extends Controller
         return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="wasanad-bilingual-import-template.csv"',
+        ]);
+    }
+
+    public function exportCandidates(Request $request, SimpleXlsxService $xlsx): Response
+    {
+        $user = $request->user();
+        $isAr = app()->getLocale() === 'ar';
+
+        $candidates = OrganizationCandidate::query()
+            ->with('governorate')
+            ->when(!$user->isAdmin(), fn ($q) => $q->where('organization_id', $user->id))
+            ->latest()
+            ->get();
+
+        $headers = $isAr
+            ? ['اسم رب الأسرة', 'رقم الهوية', 'رقم التواصل', 'عدد الأفراد', 'الأولوية', 'المحافظة', 'العنوان التفصيلي', 'ملاحظات', 'الحالة']
+            : ['Head Name', 'National ID', 'Phone', 'Family Size', 'Priority', 'Governorate', 'Detailed Address', 'Notes', 'Status'];
+
+        $priorityLabels = [
+            'high' => $isAr ? 'عالية / عاجلة' : 'High',
+            'medium' => $isAr ? 'متوسطة' : 'Medium',
+            'low' => $isAr ? 'عادية' : 'Normal',
+        ];
+
+        $rows = [];
+        foreach ($candidates as $c) {
+            $rows[] = [
+                $c->full_name_encrypted ?? '',
+                $c->national_id_encrypted ?? '',
+                $c->phone_encrypted ?? '',
+                (int) $c->family_size,
+                $priorityLabels[$c->priority ?? 'medium'] ?? ($isAr ? 'متوسطة' : 'Medium'),
+                $c->governorate?->localized('name') ?? '',
+                $c->address_encrypted ?? '',
+                $c->vulnerability_note ?? '',
+                $c->status ?? 'nominated',
+            ];
+        }
+
+        $date = now()->format('Y-m-d');
+        $binary = $xlsx->buildXlsxBinary($headers, $rows, $isAr ? 'مرشحو المؤسسة' : 'Org Candidates', $isAr);
+        if ($binary !== null) {
+            return response($binary, 200, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => "attachment; filename=\"hadeyati-org-candidates-{$date}.xlsx\"",
+            ]);
+        }
+
+        return response($xlsx->buildCsvString($headers, $rows), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"hadeyati-org-candidates-{$date}.csv\"",
+        ]);
+    }
+
+    public function downloadCandidatesTemplate(SimpleXlsxService $xlsx): Response
+    {
+        $headers = [
+            'اسم رب الأسرة',
+            'رقم الهوية',
+            'رقم التواصل',
+            'عدد الأفراد',
+            'الأولوية',
+            'المحافظة',
+            'العنوان التفصيلي',
+            'ملاحظات',
+        ];
+
+        $sampleRows = [
+            ['محمد أحمد الكحلوت', '401234567', '0599123456', 6, 'عاجلة', 'غزة', 'شارع الوحدة بالقرب من مسجد الكنز', 'أسرة نازحة'],
+            ['خليل حسن النجار', '409876543', '0597654321', 5, 'متوسطة', 'خانيونس', 'حي الأمل - شارع رقم 4', 'تضم أطفالاً رضع'],
+        ];
+
+        $binary = $xlsx->buildXlsxBinary($headers, $sampleRows, 'نموذج المرشحين', true);
+        if ($binary !== null) {
+            return response($binary, 200, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => 'attachment; filename="hadeyati-org-candidates-template.xlsx"',
+            ]);
+        }
+
+        return response($xlsx->buildCsvString($headers, $sampleRows), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="hadeyati-org-candidates-template.csv"',
         ]);
     }
 

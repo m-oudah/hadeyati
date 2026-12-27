@@ -20,6 +20,7 @@ use App\Services\BlindOtpService;
 use App\Services\CurrencyService;
 use App\Services\DatabaseBackupService;
 use App\Services\OrdersCounterService;
+use App\Services\SimpleXlsxService;
 use App\Services\SmsService;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
@@ -86,6 +87,24 @@ class AdminDashboard extends Component
     public array $selectedBeneficiaryIds = [];
     public string $bulkBenStatus = '';
 
+    // Edit Nominated Family Modal
+    public bool $showEditBeneficiaryModal = false;
+    public ?int $editingBeneficiaryId = null;
+    public string $editBenName = '';
+    public string $editBenNationalId = '';
+    public string $editBenPhone = '';
+    public ?int $editBenGovernorateId = null;
+    public ?int $editBenCityId = null;
+    public string $editBenAddress = '';
+    public int $editBenFamilySize = 5;
+    public int $editBenBenefitsCount = 0;
+    public string $editBenNotes = '';
+    public bool $editBenIsActive = true;
+
+    // Import Nominated Families from Excel Modal
+    public bool $showImportBeneficiaryModal = false;
+    public $benImportFile = null;
+
     // Legacy Beneficiary Pool Form fields (kept for compatibility)
     public string $benName = '';
     public string $benPhone = '';
@@ -111,6 +130,18 @@ class AdminDashboard extends Component
     public int $otpMaxAttempts = 5;
     public int $defaultCooldownDays = 14;
 
+    // Categories Management (Single Items & Baskets Categories)
+    public string $catSearch = '';
+    public string $catFilterScope = 'all'; // all | single_item | basket | both
+    public bool $showCategoryModal = false;
+    public ?int $editingCategoryId = null;
+    public string $catNameAr = '';
+    public string $catNameEn = '';
+    public string $catScope = Category::SCOPE_SINGLE_ITEM;
+    public string $catIcon = '📦';
+    public int $catSortOrder = 10;
+    public bool $catIsActive = true;
+
     // Users & Permissions Management
     public string $userSearch = '';
     public string $userFilterRole = 'all'; // all | admin | organization | distributor | customer
@@ -135,8 +166,26 @@ class AdminDashboard extends Component
 
     public function mount(string $section = 'overview'): void
     {
-        $allowed = ['overview', 'baskets', 'catalog', 'pricing', 'beneficiaries', 'orders', 'blind-orders', 'users', 'sms-settings', 'contacts', 'backups', 'activity-logs'];
+        $allowed = ['overview', 'baskets', 'catalog', 'categories', 'pricing', 'beneficiaries', 'orders', 'blind-orders', 'users', 'sms-settings', 'contacts', 'backups', 'activity-logs'];
         $this->activeTab = in_array($section, $allowed, true) ? $section : 'overview';
+
+        $sectionPermissionMap = [
+            'orders' => 'admin.orders',
+            'blind-orders' => 'admin.blind_orders',
+            'beneficiaries' => 'admin.beneficiaries',
+            'baskets' => 'admin.baskets',
+            'catalog' => 'admin.catalog',
+            'categories' => 'admin.categories',
+            'pricing' => 'admin.pricing',
+            'users' => 'admin.users',
+            'contacts' => 'admin.contacts',
+            'sms-settings' => 'admin.sms_settings',
+            'activity-logs' => 'admin.activity_logs',
+            'backups' => 'admin.backups',
+        ];
+        if (isset($sectionPermissionMap[$this->activeTab]) && auth()->user() && !auth()->user()->hasPermission($sectionPermissionMap[$this->activeTab])) {
+            abort(403, app()->getLocale() === 'ar' ? 'ليس لديك صلاحية للوصول إلى هذا القسم.' : 'You do not have permission to access this section.');
+        }
 
         $this->showCounterGlobally = (bool) Setting::getValue('show_orders_counter_globally', true);
         $this->otpMaxAttempts = (int) Setting::getValue('otp_max_attempts', 5);
@@ -540,6 +589,16 @@ class AdminDashboard extends Component
     public function deleteSingleItem(int $itemId): void
     {
         $item = Item::query()->where('type', 'single_item')->findOrFail($itemId);
+
+        $usedInBaskets = BasketItem::query()->where('component_item_id', $item->id)->exists();
+        $usedInOrders = \App\Models\OrderItem::query()->where('item_id', $item->id)->exists();
+        if ($usedInBaskets || $usedInOrders) {
+            $this->notice = app()->getLocale() === 'ar'
+                ? "لا يمكن حذف الصنف ({$item->name_ar}) نهائياً لارتباطه بسلال أو طلبات سابقة. يمكنك إخفاؤه من المنصة بدلاً من الحذف."
+                : "Cannot delete ({$item->name_en}) because it is referenced in existing baskets or orders. Hide it instead.";
+            return;
+        }
+
         $name = $item->name_ar;
         $item->delete();
         ActivityLog::record('items', 'item.deleted', "حذف الصنف الفردي ({$name})", "Deleted item ({$name})");
@@ -658,7 +717,7 @@ class AdminDashboard extends Component
     {
         $rules = [
             'selectedOrderIds' => 'required|array|min:1',
-            'bulkOrderStatus' => 'required|in:pending,out_for_delivery,delivered_otp',
+            'bulkOrderStatus' => 'required|in:out_for_delivery,delivered_otp',
         ];
         if ($this->bulkOrderStatus === 'out_for_delivery') {
             $rules['bulkDistributorId'] = 'required|exists:users,id';
@@ -671,27 +730,72 @@ class AdminDashboard extends Component
         ]);
 
         $ids = array_map('intval', $this->selectedOrderIds);
-        $updateData = ['delivery_status' => $this->bulkOrderStatus];
-        if ($this->bulkOrderStatus === 'out_for_delivery') {
-            $updateData['distributor_id'] = $this->bulkDistributorId;
-        } elseif ($this->bulkOrderStatus === 'delivered_otp') {
-            $updateData['delivered_at'] = now();
+        $orders = Order::query()->whereIn('id', $ids)->get();
+
+        $updatedIds = [];
+        $skippedCount = 0;
+
+        foreach ($orders as $order) {
+            // Never modify cancelled or already delivered orders
+            if (in_array($order->delivery_status, ['cancelled', 'delivered_otp', 'delivered_exception'], true)) {
+                $skippedCount++;
+                continue;
+            }
+
+            // Blind Pool orders MUST have an assigned family before moving forward
+            if ($order->isBlindPool() && !$order->beneficiary_pool_id) {
+                $skippedCount++;
+                continue;
+            }
+
+            if ($this->bulkOrderStatus === 'out_for_delivery') {
+                // Stage 1: only pending orders can transition to handed-to-distributor
+                if ($order->delivery_status !== 'pending') {
+                    $skippedCount++;
+                    continue;
+                }
+                $order->update([
+                    'delivery_status' => 'out_for_delivery',
+                    'distributor_id' => $this->bulkDistributorId,
+                ]);
+                $updatedIds[] = $order->id;
+            } elseif ($this->bulkOrderStatus === 'delivered_otp') {
+                // Stage 2: strictly require Stage 1 (assigned / out_for_delivery + distributor)
+                if (!in_array($order->delivery_status, ['assigned', 'out_for_delivery'], true) || !$order->distributor_id) {
+                    $skippedCount++;
+                    continue;
+                }
+                $order->update([
+                    'delivery_status' => 'delivered_otp',
+                    'delivered_at' => now(),
+                ]);
+                $order->recordBeneficiaryBenefitIfBlind();
+                $updatedIds[] = $order->id;
+            }
         }
 
-        $updated = Order::query()->whereIn('id', $ids)->update($updateData);
-        ActivityLog::record(
-            'orders',
-            'order.bulk_status_changed',
-            "تغيير جماعي لحالة ({$updated}) طلب إلى ({$this->bulkOrderStatus})",
-            "Bulk updated {$updated} order(s) to ({$this->bulkOrderStatus})",
-            null,
-            ['order_ids' => $ids, 'status' => $this->bulkOrderStatus]
-        );
+        $updated = count($updatedIds);
+        if ($updated > 0) {
+            ActivityLog::record(
+                'orders',
+                'order.bulk_status_changed',
+                "تغيير جماعي لحالة ({$updated}) طلب إلى ({$this->bulkOrderStatus})" . ($skippedCount > 0 ? " وتخطي ({$skippedCount}) طلب غير مستوفٍ للمرحلة السابقة" : ''),
+                "Bulk updated {$updated} order(s) to ({$this->bulkOrderStatus})",
+                null,
+                ['order_ids' => $updatedIds, 'status' => $this->bulkOrderStatus, 'skipped' => $skippedCount]
+            );
+        }
 
         $this->clearSelectedOrders();
-        $this->notice = app()->getLocale() === 'ar'
-            ? "تم تحديث حالة ({$updated}) طلب بنجاح."
-            : "Updated status for {$updated} order(s) successfully.";
+        if ($updated === 0 && $skippedCount > 0) {
+            $this->notice = app()->getLocale() === 'ar'
+                ? "تم تخطي جميع الطلبات المحددة ({$skippedCount}) لأنها لم تستوفِ المرحلة السابقة أو لم يتم تعيين عائلة لها."
+                : "Skipped all {$skippedCount} selected order(s) because prerequisites were not met.";
+        } else {
+            $this->notice = app()->getLocale() === 'ar'
+                ? "تم تحديث حالة ({$updated}) طلب بنجاح" . ($skippedCount > 0 ? "، وتخطي ({$skippedCount}) طلب غير مستوفٍ للمرحلة السابقة أو بدون عائلة معيّنة." : '.')
+                : "Updated {$updated} order(s)" . ($skippedCount > 0 ? " ({$skippedCount} skipped due to sequential stage rules)." : '.');
+        }
     }
 
     public function viewOrderDetails(int $orderId): void
@@ -718,11 +822,6 @@ class AdminDashboard extends Component
             'beneficiary_pool_id' => $beneficiary->id,
             'governorate_id' => $beneficiary->governorate_id,
             'city_id' => $beneficiary->city_id,
-        ]);
-
-        $beneficiary->update([
-            'last_served_at' => now(),
-            'benefits_count' => ((int) $beneficiary->benefits_count) + 1,
         ]);
 
         if ($order->payment_status === 'paid') {
@@ -909,6 +1008,277 @@ class AdminDashboard extends Component
             : "Updated status for {$updated} families.";
     }
 
+    public function openEditBeneficiaryModal(int $id): void
+    {
+        $ben = BeneficiaryPool::query()->find($id);
+        if (!$ben) {
+            return;
+        }
+        $this->resetValidation();
+        $this->editingBeneficiaryId = $ben->id;
+        $this->editBenName = (string) ($ben->full_name_encrypted ?? '');
+        $this->editBenNationalId = (string) ($ben->national_id_encrypted ?? '');
+        $this->editBenPhone = (string) ($ben->phone_encrypted ?? '');
+        $this->editBenGovernorateId = $ben->governorate_id;
+        $this->editBenCityId = $ben->city_id;
+        $this->editBenAddress = (string) ($ben->address_encrypted ?? '');
+        $this->editBenFamilySize = (int) ($ben->family_size ?? 5);
+        $this->editBenBenefitsCount = (int) ($ben->benefits_count ?? 0);
+        $this->editBenNotes = (string) ($ben->notes ?? '');
+        $this->editBenIsActive = (bool) $ben->is_active;
+        $this->showEditBeneficiaryModal = true;
+    }
+
+    public function updatedEditBenGovernorateId(): void
+    {
+        $this->editBenCityId = null;
+    }
+
+    public function closeEditBeneficiaryModal(): void
+    {
+        $this->showEditBeneficiaryModal = false;
+        $this->editingBeneficiaryId = null;
+        $this->resetValidation();
+    }
+
+    public function saveEditedBeneficiary(): void
+    {
+        if (!$this->editingBeneficiaryId) {
+            return;
+        }
+
+        $this->editBenNationalId = substr(preg_replace('/\D+/', '', $this->editBenNationalId), 0, 9);
+        $digitsPhone = preg_replace('/\D+/', '', $this->editBenPhone);
+        $this->editBenPhone = $digitsPhone;
+
+        $this->validate([
+            'editBenName' => 'required|string|max:140',
+            'editBenNationalId' => 'required|digits:9',
+            'editBenPhone' => 'required|digits_between:9,15',
+            'editBenGovernorateId' => 'required|exists:governorates,id',
+            'editBenCityId' => 'nullable|exists:cities,id',
+            'editBenAddress' => 'nullable|string|max:300',
+            'editBenFamilySize' => 'required|integer|min:1|max:25',
+            'editBenBenefitsCount' => 'required|integer|min:0|max:500',
+            'editBenNotes' => 'nullable|string|max:500',
+            'editBenIsActive' => 'boolean',
+        ], [
+            'editBenName.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال اسم الأسرة.' : 'Family name is required.',
+            'editBenNationalId.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال رقم هوية رب الأسرة (9 أرقام).' : 'National ID is required.',
+            'editBenNationalId.digits' => app()->getLocale() === 'ar' ? 'رقم الهوية يجب أن يتكون من 9 أرقام فقط.' : 'National ID must be 9 digits.',
+            'editBenPhone.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال رقم التواصل.' : 'Contact phone is required.',
+            'editBenPhone.digits_between' => app()->getLocale() === 'ar' ? 'رقم التواصل يجب أن يكون أرقاماً فقط (9 إلى 15 رقماً).' : 'Phone must contain digits only.',
+        ]);
+
+        if (BeneficiaryPool::existsByNationalId($this->editBenNationalId, $this->editingBeneficiaryId)) {
+            $this->addError('editBenNationalId', app()->getLocale() === 'ar'
+                ? 'رقم هوية رب الأسرة مسجل لأسرة أخرى بالفعل ولا يمكن تكراره.'
+                : 'This National ID is already assigned to another family.');
+            return;
+        }
+
+        $normalizedPhone = SmsService::normalizePalestinianPhone($this->editBenPhone) ?: $this->editBenPhone;
+        $ben = BeneficiaryPool::query()->findOrFail($this->editingBeneficiaryId);
+        $payload = [
+            'full_name_encrypted' => trim($this->editBenName),
+            'national_id_encrypted' => $this->editBenNationalId,
+            'phone_encrypted' => $normalizedPhone,
+            'phone_hash' => BeneficiaryPool::hashPhone($normalizedPhone),
+            'governorate_id' => $this->editBenGovernorateId,
+            'city_id' => $this->editBenCityId ?: null,
+            'address_encrypted' => trim($this->editBenAddress) !== '' ? trim($this->editBenAddress) : null,
+            'family_size' => $this->editBenFamilySize,
+            'notes' => trim($this->editBenNotes) !== '' ? trim($this->editBenNotes) : null,
+            'is_active' => $this->editBenIsActive,
+        ];
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'national_id_hash')) {
+            $payload['national_id_hash'] = BeneficiaryPool::hashNationalId($this->editBenNationalId);
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'benefits_count')) {
+            $payload['benefits_count'] = $this->editBenBenefitsCount;
+        }
+
+        $ben->update($payload);
+
+        ActivityLog::record(
+            'beneficiaries',
+            'beneficiary.updated',
+            "تعديل بيانات الأسرة المرشحة ({$ben->code} — {$ben->full_name_encrypted})",
+            "Updated nominated family ({$ben->code})",
+            $ben
+        );
+
+        $this->closeEditBeneficiaryModal();
+        $this->notice = app()->getLocale() === 'ar'
+            ? "تم حفظ تعديلات الأسرة ({$ben->code}) بنجاح."
+            : "Updated family ({$ben->code}) successfully.";
+    }
+
+    public function openImportBeneficiaryModal(): void
+    {
+        $this->resetValidation();
+        $this->benImportFile = null;
+        $this->showImportBeneficiaryModal = true;
+    }
+
+    public function closeImportBeneficiaryModal(): void
+    {
+        $this->showImportBeneficiaryModal = false;
+        $this->benImportFile = null;
+        $this->resetValidation();
+    }
+
+    public function importBeneficiariesExcel(SimpleXlsxService $xlsx): void
+    {
+        $this->validate([
+            'benImportFile' => 'required|file|mimes:xlsx,csv,txt|max:10240',
+        ], [
+            'benImportFile.required' => app()->getLocale() === 'ar' ? 'يرجى اختيار ملف Excel (.xlsx أو .csv).' : 'Please select an Excel (.xlsx or .csv) file.',
+            'benImportFile.mimes' => app()->getLocale() === 'ar' ? 'الملف يجب أن يكون بصيغة Excel (.xlsx) أو CSV.' : 'File must be .xlsx or .csv.',
+        ]);
+
+        $ext = strtolower($this->benImportFile->getClientOriginalExtension() ?: 'xlsx');
+        $rows = $xlsx->parseUploadedFile($this->benImportFile->getRealPath(), $ext);
+
+        if (empty($rows)) {
+            $this->addError('benImportFile', app()->getLocale() === 'ar'
+                ? 'الملف فارغ أو تعذر قراءة محتواه. يرجى استخدام نموذج Excel المرفق.'
+                : 'File is empty or unreadable. Please use the provided Excel template.');
+            return;
+        }
+
+        // Skip header row if first cell looks like a heading
+        $firstCell = mb_strtolower(trim((string) ($rows[0][0] ?? '')));
+        if (str_contains($firstCell, 'اسم') || str_contains($firstCell, 'name') || str_contains($firstCell, 'رمز') || str_contains($firstCell, 'code')) {
+            array_shift($rows);
+        }
+
+        $governorates = Governorate::query()->with('cities')->orderBy('sort_order')->get();
+        $defaultGov = $governorates->first();
+        $hasBenefitsCol = \Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'benefits_count');
+        $hasNationalIdHashCol = \Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'national_id_hash');
+
+        $imported = 0;
+        $duplicates = 0;
+        $skipped = 0;
+        $seenNationalIds = [];
+
+        foreach ($rows as $row) {
+            // Support both Template format (starts with Name) and Exported format (starts with Code BEN-...)
+            $offset = 0;
+            if (isset($row[0]) && preg_match('/^BEN-[A-Z0-9-]+$/i', trim((string) $row[0]))) {
+                $offset = 1;
+            }
+
+            $name = trim((string) ($row[$offset] ?? ''));
+            $nationalIdDigits = preg_replace('/\D+/', '', trim((string) ($row[$offset + 1] ?? '')));
+            $phoneRaw = trim((string) ($row[$offset + 2] ?? ''));
+            $govText = trim((string) ($row[$offset + 3] ?? ''));
+            $cityText = trim((string) ($row[$offset + 4] ?? ''));
+            $address = trim((string) ($row[$offset + 5] ?? ''));
+            $familySize = max(1, min(25, (int) ($row[$offset + 6] ?? 5) ?: 5));
+            $benefitsCount = max(0, (int) ($row[$offset + 7] ?? 0));
+            $notes = trim((string) ($row[$offset + 8] ?? ''));
+            if ($offset === 1) {
+                // Exported sheet has Status at index 9 and Notes at index 10
+                $notes = trim((string) ($row[10] ?? ''));
+            }
+
+            $phoneDigits = preg_replace('/\D+/', '', $phoneRaw);
+            if ($name === '' || strlen($nationalIdDigits) !== 9 || strlen($phoneDigits) < 7) {
+                $skipped++;
+                continue;
+            }
+
+            // Strictly deduplicate by Head of Household National ID (both within file and against DB)
+            if (isset($seenNationalIds[$nationalIdDigits]) || BeneficiaryPool::existsByNationalId($nationalIdDigits)) {
+                $duplicates++;
+                continue;
+            }
+            $seenNationalIds[$nationalIdDigits] = true;
+
+            $normalizedPhone = SmsService::normalizePalestinianPhone($phoneDigits) ?: $phoneDigits;
+
+            // Match governorate by Arabic name, English name, or code
+            $matchedGov = $defaultGov;
+            if ($govText !== '') {
+                $needle = mb_strtolower($govText);
+                $foundGov = $governorates->first(function (Governorate $g) use ($needle) {
+                    return mb_strtolower($g->name_ar) === $needle
+                        || mb_strtolower($g->name_en) === $needle
+                        || mb_strtolower($g->code) === $needle
+                        || str_contains(mb_strtolower($g->name_ar), $needle)
+                        || str_contains($needle, mb_strtolower($g->name_ar));
+                });
+                if ($foundGov) {
+                    $matchedGov = $foundGov;
+                }
+            }
+
+            $matchedCityId = null;
+            if ($matchedGov && $cityText !== '') {
+                $cNeedle = mb_strtolower($cityText);
+                $foundCity = $matchedGov->cities->first(function (City $c) use ($cNeedle) {
+                    return str_contains(mb_strtolower($c->name_ar), $cNeedle)
+                        || str_contains(mb_strtolower($c->name_en), $cNeedle);
+                });
+                $matchedCityId = $foundCity?->id;
+            }
+
+            $govCode = strtoupper($matchedGov?->code ?? 'GAZ');
+            $code = 'BEN-' . $govCode . '-' . strtoupper(Str::random(5));
+            while (BeneficiaryPool::query()->where('code', $code)->exists()) {
+                $code = 'BEN-' . $govCode . '-' . strtoupper(Str::random(5));
+            }
+
+            $payload = [
+                'code' => $code,
+                'full_name_encrypted' => $name,
+                'national_id_encrypted' => $nationalIdDigits,
+                'phone_encrypted' => $normalizedPhone,
+                'phone_hash' => BeneficiaryPool::hashPhone($normalizedPhone),
+                'governorate_id' => $matchedGov?->id,
+                'city_id' => $matchedCityId,
+                'address_encrypted' => $address !== '' ? $address : null,
+                'family_size' => $familySize,
+                'cooldown_days' => 0,
+                'is_verified' => true,
+                'is_active' => true,
+                'notes' => $notes !== '' ? $notes : null,
+            ];
+            if ($hasNationalIdHashCol) {
+                $payload['national_id_hash'] = BeneficiaryPool::hashNationalId($nationalIdDigits);
+            }
+            if ($hasBenefitsCol) {
+                $payload['benefits_count'] = $benefitsCount;
+            }
+
+            BeneficiaryPool::query()->create($payload);
+            $imported++;
+        }
+
+        ActivityLog::record(
+            'beneficiaries',
+            'beneficiaries.imported',
+            "استيراد ({$imported}) أسرة مرشحة من ملف Excel (مكررة بالهوية: {$duplicates}، غير مكتملة: {$skipped})",
+            "Imported {$imported} nominated families from Excel (duplicates: {$duplicates}, skipped: {$skipped})"
+        );
+
+        $this->closeImportBeneficiaryModal();
+        $summaryParts = [];
+        if ($duplicates > 0) {
+            $summaryParts[] = app()->getLocale() === 'ar' ? "تخطي ({$duplicates}) أسرة مكررة برقم الهوية" : "skipped {$duplicates} duplicate National ID(s)";
+        }
+        if ($skipped > 0) {
+            $summaryParts[] = app()->getLocale() === 'ar' ? "تخطي ({$skipped}) صف غير مكتمل" : "skipped {$skipped} incomplete row(s)";
+        }
+        $extra = !empty($summaryParts) ? (' — ' . implode('، ', $summaryParts)) : '';
+        $this->notice = app()->getLocale() === 'ar'
+            ? "تم استيراد ({$imported}) أسرة مرشحة بنجاح{$extra}."
+            : "Imported {$imported} nominated families{$extra}.";
+    }
+
     public function updatedLogSearch(): void
     {
         $this->resetPage();
@@ -922,6 +1292,150 @@ class AdminDashboard extends Component
     public function updatedLogRole(): void
     {
         $this->resetPage();
+    }
+
+    public function resetCategoryFilters(): void
+    {
+        $this->catSearch = '';
+        $this->catFilterScope = 'all';
+    }
+
+    public function openCreateCategoryModal(string $defaultScope = Category::SCOPE_SINGLE_ITEM): void
+    {
+        $this->resetValidation();
+        $this->editingCategoryId = null;
+        $this->catNameAr = '';
+        $this->catNameEn = '';
+        $this->catScope = in_array($defaultScope, [Category::SCOPE_SINGLE_ITEM, Category::SCOPE_BASKET, Category::SCOPE_BOTH], true)
+            ? $defaultScope
+            : Category::SCOPE_SINGLE_ITEM;
+        $this->catIcon = $this->catScope === Category::SCOPE_BASKET ? '🎁' : '📦';
+        $this->catSortOrder = ((int) Category::query()->max('sort_order')) + 1;
+        $this->catIsActive = true;
+        $this->showCategoryModal = true;
+    }
+
+    public function openEditCategoryModal(int $id): void
+    {
+        $cat = Category::query()->find($id);
+        if (!$cat) {
+            return;
+        }
+        $this->resetValidation();
+        $this->editingCategoryId = $cat->id;
+        $this->catNameAr = (string) $cat->name_ar;
+        $this->catNameEn = (string) $cat->name_en;
+        $this->catScope = (string) ($cat->scope ?? Category::SCOPE_BOTH);
+        $this->catIcon = (string) ($cat->icon ?: '📦');
+        $this->catSortOrder = (int) ($cat->sort_order ?? 10);
+        $this->catIsActive = (bool) $cat->is_active;
+        $this->showCategoryModal = true;
+    }
+
+    public function closeCategoryModal(): void
+    {
+        $this->showCategoryModal = false;
+        $this->editingCategoryId = null;
+        $this->resetValidation();
+    }
+
+    public function saveCategory(): void
+    {
+        $this->validate([
+            'catNameAr' => 'required|string|max:120',
+            'catNameEn' => 'required|string|max:120',
+            'catScope' => 'required|in:single_item,basket,both',
+            'catIcon' => 'nullable|string|max:16',
+            'catSortOrder' => 'required|integer|min:0|max:999',
+            'catIsActive' => 'boolean',
+        ], [
+            'catNameAr.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال اسم التصنيف بالعربية.' : 'Arabic category name is required.',
+            'catNameEn.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال اسم التصنيف بالإنجليزية.' : 'English category name is required.',
+        ]);
+
+        $payload = [
+            'name_ar' => trim($this->catNameAr),
+            'name_en' => trim($this->catNameEn),
+            'icon' => trim($this->catIcon) ?: ($this->catScope === Category::SCOPE_BASKET ? '🎁' : '📦'),
+            'sort_order' => $this->catSortOrder,
+            'is_active' => $this->catIsActive,
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('categories', 'scope')) {
+            $payload['scope'] = $this->catScope;
+        }
+
+        if ($this->editingCategoryId) {
+            $cat = Category::query()->findOrFail($this->editingCategoryId);
+            $cat->update($payload);
+            ActivityLog::record(
+                'items',
+                'category.updated',
+                "تعديل التصنيف ({$cat->name_ar})",
+                "Updated category ({$cat->name_en})",
+                $cat
+            );
+            $msg = app()->getLocale() === 'ar'
+                ? "تم تحديث التصنيف ({$cat->name_ar}) بنجاح."
+                : "Updated category ({$cat->name_en}) successfully.";
+        } else {
+            $baseSlug = Str::slug($this->catNameEn) ?: 'cat-' . Str::random(5);
+            $slug = $baseSlug;
+            while (Category::query()->where('slug', $slug)->exists()) {
+                $slug = $baseSlug . '-' . substr(bin2hex(random_bytes(2)), 0, 4);
+            }
+            $payload['slug'] = $slug;
+            $cat = Category::query()->create($payload);
+            ActivityLog::record(
+                'items',
+                'category.created',
+                "إضافة تصنيف جديد ({$cat->name_ar})",
+                "Created category ({$cat->name_en})",
+                $cat
+            );
+            $msg = app()->getLocale() === 'ar'
+                ? "تمت إضافة التصنيف الجديد ({$cat->name_ar}) بنجاح."
+                : "Created category ({$cat->name_en}) successfully.";
+        }
+
+        $this->closeCategoryModal();
+        $this->notice = $msg;
+    }
+
+    public function toggleCategoryActive(int $id): void
+    {
+        $cat = Category::query()->find($id);
+        if (!$cat) {
+            return;
+        }
+        $cat->update(['is_active' => !$cat->is_active]);
+        ActivityLog::record(
+            'items',
+            'category.toggled',
+            "تغيير حالة التصنيف ({$cat->name_ar}) إلى: " . ($cat->is_active ? 'مفعّل' : 'مخفي'),
+            "Toggled category ({$cat->name_en})",
+            $cat
+        );
+    }
+
+    public function deleteCategory(int $id): void
+    {
+        $cat = Category::query()->withCount('items')->find($id);
+        if (!$cat) {
+            return;
+        }
+        if ($cat->items_count > 0) {
+            $this->notice = app()->getLocale() === 'ar'
+                ? "لا يمكن حذف التصنيف ({$cat->name_ar}) لوجود ({$cat->items_count}) صنف/سلة مرتبطة به. يمكنك إخفاؤه أو نقل عناصره أولاً."
+                : "Cannot delete category ({$cat->name_en}) because it has {$cat->items_count} linked item(s).";
+            return;
+        }
+
+        $name = $cat->name_ar;
+        $cat->delete();
+        ActivityLog::record('items', 'category.deleted', "حذف التصنيف ({$name})", "Deleted category ({$name})");
+        $this->notice = app()->getLocale() === 'ar'
+            ? "تم حذف التصنيف ({$name}) بنجاح."
+            : "Deleted category ({$name}).";
     }
 
     public function resetLogFilters(): void
@@ -1182,6 +1696,16 @@ class AdminDashboard extends Component
             return;
         }
 
+        $hasHistory = $user->orders()->exists()
+            || $user->assignedDeliveries()->exists()
+            || $user->organizationBatches()->exists();
+        if ($hasHistory) {
+            $this->notice = app()->getLocale() === 'ar'
+                ? "لا يمكن حذف حساب ({$user->name}) نهائياً لوجود طلبات أو دفعات مرتبطة به. يمكنك إيقاف الحساب بدلاً من الحذف."
+                : "Cannot delete ({$user->name}) because orders or batches are linked to this account. Deactivate it instead.";
+            return;
+        }
+
         $name = $user->name;
         $email = $user->email;
         $user->delete();
@@ -1201,7 +1725,10 @@ class AdminDashboard extends Component
     public function render()
     {
         $nisRate = $this->nisRate();
-        $revenueUsd = (float) Order::query()->where('payment_status', 'paid')->sum('total_usd');
+        $revenueUsd = (float) Order::query()
+            ->where('payment_status', 'paid')
+            ->where('delivery_status', '!=', 'cancelled')
+            ->sum('total_usd');
 
         $basketsQuery = Item::query()
             ->with(['category', 'basketItems'])
@@ -1246,7 +1773,11 @@ class AdminDashboard extends Component
             $singleItemsQuery->where(function ($q) use ($term) {
                 $q->where('name_ar', 'like', $term)
                   ->orWhere('name_en', 'like', $term)
-                  ->orWhere('unit_size_ar', 'like', $term);
+                  ->orWhere('unit_size_ar', 'like', $term)
+                  ->orWhere('unit_size_en', 'like', $term)
+                  ->orWhereHas('category', function ($cq) use ($term) {
+                      $cq->where('name_ar', 'like', $term)->orWhere('name_en', 'like', $term);
+                  });
             });
         }
 
@@ -1380,13 +1911,6 @@ class AdminDashboard extends Component
             } elseif ($this->benFilterStatus === 'paused') {
                 $benQuery->where('is_active', false);
             }
-            if (trim($this->benSearch) !== '') {
-                $term = '%' . trim($this->benSearch) . '%';
-                $benQuery->where(function ($q) use ($term) {
-                    $q->where('code', 'like', $term)
-                      ->orWhere('notes', 'like', $term);
-                });
-            }
 
             $hasBenefitsCol = \Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'benefits_count');
             match ($this->benSortBy) {
@@ -1396,7 +1920,36 @@ class AdminDashboard extends Component
                 default => $hasBenefitsCol ? $benQuery->orderBy('benefits_count', 'asc')->latest() : $benQuery->latest(),
             };
 
-            $paginatedBeneficiaries = $benQuery->paginate(15);
+            $searchNeedle = mb_strtolower(trim($this->benSearch));
+            if ($searchNeedle !== '') {
+                $matched = $benQuery->get()->filter(function (BeneficiaryPool $b) use ($searchNeedle) {
+                    $haystack = mb_strtolower(implode(' ', [
+                        (string) $b->code,
+                        (string) $b->full_name_encrypted,
+                        (string) $b->national_id_encrypted,
+                        (string) $b->phone_encrypted,
+                        (string) $b->address_encrypted,
+                        (string) $b->notes,
+                        (string) ($b->governorate?->name_ar ?? ''),
+                        (string) ($b->governorate?->name_en ?? ''),
+                        (string) ($b->city?->name_ar ?? ''),
+                        (string) ($b->city?->name_en ?? ''),
+                    ]));
+                    return str_contains($haystack, $searchNeedle);
+                })->values();
+
+                $perPage = 15;
+                $currentPage = \Illuminate\Pagination\Paginator::resolveCurrentPage('page');
+                $paginatedBeneficiaries = new \Illuminate\Pagination\LengthAwarePaginator(
+                    $matched->forPage($currentPage, $perPage)->values(),
+                    $matched->count(),
+                    $perPage,
+                    $currentPage,
+                    ['path' => request()->url(), 'query' => request()->query()]
+                );
+            } else {
+                $paginatedBeneficiaries = $benQuery->paginate(15);
+            }
         }
 
         $paginatedUsers = null;
@@ -1430,15 +1983,47 @@ class AdminDashboard extends Component
             ];
         }
 
+        $managedCategories = collect();
+        if ($this->activeTab === 'categories') {
+            $catsQuery = Category::query()->withCount('items')->orderBy('sort_order')->orderBy('id');
+            if ($this->catFilterScope !== 'all' && \Illuminate\Support\Facades\Schema::hasColumn('categories', 'scope')) {
+                $catsQuery->where('scope', $this->catFilterScope);
+            }
+            if (trim($this->catSearch) !== '') {
+                $term = '%' . trim($this->catSearch) . '%';
+                $catsQuery->where(function ($q) use ($term) {
+                    $q->where('name_ar', 'like', $term)->orWhere('name_en', 'like', $term);
+                });
+            }
+            $managedCategories = $catsQuery->get();
+        }
+
+        $singleItemCategories = Category::query()
+            ->forSingleItems()
+            ->withCount(['items' => fn ($q) => $q->where('type', 'single_item')])
+            ->orderBy('sort_order')
+            ->get();
+
+        $basketCategories = Category::query()
+            ->forBaskets()
+            ->orderBy('sort_order')
+            ->get();
+
         return view('livewire.admin-dashboard', [
             'nisRate' => $nisRate,
             'categories' => Category::query()->orderBy('sort_order')->get(),
+            'singleItemCategories' => $singleItemCategories,
+            'basketCategories' => $basketCategories,
+            'managedCategories' => $managedCategories,
             'singleItemsList' => $singleItemsQuery->get(),
             'basketsList' => $basketsList,
             'presetItems' => Item::query()->where('is_active', true)->orderBy('sort_order')->get(),
             'governorates' => Governorate::query()->with('cities')->orderBy('sort_order')->get(),
             'beneficiaries' => $this->activeTab === 'beneficiaries' ? collect() : BeneficiaryPool::query()->with('governorate')->latest()->take(15)->get(),
             'paginatedBeneficiaries' => $paginatedBeneficiaries,
+            'editBenCities' => $this->editBenGovernorateId
+                ? City::query()->where('governorate_id', $this->editBenGovernorateId)->orderBy('id')->get()
+                : collect(),
             'paginatedUsers' => $paginatedUsers,
             'userRoleCounts' => $userRoleCounts,
             'allActiveBeneficiaries' => $allActiveBeneficiaries,
@@ -1455,7 +2040,7 @@ class AdminDashboard extends Component
             'contactMessages' => ContactMessage::query()->latest()->take(20)->get(),
             'backupsList' => $this->activeTab === 'backups' ? app(DatabaseBackupService::class)->listBackups() : [],
             'kpis' => [
-                'paid_orders' => Order::query()->where('payment_status', 'paid')->count(),
+                'paid_orders' => Order::query()->where('payment_status', 'paid')->where('delivery_status', '!=', 'cancelled')->count(),
                 'revenue_nis' => round($revenueUsd * $nisRate, 2),
                 'delivered_otp' => Order::query()->where('delivery_status', 'delivered_otp')->count(),
                 'delivered_exception' => Order::query()->where('delivery_status', 'delivered_exception')->count(),

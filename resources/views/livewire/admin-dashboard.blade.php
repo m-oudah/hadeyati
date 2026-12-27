@@ -4,8 +4,9 @@
         'overview' => $isAr ? 'الرئيسية' : 'Home',
         'baskets' => $isAr ? 'إدارة السلال' : 'Manage Baskets',
         'catalog' => $isAr ? 'إدارة الأصناف' : 'Manage Items',
+        'categories' => $isAr ? 'إدارة التصنيفات' : 'Manage Categories',
         'pricing' => $isAr ? 'تسعيرة المحافظات' : 'Delivery Pricing',
-        'beneficiaries' => $isAr ? 'سجل الأسر (Blind Pool)' : 'Beneficiary Pool',
+        'beneficiaries' => $isAr ? 'الأسر المرشحة' : 'Nominated Families',
         'orders' => $isAr ? 'الطلبات' : 'Orders',
         'blind-orders' => $isAr ? 'طلبات لا أعرف عائلة' : 'Blind Pool Orders',
         'users' => $isAr ? 'حسابات وصلاحيات المستخدمين' : 'Users & Permissions',
@@ -15,6 +16,9 @@
         'backups' => $isAr ? 'النسخ الاحتياطي لقاعدة البيانات' : 'Database Backups',
     ];
     $currentTitle = $sectionTitles[$activeTab] ?? $sectionTitles['overview'];
+    $todayFormatted = $isAr
+        ? now()->locale('ar')->translatedFormat('l، j F Y')
+        : now()->format('l, F j, Y');
 @endphp
 <div class="space-y-6">
     <!-- Top Breadcrumb Navigation -->
@@ -40,25 +44,45 @@
                 + {{ $isAr ? 'أضف سلة جديدة' : 'Add New Basket' }}
             </button>
         @elseif($activeTab === 'catalog')
-            <button type="button" wire:click="openCreateItemModal"
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('admin.section', ['section' => 'categories']) }}"
+                   class="px-3.5 py-2 rounded-xl bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
+                    🏷 {{ $isAr ? 'إدارة التصنيفات' : 'Manage Categories' }}
+                </a>
+                <button type="button" wire:click="openCreateItemModal"
+                        class="px-4 py-2 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
+                    + {{ $isAr ? 'أضف صنف جديد' : 'Add New Item' }}
+                </button>
+            </div>
+        @elseif($activeTab === 'categories')
+            <button type="button" wire:click="openCreateCategoryModal('single_item')"
                     class="px-4 py-2 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
-                + {{ $isAr ? 'أضف صنف جديد' : 'Add New Item' }}
+                + {{ $isAr ? 'أضف تصنيف جديد' : 'Add New Category' }}
             </button>
         @elseif($activeTab === 'beneficiaries')
-            <a href="{{ route('admin.beneficiaries.create') }}"
-               class="px-4 py-2 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
-                + {{ $isAr ? 'إضافة أسرة جديدة' : 'Add New Family' }}
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('admin.beneficiaries.export') }}"
+                   class="px-3.5 py-2 rounded-xl bg-sanad-emeraldLight text-sanad-emerald border border-sanad-emerald/30 text-xs font-extrabold hover:bg-sanad-emerald hover:text-white transition">
+                    ⬇ {{ $isAr ? 'تصدير Excel' : 'Export Excel' }}
+                </a>
+                <button type="button" wire:click="openImportBeneficiaryModal"
+                        class="px-3.5 py-2 rounded-xl bg-sanad-primaryLight text-sanad-primary border border-sanad-primary/25 text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
+                    ⬆ {{ $isAr ? 'استيراد Excel' : 'Import Excel' }}
+                </button>
+                <a href="{{ route('admin.beneficiaries.create') }}"
+                   class="px-4 py-2 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
+                    + {{ $isAr ? 'إضافة أسرة جديدة' : 'Add New Family' }}
+                </a>
+            </div>
         @elseif($activeTab === 'users')
-            <button type="button" wire:click="openCreateUserModal"
-                    class="px-4 py-2 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
+            <a href="{{ route('admin.users.create') }}"
+               class="px-4 py-2 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
                 + {{ $isAr ? 'إضافة مستخدم جديد' : 'Add New User' }}
-            </button>
-        @else
-            <a href="{{ route('admin.section', ['section' => 'baskets']) }}"
-               class="px-3.5 py-1.5 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition">
-                🎁 {{ $isAr ? 'إدارة السلال' : 'Manage Baskets' }}
             </a>
+        @else
+            <span class="text-xs font-bold text-slate-500">
+                {{ $todayFormatted }}
+            </span>
         @endif
     </nav>
 
@@ -68,29 +92,171 @@
         </div>
     @endif
 
-    {{-- ==================== OVERVIEW TAB ==================== --}}
+    {{-- ==================== OVERVIEW TAB (UNIFIED ERP MODULE PORTAL) ==================== --}}
     @if($activeTab === 'overview')
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white rounded-2xl border border-sanad-border p-5">
-                <div class="text-xs font-bold text-slate-500">{{ $isAr ? 'الطلبات المدفوعة' : 'Paid Orders' }}</div>
-                <div class="text-3xl font-black text-sanad-primary mt-1 ltr-num">{{ $kpis['paid_orders'] }}</div>
+        @php
+            $adminOdooCards = [
+                [
+                    'key' => 'orders',
+                    'title' => $isAr ? 'إدارة الطلبات' : 'Orders Management',
+                    'desc' => $isAr ? 'متابعة طلبات الإهداء، طلبات «لا أعرف عائلة»، تعيين الأسر المرشحة وتوثيق التسليم الميداني.' : 'Track gifting orders, Blind Pool requests, nominated families, and delivery verification.',
+                    'href' => route('admin.section', ['section' => 'orders']),
+                    'badge' => $undeliveredOrdersCount,
+                    'status_text' => $undeliveredOrdersCount > 0
+                        ? ($isAr ? "{$undeliveredOrdersCount} طلب بانتظار التسليم" : "{$undeliveredOrdersCount} pending delivery")
+                        : ($isAr ? 'نشط بالكامل' : 'Fully Active'),
+                    'status_alert' => $undeliveredOrdersCount > 0,
+                    'quick' => [
+                        ['label' => $isAr ? 'الطلبات' : 'Orders', 'href' => route('admin.section', ['section' => 'orders'])],
+                        ['label' => $isAr ? 'طلبات لا أعرف عائلة' : 'Blind Pool', 'href' => route('admin.section', ['section' => 'blind-orders'])],
+                        ['label' => $isAr ? 'الأسر المرشحة' : 'Nominated Families', 'href' => route('admin.section', ['section' => 'beneficiaries'])],
+                    ],
+                ],
+                [
+                    'key' => 'catalog',
+                    'title' => $isAr ? 'إدارة الأصناف والسلال' : 'Items & Baskets',
+                    'desc' => $isAr ? 'إنشاء وتعديل السلال الغذائية، الأصناف الفردية، تصنيفات المتجر، وتسعيرة التوصيل للمحافظات.' : 'Manage food baskets, individual products, store categories, and governorate delivery pricing.',
+                    'href' => route('admin.section', ['section' => 'baskets']),
+                    'badge' => 0,
+                    'status_text' => $isAr ? 'نشط بالكامل' : 'Fully Active',
+                    'status_alert' => false,
+                    'quick' => [
+                        ['label' => $isAr ? 'إدارة السلال' : 'Baskets', 'href' => route('admin.section', ['section' => 'baskets'])],
+                        ['label' => $isAr ? 'إدارة الأصناف' : 'Items', 'href' => route('admin.section', ['section' => 'catalog'])],
+                        ['label' => $isAr ? 'التصنيفات' : 'Categories', 'href' => route('admin.section', ['section' => 'categories'])],
+                        ['label' => $isAr ? 'تسعيرة المحافظات' : 'Pricing', 'href' => route('admin.section', ['section' => 'pricing'])],
+                    ],
+                ],
+                [
+                    'key' => 'users',
+                    'title' => $isAr ? 'إدارة المستخدمين' : 'Users & Support',
+                    'desc' => $isAr ? 'التحكم بحسابات وصلاحيات المديرين والمؤسسات والموزعين، ومتابعة رسائل وتذاكر التواصل.' : 'Manage admin, organization, and distributor accounts, roles, and support messages.',
+                    'href' => route('admin.section', ['section' => 'users']),
+                    'badge' => (int) ($kpis['new_tickets'] ?? 0),
+                    'status_text' => ((int) ($kpis['new_tickets'] ?? 0)) > 0
+                        ? ($isAr ? ($kpis['new_tickets'] . ' رسالة تواصل جديدة') : ($kpis['new_tickets'] . ' new messages'))
+                        : ($isAr ? 'نشط' : 'Active'),
+                    'status_alert' => ((int) ($kpis['new_tickets'] ?? 0)) > 0,
+                    'quick' => [
+                        ['label' => $isAr ? 'الحسابات والصلاحيات' : 'Users & Roles', 'href' => route('admin.section', ['section' => 'users'])],
+                        ['label' => $isAr ? 'رسائل التواصل' : 'Messages', 'href' => route('admin.section', ['section' => 'contacts'])],
+                    ],
+                ],
+                [
+                    'key' => 'system',
+                    'title' => $isAr ? 'النظام والرقابة' : 'System & Governance',
+                    'desc' => $isAr ? 'إعدادات وقوالب رسائل SMS، متابعة سجل حركات النظام الكامل، وإدارة النسخ الاحتياطي.' : 'Configure SMS templates, audit complete system activity logs, and manage database backups.',
+                    'href' => route('admin.section', ['section' => 'sms-settings']),
+                    'badge' => 0,
+                    'status_text' => $isAr ? 'نشط' : 'Active',
+                    'status_alert' => false,
+                    'quick' => [
+                        ['label' => $isAr ? 'قوالب SMS والإعدادات' : 'SMS & Settings', 'href' => route('admin.section', ['section' => 'sms-settings'])],
+                        ['label' => $isAr ? 'سجل الحركات' : 'Activity Logs', 'href' => route('admin.section', ['section' => 'activity-logs'])],
+                        ['label' => $isAr ? 'النسخ الاحتياطي' : 'Backups', 'href' => route('admin.section', ['section' => 'backups'])],
+                    ],
+                ],
+            ];
+        @endphp
+
+        <!-- Compact KPI Summary Strip (Above Module Boxes) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white rounded-2xl border border-slate-200/90 px-4 py-3 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">{{ $isAr ? 'الطلبات المدفوعة' : 'Paid Orders' }}</div>
+                <div class="text-xl font-black text-sanad-primary mt-0.5 ltr-num">{{ $kpis['paid_orders'] }}</div>
             </div>
-            <div class="bg-white rounded-2xl border border-sanad-border p-5">
-                <div class="text-xs font-bold text-slate-500">{{ $isAr ? 'إجمالي الإهداءات (شيكل NIS)' : 'Total Gifting (NIS ₪)' }}</div>
-                <div class="text-3xl font-black text-sanad-emerald mt-1 ltr-num">₪{{ number_format($kpis['revenue_nis'], 2) }}</div>
+            <div class="bg-white rounded-2xl border border-slate-200/90 px-4 py-3 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">{{ $isAr ? 'إجمالي الإهداءات (شيكل NIS)' : 'Total Gifting (NIS ₪)' }}</div>
+                <div class="text-xl font-black text-sanad-emerald mt-0.5 ltr-num">₪{{ number_format($kpis['revenue_nis'], 2) }}</div>
             </div>
-            <div class="bg-white rounded-2xl border border-sanad-border p-5">
-                <div class="text-xs font-bold text-slate-500">{{ $isAr ? 'تسليم Blind OTP / استثنائي' : 'Blind OTP / Exceptions' }}</div>
-                <div class="text-2xl font-black mt-1 ltr-num">
+            <div class="bg-white rounded-2xl border border-slate-200/90 px-4 py-3 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">{{ $isAr ? 'تسليم Blind OTP / استثنائي' : 'Blind OTP / Exceptions' }}</div>
+                <div class="text-lg font-black mt-0.5 ltr-num">
                     <span class="text-sanad-emerald">{{ $kpis['delivered_otp'] }}</span>
                     <span class="text-slate-300">/</span>
                     <span class="text-sanad-gold">{{ $kpis['delivered_exception'] }}</span>
                 </div>
             </div>
-            <div class="bg-white rounded-2xl border border-sanad-border p-5">
-                <div class="text-xs font-bold text-slate-500">{{ $isAr ? 'الأسر الموثقة (Blind Pool)' : 'Verified Blind Pool' }}</div>
-                <div class="text-3xl font-black text-sanad-primary mt-1 ltr-num">{{ $kpis['beneficiaries'] }}</div>
+            <div class="bg-white rounded-2xl border border-slate-200/90 px-4 py-3 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">{{ $isAr ? 'الأسر المرشحة الموثقة' : 'Verified Nominated Families' }}</div>
+                <div class="text-xl font-black text-sanad-primary mt-0.5 ltr-num">{{ $kpis['beneficiaries'] }}</div>
             </div>
+        </div>
+
+        <!-- Unified ERP Module Cards Grid (4 Compact Cards per Row with Hover Invert Effect) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            @foreach($adminOdooCards as $card)
+                <div class="group bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm hover:border-sanad-primary hover:shadow-lg hover:shadow-sanad-primary/10 transition-all duration-200 flex flex-col justify-between gap-3">
+                    <div class="space-y-3">
+                        <!-- Top Row: Line-Art SVG Icon Box (Start) + Status Pill (End) -->
+                        <div class="flex items-start justify-between gap-2">
+                            <a href="{{ $card['href'] }}" class="relative w-10 h-10 rounded-xl bg-sanad-primaryLight border border-sanad-primary/20 text-sanad-primary group-hover:bg-sanad-primary group-hover:text-white group-hover:border-sanad-primary flex items-center justify-center transition-colors duration-200 shrink-0">
+                                @if(($card['badge'] ?? 0) > 0)
+                                    <span class="absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center shadow-sm ring-2 ring-white ltr-num">
+                                        {{ $card['badge'] }}
+                                    </span>
+                                @endif
+
+                                @if($card['key'] === 'orders')
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                    </svg>
+                                @elseif($card['key'] === 'catalog')
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                                    </svg>
+                                @elseif($card['key'] === 'users')
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    </svg>
+                                @else
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    </svg>
+                                @endif
+                            </a>
+
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold {{ $card['status_alert'] ? 'bg-red-50 border border-red-200 text-red-600' : 'bg-sanad-primaryLight border border-sanad-primary/20 text-sanad-primary' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $card['status_alert'] ? 'bg-red-500 animate-pulse' : 'bg-sanad-primary' }}"></span>
+                                <span>{{ $card['status_text'] }}</span>
+                            </span>
+                        </div>
+
+                        <!-- Title & Description -->
+                        <a href="{{ $card['href'] }}" class="block">
+                            <h2 class="text-sm sm:text-base font-black text-slate-900 group-hover:text-sanad-primary transition-colors duration-200">
+                                {{ $card['title'] }}
+                            </h2>
+                            <p class="text-[11px] text-slate-500 mt-1 font-medium leading-relaxed line-clamp-2">
+                                {{ $card['desc'] }}
+                            </p>
+                        </a>
+
+                        <!-- Sub-Module Quick Tags -->
+                        <div class="flex flex-wrap items-center gap-1">
+                            @foreach($card['quick'] as $q)
+                                <a href="{{ $q['href'] }}"
+                                   class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-sanad-primary hover:text-white text-[10px] font-bold text-slate-600 transition">
+                                    {{ $q['label'] }}
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <!-- Footer: "دخول المنظومة" + Circular Arrow Button -->
+                    <a href="{{ $card['href'] }}" class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-extrabold text-sanad-primary">
+                            {{ $isAr ? 'دخول المنظومة' : 'Enter Module' }}
+                        </span>
+                        <span class="w-7 h-7 rounded-full bg-sanad-primaryLight text-sanad-primary group-hover:bg-sanad-primary group-hover:text-white flex items-center justify-center transition-colors duration-200">
+                            <svg class="w-3.5 h-3.5 {{ $isAr ? '' : 'rotate-180' }}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0l6 6m-6-6l6-6"/>
+                            </svg>
+                        </span>
+                    </a>
+                </div>
+            @endforeach
         </div>
 
         <div class="bg-white rounded-2xl border border-sanad-border p-6 flex flex-wrap items-center justify-between gap-4">
@@ -492,14 +658,14 @@
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-sanad-border">
                 <div class="sm:col-span-5">
                     <input type="text" wire:model.live.debounce.250ms="itemSearch"
-                           placeholder="🔍 {{ $isAr ? 'ابحث باسم الصنف أو الحجم (مثال: طحين، فول، 1 كجم)...' : 'Search by item name or size...' }}"
+                           placeholder="🔍 {{ $isAr ? 'ابحث باسم الصنف، التصنيف أو الحجم (مثال: بقوليات، جبنة، طحين)...' : 'Search by item, category or size...' }}"
                            class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-xs font-semibold">
                 </div>
                 <div class="sm:col-span-3">
                     <select wire:model.live="itemFilterCategoryId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2.5 text-xs font-bold">
-                        <option value="">{{ $isAr ? 'كل التصنيفات' : 'All Categories' }}</option>
-                        @foreach($categories as $cat)
-                            <option value="{{ $cat->id }}">{{ $cat->localized('name') }}</option>
+                        <option value="">{{ $isAr ? 'كل تصنيفات الأصناف' : 'All Item Categories' }}</option>
+                        @foreach($singleItemCategories as $cat)
+                            <option value="{{ $cat->id }}">{{ $cat->icon ? ($cat->icon . ' ') : '' }}{{ $cat->localized('name') }} ({{ $cat->items_count }})</option>
                         @endforeach
                     </select>
                 </div>
@@ -516,6 +682,22 @@
                         ↺ {{ $isAr ? 'إعادة ضبط' : 'Reset' }}
                     </button>
                 </div>
+            </div>
+
+            <!-- Quick Category Filter Chips -->
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-sanad-border/70">
+                <button type="button" wire:click="$set('itemFilterCategoryId', null)"
+                        class="px-3 py-1.5 rounded-full text-[11px] font-extrabold transition {{ !$itemFilterCategoryId ? 'bg-sanad-primary text-white shadow-sm' : 'bg-sanad-surface text-slate-600 border border-sanad-border hover:border-sanad-primary' }}">
+                    {{ $isAr ? 'الكل' : 'All' }}
+                </button>
+                @foreach($singleItemCategories as $cat)
+                    <button type="button" wire:click="$set('itemFilterCategoryId', {{ $cat->id }})"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-extrabold transition {{ (int) $itemFilterCategoryId === (int) $cat->id ? 'bg-sanad-gold text-white shadow-sm' : 'bg-sanad-surface text-slate-700 border border-sanad-border hover:border-sanad-gold' }}">
+                        @if($cat->icon)<span>{{ $cat->icon }}</span>@endif
+                        <span>{{ $cat->localized('name') }}</span>
+                        <span class="px-1.5 py-0.2 rounded-full text-[10px] ltr-num {{ (int) $itemFilterCategoryId === (int) $cat->id ? 'bg-white/25 text-white' : 'bg-white text-slate-500' }}">{{ $cat->items_count }}</span>
+                    </button>
+                @endforeach
             </div>
         </div>
 
@@ -648,8 +830,8 @@
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">{{ $isAr ? 'التصنيف' : 'Category' }}</label>
                             <select wire:model="itemCategoryId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2.5 text-xs font-bold">
-                                @foreach($categories as $cat)
-                                    <option value="{{ $cat->id }}">{{ $cat->localized('name') }}</option>
+                                @foreach($singleItemCategories as $cat)
+                                    <option value="{{ $cat->id }}">{{ $cat->icon ? ($cat->icon . ' ') : '' }}{{ $cat->localized('name') }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -709,6 +891,218 @@
             </div>
         @endif
 
+    {{-- ==================== CATEGORIES MANAGEMENT TAB (SINGLE ITEMS & BASKETS) ==================== --}}
+    @elseif($activeTab === 'categories')
+        @php
+            $scopeMeta = [
+                'single_item' => ['bg-sanad-primaryLight text-sanad-primary', $isAr ? '📦 تصنيف أصناف فردية' : '📦 Individual Items'],
+                'basket'      => ['bg-sanad-goldLight text-sanad-goldDark',   $isAr ? '🎁 تصنيف سلال' : '🎁 Baskets'],
+                'both'        => ['bg-sanad-emeraldLight text-sanad-emerald', $isAr ? 'مشترك (سلال وأصناف)' : 'Both (Items & Baskets)'],
+            ];
+        @endphp
+
+        <!-- Search & Scope Filter Bar -->
+        <div class="bg-white rounded-2xl border border-sanad-border p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-black text-sanad-primary">
+                        🏷 {{ $isAr ? 'إدارة تصنيفات الأصناف الفردية والسلال' : 'Manage Individual Items & Baskets Categories' }}
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        {{ $isAr ? 'أضف أو عدّل أو رتب تصنيفات الأصناف الفردية (مثل: بقوليات، معلبات، أجبان وألبان، دقيق وقمح، مسليات ومكسرات) وتصنيفات السلال.' : 'Create, edit, sort, and manage categories for individual products and baskets.' }}
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" wire:click="openCreateCategoryModal('single_item')"
+                            class="px-4 py-2 rounded-xl bg-sanad-primary text-white text-xs font-extrabold hover:bg-sanad-primaryDark transition shadow-sm">
+                        + {{ $isAr ? 'تصنيف أصناف فردية' : 'Add Item Category' }}
+                    </button>
+                    <button type="button" wire:click="openCreateCategoryModal('basket')"
+                            class="px-4 py-2 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
+                        + {{ $isAr ? 'تصنيف سلال' : 'Add Basket Category' }}
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-sanad-border">
+                <div class="sm:col-span-6">
+                    <input type="text" wire:model.live.debounce.250ms="catSearch"
+                           placeholder="🔍 {{ $isAr ? 'ابحث باسم التصنيف (عربي أو إنجليزي)...' : 'Search category name...' }}"
+                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-xs font-semibold">
+                </div>
+                <div class="sm:col-span-4">
+                    <select wire:model.live="catFilterScope" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2.5 text-xs font-bold">
+                        <option value="all">{{ $isAr ? 'جميع أنواع التصنيفات' : 'All Category Types' }}</option>
+                        <option value="single_item">{{ $isAr ? '📦 تصنيفات الأصناف الفردية' : '📦 Individual Item Categories' }}</option>
+                        <option value="basket">{{ $isAr ? '🎁 تصنيفات السلال' : '🎁 Basket Categories' }}</option>
+                        <option value="both">{{ $isAr ? 'مشترك (سلال وأصناف)' : 'Both (Items & Baskets)' }}</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-2">
+                    <button type="button" wire:click="resetCategoryFilters"
+                            class="w-full py-2.5 rounded-xl border border-sanad-border text-xs font-bold text-slate-600 hover:bg-sanad-surface transition">
+                        ↺ {{ $isAr ? 'إعادة ضبط' : 'Reset' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Categories Table -->
+        <div class="bg-white rounded-2xl border border-sanad-border overflow-hidden shadow-sm">
+            <div class="px-5 py-3.5 border-b border-sanad-border flex items-center justify-between">
+                <span class="font-extrabold text-sanad-primary text-sm">
+                    🏷 {{ $isAr ? 'قائمة التصنيفات' : 'Categories List' }}
+                    <span class="text-xs text-slate-400 font-bold ltr-num">({{ $managedCategories->count() }})</span>
+                </span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm">
+                    <thead class="bg-sanad-surface text-xs text-slate-500">
+                        <tr>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'التصنيف' : 'Category' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'النوع / النطاق' : 'Type / Scope' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'عدد العناصر' : 'Items Count' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'الترتيب' : 'Order' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'الحالة' : 'Status' }}</th>
+                            <th class="px-4 py-3 text-end">{{ $isAr ? 'إجراءات' : 'Actions' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-sanad-border">
+                        @forelse($managedCategories as $cat)
+                            @php
+                                $sc = $scopeMeta[$cat->scope ?? 'both'] ?? $scopeMeta['both'];
+                            @endphp
+                            <tr class="hover:bg-sanad-surface/50 transition {{ !$cat->is_active ? 'opacity-65' : '' }}">
+                                <td class="px-4 py-3 text-start">
+                                    <div class="flex items-center gap-3">
+                                        <span class="w-10 h-10 rounded-xl bg-sanad-surface border border-sanad-border flex items-center justify-center text-lg shrink-0">
+                                            {{ $cat->icon ?: '🏷' }}
+                                        </span>
+                                        <div>
+                                            <div class="font-extrabold text-sanad-primary">{{ $cat->name_ar }}</div>
+                                            <div class="text-[11px] text-slate-500" dir="ltr">{{ $cat->name_en }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold {{ $sc[0] }}">
+                                        {{ $sc[1] }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-center font-black text-sanad-primary">
+                                    <span class="ltr-num">{{ $cat->items_count ?? 0 }}</span>
+                                </td>
+                                <td class="px-4 py-3 text-center font-bold text-slate-600">
+                                    <span class="ltr-num">{{ $cat->sort_order }}</span>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <button type="button" wire:click="toggleCategoryActive({{ $cat->id }})"
+                                            class="px-3 py-1 rounded-full text-xs font-extrabold transition {{ $cat->is_active ? 'bg-sanad-emeraldLight text-sanad-emerald hover:bg-sanad-emerald hover:text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-600 hover:text-white' }}">
+                                        {{ $cat->is_active ? ($isAr ? '✓ مفعّل' : '✓ Active') : ($isAr ? 'مخفي' : 'Hidden') }}
+                                    </button>
+                                </td>
+                                <td class="px-4 py-3 text-end">
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <button type="button" wire:click="openEditCategoryModal({{ $cat->id }})"
+                                                class="px-3 py-1.5 rounded-xl bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
+                                            ✏ {{ $isAr ? 'تعديل' : 'Edit' }}
+                                        </button>
+                                        <button type="button" wire:click="deleteCategory({{ $cat->id }})"
+                                                wire:confirm="{{ $isAr ? 'هل أنت متأكد من حذف هذا التصنيف؟' : 'Are you sure you want to delete this category?' }}"
+                                                class="px-3 py-1.5 rounded-xl bg-red-50 text-red-600 border border-red-200 text-xs font-extrabold hover:bg-red-600 hover:text-white transition">
+                                            🗑 {{ $isAr ? 'حذف' : 'Delete' }}
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6" class="px-4 py-10 text-center text-slate-400 text-xs">
+                                    {{ $isAr ? 'لا توجد تصنيفات مطابقة لخيارات البحث.' : 'No categories match your search.' }}
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {{-- Add / Edit Category Popup Modal --}}
+        @if($showCategoryModal)
+            <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+                 wire:click.self="closeCategoryModal"
+                 role="dialog" aria-modal="true">
+                <div class="bg-white rounded-3xl border border-sanad-border shadow-2xl max-w-xl w-full p-6 space-y-5">
+                    <div class="flex items-center justify-between border-b border-sanad-border pb-3">
+                        <h3 class="text-base sm:text-lg font-black text-sanad-primary">
+                            🏷 {{ $editingCategoryId ? ($isAr ? 'تعديل التصنيف' : 'Edit Category') : ($isAr ? 'إضافة تصنيف جديد' : 'Add New Category') }}
+                        </h3>
+                        <button type="button" wire:click="closeCategoryModal"
+                                class="w-8 h-8 rounded-full bg-sanad-surface text-slate-500 hover:bg-red-50 hover:text-red-600 font-black">
+                            ✕
+                        </button>
+                    </div>
+
+                    <form wire:submit.prevent="saveCategory" class="space-y-4 text-xs sm:text-sm">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'اسم التصنيف (عربي) *' : 'Category Name (AR) *' }}</label>
+                                <input type="text" wire:model="catNameAr" required placeholder="{{ $isAr ? 'مثال: بقوليات، معلبات، أجبان وألبان...' : 'Arabic name' }}"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-semibold focus:border-sanad-primary focus:outline-none">
+                                @error('catNameAr') <p class="text-red-600 text-[11px] font-bold mt-1">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'اسم التصنيف (إنجليزي) *' : 'Category Name (EN) *' }}</label>
+                                <input type="text" wire:model="catNameEn" required dir="ltr" placeholder="e.g. Legumes, Dairy & Cheese"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-semibold focus:border-sanad-primary focus:outline-none">
+                                @error('catNameEn') <p class="text-red-600 text-[11px] font-bold mt-1">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'نوع التصنيف (النطاق) *' : 'Category Scope *' }}</label>
+                                <select wire:model="catScope" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-bold text-sanad-primary focus:border-sanad-primary focus:outline-none">
+                                    <option value="single_item">{{ $isAr ? '📦 تصنيف للأصناف الفردية' : '📦 Individual Items Category' }}</option>
+                                    <option value="basket">{{ $isAr ? '🎁 تصنيف للسلال' : '🎁 Baskets Category' }}</option>
+                                    <option value="both">{{ $isAr ? 'مشترك (السلال والأصناف)' : 'Both (Items & Baskets)' }}</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'الأيقونة (إيموجي)' : 'Icon (Emoji)' }}</label>
+                                <input type="text" wire:model="catIcon" placeholder="🥫"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm text-center font-bold focus:border-sanad-primary focus:outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'ترتيب الظهور' : 'Sort Order' }}</label>
+                                <input type="number" min="0" max="999" wire:model="catSortOrder" dir="ltr"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-bold focus:border-sanad-primary focus:outline-none">
+                            </div>
+                            <label class="inline-flex items-center gap-2 cursor-pointer font-extrabold text-xs text-sanad-primary pt-4">
+                                <input type="checkbox" wire:model="catIsActive"
+                                       class="w-4 h-4 rounded border-slate-300 text-sanad-emerald focus:ring-sanad-emerald">
+                                <span>{{ $isAr ? 'تصنيف مفعّل وظاهر' : 'Active & Visible' }}</span>
+                            </label>
+                        </div>
+
+                        <div class="flex items-center justify-end gap-2 pt-3 border-t border-sanad-border">
+                            <button type="button" wire:click="closeCategoryModal"
+                                    class="px-5 py-2.5 rounded-xl bg-sanad-surface border border-sanad-border text-xs font-extrabold text-slate-600">
+                                {{ $isAr ? 'إلغاء' : 'Cancel' }}
+                            </button>
+                            <button type="submit"
+                                    class="px-6 py-2.5 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
+                                ✓ {{ $editingCategoryId ? ($isAr ? 'حفظ التعديلات' : 'Save Changes') : ($isAr ? 'إضافة التصنيف' : 'Create Category') }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
     {{-- ==================== DELIVERY PRICING TAB ==================== --}}
     @elseif($activeTab === 'pricing')
         <div class="bg-white rounded-2xl border border-sanad-border overflow-hidden">
@@ -737,9 +1131,9 @@
         <div class="bg-white rounded-2xl border border-sanad-border p-5 shadow-sm">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
                 <div class="lg:col-span-4">
-                    <label class="block text-[11px] font-bold text-slate-500 mb-1">{{ $isAr ? 'بحث برمز الأسرة أو الملاحظة' : 'Search Code or Notes' }}</label>
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">{{ $isAr ? 'بحث بالاسم، الهوية، الجوال، الرمز أو العنوان' : 'Search Name, ID, Phone, Code or Address' }}</label>
                     <input type="text" wire:model.live.debounce.250ms="benSearch"
-                           placeholder="🔍 {{ $isAr ? 'مثال: BEN-GAZ-...' : 'e.g. BEN-GAZ-...' }}"
+                           placeholder="🔍 {{ $isAr ? 'ابحث باسم الأسرة، رقم الهوية، الجوال...' : 'Search name, ID, phone...' }}"
                            class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2 text-xs font-semibold">
                 </div>
                 <div class="lg:col-span-2">
@@ -810,13 +1204,23 @@
         <div class="bg-white rounded-2xl border border-sanad-border overflow-hidden shadow-sm">
             <div class="px-5 py-3.5 border-b border-sanad-border flex flex-wrap items-center justify-between gap-3">
                 <span class="font-extrabold text-sanad-primary text-sm">
-                    👨‍👩‍👧‍👦 {{ $isAr ? 'سجل الأسر الموثقة (مرتّب حسب عدالة مرات الاستفادة)' : 'Verified Families Registry' }}
+                    👨‍👩‍👧‍👦 {{ $isAr ? 'الأسر المرشحة (مرتّبة حسب عدالة مرات الاستفادة)' : 'Nominated Families Registry' }}
                     <span class="text-xs text-slate-400 font-bold ltr-num">({{ $paginatedBeneficiaries?->total() ?? 0 }})</span>
                 </span>
-                <a href="{{ route('admin.beneficiaries.create') }}"
-                   class="px-4 py-1.5 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
-                    + {{ $isAr ? 'إضافة أسرة جديدة' : 'Add New Family' }}
-                </a>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('admin.beneficiaries.export') }}"
+                       class="px-3 py-1.5 rounded-xl bg-sanad-emeraldLight text-sanad-emerald text-xs font-extrabold hover:bg-sanad-emerald hover:text-white transition">
+                        ⬇ {{ $isAr ? 'تصدير Excel' : 'Export Excel' }}
+                    </a>
+                    <button type="button" wire:click="openImportBeneficiaryModal"
+                            class="px-3 py-1.5 rounded-xl bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
+                        ⬆ {{ $isAr ? 'استيراد Excel' : 'Import Excel' }}
+                    </button>
+                    <a href="{{ route('admin.beneficiaries.create') }}"
+                       class="px-4 py-1.5 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
+                        + {{ $isAr ? 'إضافة أسرة جديدة' : 'Add New Family' }}
+                    </a>
+                </div>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-xs sm:text-sm">
@@ -833,7 +1237,8 @@
                             <th class="px-4 py-3 text-start">{{ $isAr ? 'المحافظة والعنوان التفصيلي' : 'Governorate & Address' }}</th>
                             <th class="px-4 py-3 text-center">{{ $isAr ? 'الأفراد' : 'Size' }}</th>
                             <th class="px-4 py-3 text-center">{{ $isAr ? 'مرات الاستفادة' : 'Benefits Count' }}</th>
-                            <th class="px-4 py-3 text-end">{{ $isAr ? 'الحالة' : 'Status' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'الحالة' : 'Status' }}</th>
+                            <th class="px-4 py-3 text-end">{{ $isAr ? 'إجراءات' : 'Actions' }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-sanad-border">
@@ -849,7 +1254,14 @@
                                 </td>
                                 <td class="px-4 py-3 text-start">
                                     <div class="font-extrabold text-sanad-primary">{{ $ben->full_name_encrypted }}</div>
-                                    <div class="text-[11px] text-slate-400 font-bold"><span class="ltr-num">{{ $ben->code }}</span></div>
+                                    <div class="text-[11px] text-slate-400 font-bold flex flex-wrap items-center gap-2 mt-0.5">
+                                        <span class="ltr-num">{{ $ben->code }}</span>
+                                        @if($ben->national_id_encrypted)
+                                            <span class="px-1.5 py-0.5 rounded bg-sanad-surface border border-sanad-border text-slate-600 ltr-num">
+                                                🪪 {{ $ben->national_id_encrypted }}
+                                            </span>
+                                        @endif
+                                    </div>
                                 </td>
                                 <td class="px-4 py-3 text-start font-bold text-slate-700">
                                     <span class="ltr-num">{{ $ben->phone_encrypted ?? '—' }}</span>
@@ -871,15 +1283,21 @@
                                         {{ $bCount }}
                                     </span>
                                 </td>
-                                <td class="px-4 py-3 text-end">
+                                <td class="px-4 py-3 text-center">
                                     <button wire:click="toggleBeneficiaryActive({{ $ben->id }})" class="px-3 py-1 rounded-lg text-xs font-bold {{ $ben->is_active ? 'bg-sanad-emeraldLight text-sanad-emerald' : 'bg-slate-100 text-slate-500' }}">
                                         {{ $ben->is_active ? ($isAr ? 'نشطة' : 'Active') : ($isAr ? 'موقوفة' : 'Paused') }}
+                                    </button>
+                                </td>
+                                <td class="px-4 py-3 text-end">
+                                    <button type="button" wire:click="openEditBeneficiaryModal({{ $ben->id }})"
+                                            class="px-3 py-1.5 rounded-xl bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
+                                        ✏ {{ $isAr ? 'تعديل' : 'Edit' }}
                                     </button>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-4 py-10 text-center text-slate-400 text-xs">
+                                <td colspan="8" class="px-4 py-10 text-center text-slate-400 text-xs">
                                     {{ $isAr ? 'لا توجد أسر مطابقة لخيارات البحث والفلترة.' : 'No families match your filters.' }}
                                 </td>
                             </tr>
@@ -894,6 +1312,175 @@
                 </div>
             @endif
         </div>
+
+        {{-- Edit Nominated Family Popup Modal --}}
+        @if($showEditBeneficiaryModal)
+            <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+                 wire:click.self="closeEditBeneficiaryModal"
+                 role="dialog" aria-modal="true">
+                <div class="bg-white rounded-3xl border border-sanad-border shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5">
+                    <div class="flex items-center justify-between border-b border-sanad-border pb-3">
+                        <h3 class="text-base sm:text-lg font-black text-sanad-primary">
+                            ✏ {{ $isAr ? 'تعديل بيانات الأسرة المرشحة' : 'Edit Nominated Family' }}
+                        </h3>
+                        <button type="button" wire:click="closeEditBeneficiaryModal"
+                                class="w-8 h-8 rounded-full bg-sanad-surface text-slate-500 hover:bg-red-50 hover:text-red-600 font-black">
+                            ✕
+                        </button>
+                    </div>
+
+                    <form wire:submit.prevent="saveEditedBeneficiary" class="space-y-4 text-xs sm:text-sm">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'اسم رب الأسرة / العائلة *' : 'Family Name *' }}</label>
+                                <input type="text" wire:model="editBenName" required
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-semibold focus:border-sanad-primary focus:outline-none">
+                                @error('editBenName') <p class="text-red-600 text-[11px] font-bold mt-1">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'رقم هوية رب الأسرة (9 أرقام) *' : 'Head National ID (9 digits) *' }}</label>
+                                <input type="tel" wire:model="editBenNationalId" required dir="ltr" inputmode="numeric" maxlength="9"
+                                       placeholder="401234567"
+                                       oninput="this.value = this.value.replace(/\D/g, '').slice(0, 9)"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-bold focus:border-sanad-primary focus:outline-none">
+                                @error('editBenNationalId') <p class="text-red-600 text-[11px] font-bold mt-1">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'رقم التواصل (الموبايل) *' : 'Contact Mobile *' }}</label>
+                                <input type="tel" wire:model="editBenPhone" required dir="ltr" inputmode="numeric" maxlength="15"
+                                       oninput="this.value = this.value.replace(/\D/g, '').slice(0, 15)"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-bold focus:border-sanad-primary focus:outline-none">
+                                @error('editBenPhone') <p class="text-red-600 text-[11px] font-bold mt-1">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'المحافظة *' : 'Governorate *' }}</label>
+                                <select wire:model.live="editBenGovernorateId"
+                                        class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-bold focus:border-sanad-primary focus:outline-none">
+                                    @foreach($governorates as $gov)
+                                        <option value="{{ $gov->id }}">{{ $gov->localized('name') }}</option>
+                                    @endforeach
+                                </select>
+                                @error('editBenGovernorateId') <p class="text-red-600 text-[11px] font-bold mt-1">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'المدينة / الحي' : 'City / Area' }}</label>
+                                <select wire:model="editBenCityId"
+                                        class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-semibold focus:border-sanad-primary focus:outline-none">
+                                    <option value="">{{ $isAr ? '— غير محدد —' : '— None —' }}</option>
+                                    @foreach($editBenCities as $city)
+                                        <option value="{{ $city->id }}">{{ $city->localized('name') }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'العنوان التفصيلي للأسرة' : 'Detailed Address' }}</label>
+                            <textarea wire:model="editBenAddress" rows="2"
+                                      class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-medium focus:border-sanad-primary focus:outline-none"></textarea>
+                            @error('editBenAddress') <p class="text-red-600 text-[11px] font-bold mt-1">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'عدد الأفراد *' : 'Family Size *' }}</label>
+                                <input type="number" min="1" max="25" wire:model="editBenFamilySize" dir="ltr"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-bold focus:border-sanad-primary focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'عدد مرات الاستفادة' : 'Benefits Count' }}</label>
+                                <input type="number" min="0" max="500" wire:model="editBenBenefitsCount" dir="ltr"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-bold focus:border-sanad-primary focus:outline-none">
+                            </div>
+                            <div class="flex items-end pb-2">
+                                <label class="inline-flex items-center gap-2 cursor-pointer font-extrabold text-xs text-sanad-primary">
+                                    <input type="checkbox" wire:model="editBenIsActive"
+                                           class="w-4 h-4 rounded border-slate-300 text-sanad-emerald focus:ring-sanad-emerald">
+                                    <span>{{ $isAr ? 'الأسرة نشطة ومؤهلة' : 'Active & Eligible' }}</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'ملاحظات' : 'Notes' }}</label>
+                            <input type="text" wire:model="editBenNotes"
+                                   class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-medium focus:border-sanad-primary focus:outline-none">
+                        </div>
+
+                        <div class="flex items-center justify-end gap-2 pt-3 border-t border-sanad-border">
+                            <button type="button" wire:click="closeEditBeneficiaryModal"
+                                    class="px-5 py-2.5 rounded-xl bg-sanad-surface border border-sanad-border text-xs font-extrabold text-slate-600 hover:border-sanad-primary transition">
+                                {{ $isAr ? 'إلغاء' : 'Cancel' }}
+                            </button>
+                            <button type="submit"
+                                    class="px-6 py-2.5 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
+                                ✓ {{ $isAr ? 'حفظ التعديلات' : 'Save Changes' }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        {{-- Import Nominated Families from Excel Popup Modal --}}
+        @if($showImportBeneficiaryModal)
+            <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+                 wire:click.self="closeImportBeneficiaryModal"
+                 role="dialog" aria-modal="true">
+                <div class="bg-white rounded-3xl border border-sanad-border shadow-2xl max-w-xl w-full p-6 space-y-5">
+                    <div class="flex items-center justify-between border-b border-sanad-border pb-3">
+                        <h3 class="text-base sm:text-lg font-black text-sanad-primary">
+                            ⬆ {{ $isAr ? 'استيراد الأسر المرشحة من ملف Excel' : 'Import Nominated Families from Excel' }}
+                        </h3>
+                        <button type="button" wire:click="closeImportBeneficiaryModal"
+                                class="w-8 h-8 rounded-full bg-sanad-surface text-slate-500 hover:bg-red-50 hover:text-red-600 font-black">
+                            ✕
+                        </button>
+                    </div>
+
+                    <div class="rounded-2xl bg-sanad-primaryLight/45 border border-sanad-primary/20 p-4 space-y-2.5 text-xs">
+                        <div class="font-extrabold text-sanad-primary">
+                            📋 {{ $isAr ? 'ترتيب الأعمدة المدعوم في ملف Excel (.xlsx أو .csv):' : 'Supported Excel Columns (.xlsx or .csv):' }}
+                        </div>
+                        <div class="text-slate-600 font-semibold leading-relaxed">
+                            {{ $isAr ? 'اسم الأسرة | رقم هوية رب الأسرة (9 أرقام — لمنع التكرار) | رقم التواصل | المحافظة | المدينة / الحي | العنوان التفصيلي | عدد الأفراد | مرات الاستفادة | ملاحظات' : 'Family Name | Head National ID (9 digits — deduplication key) | Phone | Governorate | City | Detailed Address | Family Size | Benefits Count | Notes' }}
+                        </div>
+                        <div class="pt-1">
+                            <a href="{{ route('admin.beneficiaries.template') }}"
+                               class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white border border-sanad-primary/30 text-sanad-primary font-extrabold hover:bg-sanad-primary hover:text-white transition">
+                                ⬇ {{ $isAr ? 'تحميل نموذج Excel جاهز للتعبئة' : 'Download Ready Excel Template' }}
+                            </a>
+                        </div>
+                    </div>
+
+                    <form wire:submit.prevent="importBeneficiariesExcel" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1.5">
+                                {{ $isAr ? 'اختر ملف Excel (.xlsx أو .csv) *' : 'Choose Excel File (.xlsx or .csv) *' }}
+                            </label>
+                            <input type="file" wire:model="benImportFile" accept=".xlsx,.csv,.txt"
+                                   class="block w-full text-xs text-slate-600 border border-dashed border-sanad-border rounded-2xl p-4 bg-sanad-surface file:me-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-sanad-primary file:text-white hover:file:bg-sanad-primaryDark transition">
+                            @error('benImportFile') <p class="text-red-600 text-xs font-bold mt-1.5">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div class="flex items-center justify-end gap-2 pt-3 border-t border-sanad-border">
+                            <button type="button" wire:click="closeImportBeneficiaryModal"
+                                    class="px-5 py-2.5 rounded-xl bg-sanad-surface border border-sanad-border text-xs font-extrabold text-slate-600">
+                                {{ $isAr ? 'إلغاء' : 'Cancel' }}
+                            </button>
+                            <button type="submit" wire:loading.attr="disabled"
+                                    class="px-6 py-2.5 rounded-xl bg-sanad-emerald text-white text-xs font-extrabold hover:bg-sanad-emeraldDark transition shadow-sm">
+                                <span wire:loading.remove wire:target="importBeneficiariesExcel">⬆ {{ $isAr ? 'بدء الاستيراد' : 'Start Import' }}</span>
+                                <span wire:loading wire:target="importBeneficiariesExcel">{{ $isAr ? 'جاري الاستيراد...' : 'Importing...' }}</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
 
     {{-- ==================== ORDERS TAB ==================== --}}
     @elseif($activeTab === 'orders')
@@ -957,9 +1544,8 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <select wire:model.live="bulkOrderStatus" class="rounded-xl border border-sanad-border bg-white px-3 py-2 text-xs font-bold">
                         <option value="">{{ $isAr ? '— اختر الحالة الجديدة —' : '— Select Status —' }}</option>
-                        <option value="out_for_delivery">{{ $isAr ? '📦 تم التسليم للموزع' : '📦 Handed to Distributor' }}</option>
-                        <option value="delivered_otp">{{ $isAr ? '✓ تم التسليم' : '✓ Delivered' }}</option>
-                        <option value="pending">{{ $isAr ? 'قيد التجهيز (طلب جديد)' : 'Pending' }}</option>
+                        <option value="out_for_delivery">{{ $isAr ? '📦 المرحلة 1: تم التسليم للموزع' : '📦 Stage 1: Handed to Distributor' }}</option>
+                        <option value="delivered_otp">{{ $isAr ? '✓ المرحلة 2: تم التسليم' : '✓ Stage 2: Delivered' }}</option>
                     </select>
 
                     @if($bulkOrderStatus === 'out_for_delivery')
@@ -1165,9 +1751,8 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <select wire:model.live="bulkOrderStatus" class="rounded-xl border border-sanad-border bg-white px-3 py-2 text-xs font-bold">
                         <option value="">{{ $isAr ? '— اختر الحالة الجديدة —' : '— Select Status —' }}</option>
-                        <option value="out_for_delivery">{{ $isAr ? '📦 تم التسليم للموزع' : '📦 Handed to Distributor' }}</option>
-                        <option value="delivered_otp">{{ $isAr ? '✓ تم التسليم' : '✓ Delivered' }}</option>
-                        <option value="pending">{{ $isAr ? 'قيد التجهيز (طلب جديد)' : 'Pending' }}</option>
+                        <option value="out_for_delivery">{{ $isAr ? '📦 المرحلة 1: تم التسليم للموزع' : '📦 Stage 1: Handed to Distributor' }}</option>
+                        <option value="delivered_otp">{{ $isAr ? '✓ المرحلة 2: تم التسليم' : '✓ Stage 2: Delivered' }}</option>
                     </select>
 
                     @if($bulkOrderStatus === 'out_for_delivery')
@@ -1290,23 +1875,11 @@
                                     @if($order->beneficiary)
                                         <div class="font-extrabold text-sanad-emerald text-xs">{{ $order->beneficiary->full_name_encrypted }}</div>
                                         <div class="text-[11px] text-slate-500 ltr-num">{{ $order->beneficiary->code }}</div>
-                                    @elseif(!$isDelivered)
-                                        <div class="flex items-center gap-1.5">
-                                            <select wire:model="orderBeneficiary.{{ $order->id }}" class="rounded-lg border border-sanad-gold/60 bg-white px-2 py-1 text-xs max-w-[180px]">
-                                                <option value="">{{ $isAr ? '— تعيين عائلة —' : '— Assign Family —' }}</option>
-                                                @foreach($allActiveBeneficiaries as $ben)
-                                                    <option value="{{ $ben->id }}">
-                                                        {{ $ben->full_name_encrypted }} ({{ $ben->governorate?->localized('name') }})
-                                                    </option>
-                                                @endforeach
-                                            </select>
-                                            <button type="button" wire:click="assignBeneficiaryToBlindOrder({{ $order->id }})"
-                                                    class="px-2.5 py-1 rounded-lg bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shrink-0">
-                                                {{ $isAr ? 'تعيين' : 'Assign' }}
-                                            </button>
-                                        </div>
                                     @else
-                                        <span class="text-xs text-slate-400">—</span>
+                                        <a href="{{ route('admin.orders.show', $order) }}"
+                                           class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sanad-goldLight border border-sanad-gold/50 text-sanad-goldDark text-[11px] font-extrabold hover:bg-sanad-gold hover:text-white transition">
+                                            ● {{ $isAr ? 'بانتظار تعيين عائلة' : 'Awaiting Family' }}
+                                        </a>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-start">{{ $order->beneficiary?->governorate?->localized('name') ?? $order->governorate?->localized('name') ?? '—' }}</td>
@@ -1317,9 +1890,10 @@
                                     <span class="ltr-num">{{ $order->created_at?->format('Y-m-d H:i') }}</span>
                                 </td>
                                 <td class="px-4 py-3 text-center">
-                                    <span class="px-2.5 py-1 rounded-full text-xs font-extrabold {{ $ordStatus[0] }}">
+                                    <a href="{{ route('admin.orders.show', $order) }}"
+                                       class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold hover:opacity-85 hover:ring-2 hover:ring-sanad-primary/25 transition {{ $ordStatus[0] }}">
                                         {{ $ordStatus[1] }}
-                                    </span>
+                                    </a>
                                 </td>
                             </tr>
                         @empty
@@ -1713,10 +2287,10 @@
                     👥 {{ $isAr ? 'حسابات وصلاحيات المستخدمين' : 'User Accounts & Role Permissions' }}
                     <span class="text-xs text-slate-400 font-bold ltr-num">({{ $paginatedUsers?->total() ?? 0 }})</span>
                 </span>
-                <button type="button" wire:click="openCreateUserModal"
-                        class="px-3.5 py-1.5 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition">
+                <a href="{{ route('admin.users.create') }}"
+                   class="px-3.5 py-1.5 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition">
                     + {{ $isAr ? 'إضافة مستخدم جديد' : 'Add User' }}
-                </button>
+                </a>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-xs sm:text-sm">
@@ -1768,7 +2342,13 @@
                                             <option value="customer" @selected($u->role === 'customer')>{{ $roleMeta['customer']['label'] }}</option>
                                         </select>
                                     @endif
-                                    <div class="text-[10px] text-slate-400 mt-1">{{ $rm['desc'] }}</div>
+                                    @php
+                                        $roleTotalPerms = count(\App\Models\User::permissionCatalogByRole()[$u->role] ?? []);
+                                        $userPermCount = $u->permissions === null ? $roleTotalPerms : count($u->permissions);
+                                    @endphp
+                                    <div class="text-[10px] text-slate-500 mt-1 font-bold">
+                                        🔐 {{ $u->permissions === null ? ($isAr ? 'كامل صلاحيات الدور' : 'Full Role Access') : ($isAr ? "{$userPermCount} من {$roleTotalPerms} صلاحية" : "{$userPermCount}/{$roleTotalPerms} permissions") }}
+                                    </div>
                                 </td>
                                 <td class="px-4 py-3 text-center">
                                     @if($isMe)
@@ -1784,10 +2364,10 @@
                                 </td>
                                 <td class="px-4 py-3 text-end">
                                     <div class="inline-flex items-center gap-1.5">
-                                        <button type="button" wire:click="openEditUserModal({{ $u->id }})"
-                                                class="px-3 py-1.5 rounded-xl bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
-                                            ✏ {{ $isAr ? 'تعديل' : 'Edit' }}
-                                        </button>
+                                        <a href="{{ route('admin.users.edit', $u) }}"
+                                           class="px-3 py-1.5 rounded-xl bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
+                                            ✏ {{ $isAr ? 'تعديل والصلاحيات' : 'Edit & Permissions' }}
+                                        </a>
                                         @if(!$isMe)
                                             <button type="button" wire:click="deleteUser({{ $u->id }})"
                                                     wire:confirm="{{ $isAr ? 'هل أنت متأكد من حذف هذا الحساب نهائياً؟' : 'Are you sure you want to permanently delete this user?' }}"

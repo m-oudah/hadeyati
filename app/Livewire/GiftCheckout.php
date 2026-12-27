@@ -433,10 +433,11 @@ class GiftCheckout extends Component
     public function sendJawwalPayOtp(): void
     {
         $this->resetErrorBag(['jawwalPayPhone', 'jawwalPayOtp']);
-        if (!SmsService::normalizePalestinianPhone($this->jawwalPayPhone)) {
+        $raw = trim($this->jawwalPayPhone);
+        if (!preg_match('/^\d{10}$/', $raw) || !SmsService::normalizePalestinianPhone($raw)) {
             $this->addError('jawwalPayPhone', app()->getLocale() === 'ar'
-                ? 'يرجى إدخال رقم محفظة جوال بي فلسطيني صحيح (مثل 0599123456).'
-                : 'Please enter a valid Palestinian Jawwal Pay mobile number (e.g. 0599123456).');
+                ? 'رقم محفظة جوال بي يجب أن يتكون من 10 أرقام فقط بدون حروف (مثل 0599123456).'
+                : 'Jawwal Pay wallet number must be exactly 10 digits only (e.g. 0599123456).');
             return;
         }
 
@@ -485,7 +486,7 @@ class GiftCheckout extends Component
             $rules['cardExpiry'] = ['required', 'regex:/^(0[1-9]|1[0-2])\s*\/\s*\d{2,4}$/'];
             $rules['cardCvc'] = 'required|digits_between:3,4';
         } elseif ($this->paymentGateway === 'jawwal_pay') {
-            $rules['jawwalPayPhone'] = 'required|string|max:32';
+            $rules['jawwalPayPhone'] = 'required|digits:10';
         }
 
         $this->validate($rules, [
@@ -495,6 +496,8 @@ class GiftCheckout extends Component
             'cardExpiry.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال تاريخ انتهاء البطاقة (MM/YY).' : 'Please enter card expiry (MM/YY).',
             'cardExpiry.regex' => app()->getLocale() === 'ar' ? 'صيغة تاريخ الانتهاء يجب أن تكون MM/YY.' : 'Expiry must be in MM/YY format.',
             'cardCvc.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال رمز الأمان CVC.' : 'Please enter the CVC code.',
+            'jawwalPayPhone.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال رقم محفظة جوال بي.' : 'Please enter your Jawwal Pay wallet number.',
+            'jawwalPayPhone.digits' => app()->getLocale() === 'ar' ? 'رقم محفظة جوال بي يجب أن يتكون من 10 أرقام فقط بدون حروف (مثل 0599123456).' : 'Jawwal Pay number must be exactly 10 digits only.',
         ]);
 
         if ($this->paymentGateway === 'stripe') {

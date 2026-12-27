@@ -826,9 +826,10 @@
                                     <div class="flex flex-wrap items-end gap-3">
                                         <div class="flex-1 min-w-[200px]">
                                             <label class="block text-xs font-bold text-sanad-emeraldDark mb-1.5">
-                                                {{ app()->getLocale() === 'ar' ? 'رقم محفظة جوال بي (059 / 056)' : 'Jawwal Pay Wallet Number (059 / 056)' }}
+                                                {{ app()->getLocale() === 'ar' ? 'رقم محفظة جوال بي (10 أرقام فقط — 059 / 056)' : 'Jawwal Pay Wallet Number (10 digits only)' }}
                                             </label>
-                                            <input type="text" wire:model="jawwalPayPhone" dir="ltr" placeholder="0599123456"
+                                            <input type="tel" wire:model="jawwalPayPhone" dir="ltr" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="0599123456"
+                                                   oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)"
                                                    class="w-full rounded-xl border border-sanad-emerald/40 bg-white px-4 py-2.5 text-sm font-bold focus:outline-none focus:border-sanad-emerald">
                                             @error('jawwalPayPhone') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
                                         </div>

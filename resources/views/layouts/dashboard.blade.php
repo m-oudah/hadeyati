@@ -56,227 +56,400 @@
     </style>
     @livewireStyles
 </head>
-<body class="min-h-screen bg-sanad-surface text-sanad-slate antialiased">
+<body class="min-h-screen bg-[#F3F6F6] text-sanad-slate antialiased flex flex-col">
     @php
         $user = auth()->user();
         $isAr = app()->getLocale() === 'ar';
         $roleLabel = match($user?->role) {
             'admin' => $isAr ? 'مدير النظام' : 'System Admin',
-            'organization' => $isAr ? 'لوحة المؤسسة / المبادر' : 'Organization / Initiative Portal',
-            'distributor' => $isAr ? 'الموزع الميداني (PWA)' : 'Field Distributor PWA',
-            'customer' => $isAr ? 'لوحة الزبون — مشترياتي' : 'Customer Dashboard',
+            'organization' => $isAr ? 'بوابة المؤسسة / المبادر' : 'Organization Portal',
+            'distributor' => $isAr ? 'بوابة الموزع الميداني' : 'Distributor Portal',
+            'customer' => $isAr ? 'لوحة المشتريات' : 'Customer Dashboard',
             default => $isAr ? 'لوحة التحكم' : 'Dashboard',
         };
+
+        $isProfilePage = request()->routeIs('profile.edit');
+
+        // Build Odoo Modules per Role (Unified Icon Color)
+        $odooModules = [];
+        $activeModuleKey = null;
+        $isOdooLauncher = false;
+        $appsHomeHref = route('home');
+
+        if ($user?->isAdmin()) {
+            $appsHomeHref = route('admin.dashboard');
+            $currentAdminSection = match(true) {
+                request()->routeIs('admin.orders.show') => 'orders',
+                request()->routeIs('admin.beneficiaries.create') => 'beneficiaries',
+                request()->routeIs('admin.users.*') => 'users',
+                request()->routeIs('admin.*') => (request()->route('section') ?? 'overview'),
+                default => null,
+            };
+
+            $undeliveredOrdersBadge = \App\Models\Order::query()
+                ->where('payment_status', 'paid')
+                ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
+                ->count();
+            $undeliveredBlindBadge = \App\Models\Order::query()
+                ->where('payment_status', 'paid')
+                ->where('fulfillment_mode', 'blind_pool')
+                ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
+                ->count();
+            $newTicketsBadge = \App\Models\ContactMessage::query()->where('status', 'new')->count();
+
+            $odooModules = [
+                'orders' => [
+                    'title' => $isAr ? 'إدارة الطلبات' : 'Orders Management',
+                    'desc' => $isAr ? 'الطلبات، طلبات لا أعرف عائلة، الأسر المرشحة' : 'Orders, Blind Pool & Nominated Families',
+                    'icon' => '📦',
+                    'color' => 'from-[#0F6A5F] to-[#0A4D45]',
+                    'badge' => $undeliveredOrdersBadge,
+                    'href' => route('admin.section', ['section' => 'orders']),
+                    'links' => array_values(array_filter([
+                        $user->hasPermission('admin.orders')        ? ['href' => route('admin.section', ['section' => 'orders']),        'active' => $currentAdminSection === 'orders',        'icon' => '✓',  'label' => $isAr ? 'الطلبات' : 'Orders', 'badge' => $undeliveredOrdersBadge] : null,
+                        $user->hasPermission('admin.blind_orders')  ? ['href' => route('admin.section', ['section' => 'blind-orders']),  'active' => $currentAdminSection === 'blind-orders',  'icon' => '🤲', 'label' => $isAr ? 'طلبات لا أعرف عائلة' : 'Blind Pool Orders', 'badge' => $undeliveredBlindBadge] : null,
+                        $user->hasPermission('admin.beneficiaries') ? ['href' => route('admin.section', ['section' => 'beneficiaries']), 'active' => $currentAdminSection === 'beneficiaries', 'icon' => '👨‍👩‍👧‍👦', 'label' => $isAr ? 'الأسر المرشحة' : 'Nominated Families', 'badge' => 0] : null,
+                    ])),
+                ],
+                'catalog' => [
+                    'title' => $isAr ? 'إدارة الأصناف والسلال' : 'Items & Baskets',
+                    'desc' => $isAr ? 'السلال، الأصناف الفردية، التصنيفات، التسعير' : 'Baskets, Products, Categories & Pricing',
+                    'icon' => '🎁',
+                    'color' => 'from-[#0F6A5F] to-[#0A4D45]',
+                    'badge' => 0,
+                    'href' => route('admin.section', ['section' => 'baskets']),
+                    'links' => array_values(array_filter([
+                        $user->hasPermission('admin.baskets')    ? ['href' => route('admin.section', ['section' => 'baskets']),    'active' => $currentAdminSection === 'baskets',    'icon' => '🎁', 'label' => $isAr ? 'إدارة السلال' : 'Manage Baskets', 'badge' => 0] : null,
+                        $user->hasPermission('admin.catalog')    ? ['href' => route('admin.section', ['section' => 'catalog']),    'active' => $currentAdminSection === 'catalog',    'icon' => '📦', 'label' => $isAr ? 'إدارة الأصناف' : 'Manage Items', 'badge' => 0] : null,
+                        $user->hasPermission('admin.categories') ? ['href' => route('admin.section', ['section' => 'categories']), 'active' => $currentAdminSection === 'categories', 'icon' => '🏷', 'label' => $isAr ? 'إدارة التصنيفات' : 'Manage Categories', 'badge' => 0] : null,
+                        $user->hasPermission('admin.pricing')    ? ['href' => route('admin.section', ['section' => 'pricing']),    'active' => $currentAdminSection === 'pricing',    'icon' => '₪',  'label' => $isAr ? 'تسعيرة المحافظات' : 'Delivery Pricing', 'badge' => 0] : null,
+                    ])),
+                ],
+                'users' => [
+                    'title' => $isAr ? 'إدارة المستخدمين' : 'Users & Support',
+                    'desc' => $isAr ? 'الحسابات والصلاحيات ورسائل التواصل' : 'Accounts, Permissions & Contact Tickets',
+                    'icon' => '👥',
+                    'color' => 'from-[#0F6A5F] to-[#0A4D45]',
+                    'badge' => $newTicketsBadge,
+                    'href' => route('admin.section', ['section' => 'users']),
+                    'links' => array_values(array_filter([
+                        $user->hasPermission('admin.users')    ? ['href' => route('admin.section', ['section' => 'users']),    'active' => $currentAdminSection === 'users',    'icon' => '👥', 'label' => $isAr ? 'حسابات وصلاحيات المستخدمين' : 'Users & Permissions', 'badge' => 0] : null,
+                        $user->hasPermission('admin.contacts') ? ['href' => route('admin.section', ['section' => 'contacts']), 'active' => $currentAdminSection === 'contacts', 'icon' => '✉',  'label' => $isAr ? 'رسائل التواصل' : 'Contact Messages', 'badge' => $newTicketsBadge] : null,
+                    ])),
+                ],
+                'system' => [
+                    'title' => $isAr ? 'النظام والرقابة' : 'System & Governance',
+                    'desc' => $isAr ? 'قوالب SMS، سجل الحركات، النسخ الاحتياطي' : 'SMS Settings, Activity Logs & Backups',
+                    'icon' => '⚙',
+                    'color' => 'from-[#0F6A5F] to-[#0A4D45]',
+                    'badge' => 0,
+                    'href' => route('admin.section', ['section' => 'sms-settings']),
+                    'links' => array_values(array_filter([
+                        $user->hasPermission('admin.sms_settings')  ? ['href' => route('admin.section', ['section' => 'sms-settings']),  'active' => $currentAdminSection === 'sms-settings',  'icon' => '⚙',  'label' => $isAr ? 'قوالب SMS والإعدادات' : 'SMS & Settings', 'badge' => 0] : null,
+                        $user->hasPermission('admin.activity_logs') ? ['href' => route('admin.section', ['section' => 'activity-logs']), 'active' => $currentAdminSection === 'activity-logs', 'icon' => '📜', 'label' => $isAr ? 'سجل الحركات' : 'Activity Logs', 'badge' => 0] : null,
+                        $user->hasPermission('admin.backups')       ? ['href' => route('admin.section', ['section' => 'backups']),       'active' => $currentAdminSection === 'backups',       'icon' => '🗄', 'label' => $isAr ? 'النسخ الاحتياطي' : 'Database Backups', 'badge' => 0] : null,
+                    ])),
+                ],
+            ];
+
+            $activeModuleKey = match($currentAdminSection) {
+                'orders', 'blind-orders', 'beneficiaries' => 'orders',
+                'baskets', 'catalog', 'categories', 'pricing' => 'catalog',
+                'users', 'contacts' => 'users',
+                'sms-settings', 'activity-logs', 'backups' => 'system',
+                default => null,
+            };
+            $isOdooLauncher = ($currentAdminSection === 'overview' && !$isProfilePage);
+        } elseif ($user?->isOrganization()) {
+            $appsHomeHref = route('organization.dashboard');
+            $orgTab = request('tab');
+            $isCreateCampaign = request()->routeIs('organization.campaigns.create');
+            $isShowBatch = request()->routeIs('organization.batches.show');
+            $isCreateCandidate = request()->routeIs('organization.candidates.create');
+            $isOdooLauncher = request()->routeIs('organization.dashboard') && !in_array($orgTab, ['batches', 'beneficiaries', 'candidates'], true);
+
+            $odooModules = [
+                'campaigns' => [
+                    'title' => $isAr ? 'إدارة الحملات' : 'Campaigns Management',
+                    'desc' => $isAr ? 'عرض كافة الحملات وإنشاء حملة توزيع جديدة' : 'View all campaigns and create new ones',
+                    'icon' => '▤',
+                    'color' => 'from-[#0F6A5F] to-[#0A4D45]',
+                    'badge' => 0,
+                    'href' => route('organization.dashboard', ['tab' => 'batches']),
+                    'links' => [
+                        ['href' => route('organization.dashboard', ['tab' => 'batches']), 'active' => $isShowBatch || (!$isCreateCampaign && !$isCreateCandidate && !$isOdooLauncher && $orgTab === 'batches'), 'icon' => '▤', 'label' => $isAr ? 'إدارة الحملات' : 'Manage Campaigns', 'badge' => 0],
+                        ['href' => route('organization.campaigns.create'), 'active' => $isCreateCampaign, 'icon' => '+', 'label' => $isAr ? 'إنشاء حملة جديدة' : 'Create Campaign', 'badge' => 0],
+                    ],
+                ],
+                'beneficiaries' => [
+                    'title' => $isAr ? 'المستفيدون والمرشحون' : 'Beneficiaries & Candidates',
+                    'desc' => $isAr ? 'سجل الاستفادة السابق والأسر المرشحة' : 'Benefit history & nominated candidates',
+                    'icon' => '👨‍👩‍👧‍👦',
+                    'color' => 'from-[#0F6A5F] to-[#0A4D45]',
+                    'badge' => 0,
+                    'href' => route('organization.dashboard', ['tab' => 'beneficiaries']),
+                    'links' => [
+                        ['href' => route('organization.dashboard', ['tab' => 'beneficiaries']), 'active' => !$isOdooLauncher && !$isShowBatch && !$isCreateCandidate && $orgTab === 'beneficiaries', 'icon' => '✓', 'label' => $isAr ? 'المستفيدون وسجل الاستفادة' : 'Beneficiaries & History', 'badge' => 0],
+                        ['href' => route('organization.dashboard', ['tab' => 'candidates']), 'active' => !$isOdooLauncher && !$isShowBatch && !$isCreateCandidate && $orgTab === 'candidates', 'icon' => '👤', 'label' => $isAr ? 'المرشحون للاستفادة' : 'Candidates', 'badge' => 0],
+                        ['href' => route('organization.candidates.create'), 'active' => $isCreateCandidate, 'icon' => '+', 'label' => $isAr ? 'إضافة مرشح / Excel' : 'Add Candidate / Excel', 'badge' => 0],
+                    ],
+                ],
+            ];
+
+            if (!$isOdooLauncher && !$isProfilePage) {
+                $activeModuleKey = ($isCreateCampaign || $isShowBatch || $orgTab === 'batches') ? 'campaigns' : 'beneficiaries';
+            }
+        } elseif ($user?->isDistributor()) {
+            $appsHomeHref = route('distributor.portal', ['view' => 'apps']);
+            $isOdooLauncher = request()->routeIs('distributor.portal') && request('view') === 'apps';
+
+            $odooModules = [
+                'deliveries' => [
+                    'title' => $isAr ? 'مهام التسليم الميداني' : 'Handover Tasks',
+                    'desc' => $isAr ? 'تسليم الطلبات والتحقق عبر Blind OTP' : 'Verify Blind OTP & complete deliveries',
+                    'icon' => '📦',
+                    'color' => 'from-[#0F6A5F] to-[#0A4D45]',
+                    'badge' => 0,
+                    'href' => route('distributor.portal'),
+                    'links' => [
+                        ['href' => route('distributor.portal'), 'active' => request()->routeIs('distributor.portal') && !$isOdooLauncher, 'icon' => '✓', 'label' => $isAr ? 'مهام التسليم (Blind OTP)' : 'Handover Tasks', 'badge' => 0],
+                    ],
+                ],
+            ];
+
+            if (!$isOdooLauncher && !$isProfilePage) {
+                $activeModuleKey = 'deliveries';
+            }
+        } elseif ($user?->isCustomer()) {
+            $appsHomeHref = route('customer.dashboard', ['tab' => 'orders']);
+            $custTab = request('tab', 'orders');
+            $odooModules = [
+                'purchases' => [
+                    'title' => $isAr ? 'مشترياتي وهداياي' : 'My Gifts & Purchases',
+                    'desc' => $isAr ? 'تتبع حالة الطلبات وسجل المستفيدين' : 'Track orders and saved recipients',
+                    'icon' => '🎁',
+                    'color' => 'from-[#0F6A5F] to-[#0A4D45]',
+                    'badge' => 0,
+                    'href' => route('customer.dashboard', ['tab' => 'orders']),
+                    'links' => [
+                        ['href' => route('gifts.index'), 'active' => false, 'icon' => '+', 'label' => $isAr ? 'إهداء جديد' : 'Send New Gift', 'badge' => 0],
+                        ['href' => route('customer.dashboard', ['tab' => 'orders']), 'active' => $custTab === 'orders' && !$isProfilePage, 'icon' => '📦', 'label' => $isAr ? 'مشترياتي وتتبع الحالة' : 'My Purchases', 'badge' => 0],
+                        ['href' => route('customer.dashboard', ['tab' => 'beneficiaries']), 'active' => $custTab === 'beneficiaries' && !$isProfilePage, 'icon' => '❤', 'label' => $isAr ? 'سجل المستفيدين' : 'My Recipients', 'badge' => 0],
+                    ],
+                ],
+            ];
+            if (!$isProfilePage) {
+                $activeModuleKey = 'purchases';
+            }
+        }
+
+        $activeModule = ($activeModuleKey && isset($odooModules[$activeModuleKey])) ? $odooModules[$activeModuleKey] : null;
     @endphp
 
-    <div class="min-h-screen flex flex-col lg:flex-row">
-        <!-- Dedicated Role Sidebar -->
-        <aside class="w-full lg:w-68 lg:w-72 bg-sanad-primaryDark text-white flex flex-col shrink-0 shadow-xl">
-            <!-- Brand Header -->
-            <div class="p-5 border-b border-white/10">
+    <!-- ==================== ODOO-STYLE TOP NAVIGATION BAR ==================== -->
+    <header class="bg-sanad-primaryDark text-white border-b border-white/10 px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sticky top-0 z-40 shadow-md">
+        <!-- Start: Odoo 9-Dot App Grid Button + Brand -->
+        <div class="flex items-center gap-3 min-w-0">
+            <a href="{{ $appsHomeHref }}"
+               title="{{ $isAr ? 'الرئيسية — جميع الأقسام' : 'Apps Home' }}"
+               class="w-10 h-10 rounded-xl flex items-center justify-center transition {{ $isOdooLauncher ? 'bg-sanad-gold text-white shadow-sm' : 'bg-white/10 hover:bg-white/20 text-white' }}">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="3" y="3" width="4.5" height="4.5" rx="1"/>
+                    <rect x="9.75" y="3" width="4.5" height="4.5" rx="1"/>
+                    <rect x="16.5" y="3" width="4.5" height="4.5" rx="1"/>
+                    <rect x="3" y="9.75" width="4.5" height="4.5" rx="1"/>
+                    <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1"/>
+                    <rect x="16.5" y="9.75" width="4.5" height="4.5" rx="1"/>
+                    <rect x="3" y="16.5" width="4.5" height="4.5" rx="1"/>
+                    <rect x="9.75" y="16.5" width="4.5" height="4.5" rx="1"/>
+                    <rect x="16.5" y="16.5" width="4.5" height="4.5" rx="1"/>
+                </svg>
+            </a>
+
+            <div class="h-7 w-px bg-white/15 hidden sm:block"></div>
+
+            <!-- Brand Logo -->
+            <a href="{{ $appsHomeHref }}" class="shrink-0">
                 <x-brand-logo variant="dark" size="sm" />
-            </div>
+            </a>
+        </div>
 
-            <!-- Role-Specific Navigation -->
-            <nav class="p-4 flex-1 space-y-1 text-sm font-bold overflow-y-auto">
-                @if($user?->isAdmin())
-                    @php
-                        $currentAdminSection = match(true) {
-                            request()->routeIs('admin.orders.show') => 'orders',
-                            request()->routeIs('admin.beneficiaries.create') => 'beneficiaries',
-                            request()->routeIs('admin.*') => (request()->route('section') ?? 'overview'),
-                            default => null,
-                        };
-                        $undeliveredOrdersBadge = \App\Models\Order::query()
-                            ->where('payment_status', 'paid')
-                            ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
-                            ->count();
-                        $undeliveredBlindBadge = \App\Models\Order::query()
-                            ->where('payment_status', 'paid')
-                            ->where('fulfillment_mode', 'blind_pool')
-                            ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
-                            ->count();
+        <!-- End: User Profile Dropdown -->
+        <div class="flex items-center gap-2.5 shrink-0">
+            <div class="relative" x-data="{ open: false }" @click.outside="open = false">
+                <button type="button" @click="open = !open"
+                        class="flex items-center gap-2.5 px-3 py-1.5 rounded-2xl bg-white/10 border border-white/15 hover:bg-white/20 transition">
+                    <span class="w-8 h-8 rounded-xl bg-sanad-gold text-white flex items-center justify-center text-xs font-black shrink-0 shadow-sm">
+                        {{ mb_substr($user?->name ?? 'U', 0, 1) }}
+                    </span>
+                    <span class="text-start hidden sm:block">
+                        <span class="block text-xs font-extrabold text-white leading-tight max-w-[150px] truncate">
+                            {{ $user?->organization_name ?? $user?->name }}
+                        </span>
+                        <span class="block text-[10px] text-white/70 font-semibold max-w-[150px] truncate">
+                            {{ $roleLabel }}
+                        </span>
+                    </span>
+                    <svg class="w-4 h-4 text-white/75 transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
 
-                        $adminLinkGroups = [
-                            [
-                                'title' => null,
-                                'links' => [
-                                    ['section' => 'overview', 'icon' => '⌂', 'label' => $isAr ? 'الرئيسية' : 'Home', 'badge' => 0],
-                                ],
-                            ],
-                            [
-                                'title' => $isAr ? 'الطلبات والمستفيدون' : 'Orders & Beneficiaries',
-                                'links' => [
-                                    ['section' => 'orders',        'icon' => '✓',  'label' => $isAr ? 'الطلبات' : 'Orders', 'badge' => $undeliveredOrdersBadge],
-                                    ['section' => 'blind-orders',  'icon' => '🤲', 'label' => $isAr ? 'طلبات لا أعرف عائلة' : 'Blind Pool Orders', 'badge' => $undeliveredBlindBadge],
-                                    ['section' => 'beneficiaries', 'icon' => '👨‍👩‍👧‍👦', 'label' => $isAr ? 'سجل الأسر (Blind Pool)' : 'Beneficiary Pool', 'badge' => 0],
-                                ],
-                            ],
-                            [
-                                'title' => $isAr ? 'المتجر والتسعير' : 'Catalog & Pricing',
-                                'links' => [
-                                    ['section' => 'baskets', 'icon' => '🎁', 'label' => $isAr ? 'إدارة السلال' : 'Manage Baskets', 'badge' => 0],
-                                    ['section' => 'catalog', 'icon' => '📦', 'label' => $isAr ? 'إدارة الأصناف' : 'Manage Items', 'badge' => 0],
-                                    ['section' => 'pricing', 'icon' => '₪',  'label' => $isAr ? 'تسعيرة المحافظات' : 'Delivery Pricing', 'badge' => 0],
-                                ],
-                            ],
-                            [
-                                'title' => $isAr ? 'المستخدمون والتواصل' : 'Users & Support',
-                                'links' => [
-                                    ['section' => 'users',    'icon' => '👥', 'label' => $isAr ? 'حسابات وصلاحيات المستخدمين' : 'Users & Permissions', 'badge' => 0],
-                                    ['section' => 'contacts', 'icon' => '✉',  'label' => $isAr ? 'رسائل التواصل' : 'Contact Messages', 'badge' => 0],
-                                ],
-                            ],
-                            [
-                                'title' => $isAr ? 'النظام والرقابة' : 'System & Governance',
-                                'links' => [
-                                    ['section' => 'sms-settings',  'icon' => '⚙',  'label' => $isAr ? 'قوالب SMS والإعدادات' : 'SMS & Settings', 'badge' => 0],
-                                    ['section' => 'activity-logs', 'icon' => '📜', 'label' => $isAr ? 'سجل الحركات' : 'Activity Logs', 'badge' => 0],
-                                    ['section' => 'backups',       'icon' => '🗄', 'label' => $isAr ? 'النسخ الاحتياطي' : 'Database Backups', 'badge' => 0],
-                                ],
-                            ],
-                        ];
-                    @endphp
-                    @foreach($adminLinkGroups as $groupIndex => $group)
-                        <div class="{{ $groupIndex > 0 ? 'pt-3 mt-2 border-t border-white/10' : '' }} space-y-1">
-                            @if(!empty($group['title']))
-                                <div class="px-3.5 pb-1 text-[10px] font-black uppercase tracking-wider text-sanad-goldLight/80">
-                                    {{ $group['title'] }}
-                                </div>
-                            @endif
-                            @foreach($group['links'] as $link)
-                                @php
-                                    $href = $link['section'] === 'overview'
-                                        ? route('admin.dashboard')
-                                        : route('admin.section', ['section' => $link['section']]);
-                                    $isActive = $currentAdminSection === $link['section'];
-                                @endphp
-                                <a href="{{ $href }}" class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl transition {{ $isActive ? 'bg-white text-sanad-primaryDark shadow-sm' : 'text-white/85 hover:bg-white/10' }}">
-                                    <span class="flex items-center gap-2.5 min-w-0">
-                                        <span class="w-5 text-center shrink-0">{{ $link['icon'] }}</span>
-                                        <span class="truncate">{{ $link['label'] }}</span>
-                                    </span>
-                                    @if(($link['badge'] ?? 0) > 0)
-                                        <span class="px-2 py-0.5 rounded-full text-[11px] font-black ltr-num shrink-0 bg-sanad-gold text-white shadow-sm">
-                                            {{ $link['badge'] }}
-                                        </span>
-                                    @endif
-                                </a>
-                            @endforeach
-                        </div>
-                    @endforeach
-                @elseif($user?->isOrganization())
-                    <a href="{{ route('organization.campaigns.create') }}" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl {{ request()->routeIs('organization.campaigns.create') ? 'bg-sanad-gold text-white shadow-sm' : 'bg-sanad-gold/20 text-sanad-goldLight hover:bg-sanad-gold hover:text-white transition' }}">
-                        <span>+</span><span>{{ $isAr ? 'إنشاء حملة جديدة' : 'Create Campaign' }}</span>
+                <div x-show="open" x-cloak
+                     x-transition:enter="transition ease-out duration-150"
+                     x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                     x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                     x-transition:leave="transition ease-in duration-100"
+                     x-transition:leave-start="opacity-100 scale-100"
+                     x-transition:leave-end="opacity-0 scale-95"
+                     class="absolute {{ $isAr ? 'left-0' : 'right-0' }} mt-2 w-56 rounded-2xl bg-white text-sanad-slate border border-sanad-border shadow-xl py-2 z-50">
+                    <div class="px-4 py-2.5 border-b border-sanad-border">
+                        <div class="text-xs font-extrabold text-sanad-primary truncate">{{ $user?->organization_name ?? $user?->name }}</div>
+                        <div class="text-[11px] text-slate-500 truncate ltr-num">{{ $user?->email }}</div>
+                    </div>
+                    <a href="{{ route('profile.edit') }}"
+                       class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-extrabold text-sanad-slate hover:bg-sanad-primaryLight hover:text-sanad-primary transition">
+                        <span>👤</span>
+                        <span>{{ $isAr ? 'الملف الشخصي' : 'My Profile' }}</span>
                     </a>
-                    <a href="{{ route('organization.dashboard', ['tab' => 'batches']) }}" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl {{ request()->routeIs('organization.dashboard') && request('tab', 'batches') === 'batches' ? 'bg-white text-sanad-primaryDark shadow-sm' : 'text-white/85 hover:bg-white/10' }}">
-                        <span>▤</span><span>{{ $isAr ? 'الدفعات والحملات' : 'Batches & Campaigns' }}</span>
+                    <a href="{{ route('home') }}"
+                       class="md:hidden flex items-center gap-2.5 px-4 py-2.5 text-xs font-extrabold text-sanad-slate hover:bg-sanad-primaryLight hover:text-sanad-primary transition">
+                        <span>↗</span>
+                        <span>{{ $isAr ? 'الموقع العام' : 'Public Site' }}</span>
                     </a>
-                    <a href="{{ route('organization.dashboard', ['tab' => 'beneficiaries']) }}" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl {{ request()->routeIs('organization.dashboard') && request('tab') === 'beneficiaries' ? 'bg-white text-sanad-primaryDark shadow-sm' : 'text-white/85 hover:bg-white/10' }}">
-                        <span>✓</span><span>{{ $isAr ? 'المستفيدين وسجل الاستفادة' : 'Beneficiaries & History' }}</span>
-                    </a>
-                    <a href="{{ route('organization.dashboard', ['tab' => 'candidates']) }}" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl {{ request()->routeIs('organization.dashboard') && request('tab') === 'candidates' ? 'bg-white text-sanad-primaryDark shadow-sm' : 'text-white/85 hover:bg-white/10' }}">
-                        <span>👤</span><span>{{ $isAr ? 'مرشحين للاستفادة' : 'Candidates' }}</span>
-                    </a>
-                @elseif($user?->isDistributor())
-                    <a href="{{ route('distributor.portal') }}" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-white text-sanad-primaryDark shadow-sm">
-                        <span>✓</span><span>{{ $isAr ? 'مهام التسليم (Blind OTP)' : 'Handover Tasks (Blind OTP)' }}</span>
-                    </a>
-                @elseif($user?->isCustomer())
-                    <a href="{{ route('gifts.index') }}" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-sanad-gold text-white shadow-sm hover:bg-sanad-goldDark transition">
-                        <span>+</span><span>{{ $isAr ? 'إهداء جديد' : 'Send New Gift' }}</span>
-                    </a>
-                    <a href="{{ route('customer.dashboard', ['tab' => 'orders']) }}" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl {{ request('tab', 'orders') === 'orders' ? 'bg-white text-sanad-primaryDark shadow-sm' : 'text-white/85 hover:bg-white/10' }}">
-                        <span>📦</span><span>{{ $isAr ? 'مشترياتي وتتبع الحالة' : 'My Purchases' }}</span>
-                    </a>
-                    <a href="{{ route('customer.dashboard', ['tab' => 'beneficiaries']) }}" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl {{ request('tab') === 'beneficiaries' ? 'bg-white text-sanad-primaryDark shadow-sm' : 'text-white/85 hover:bg-white/10' }}">
-                        <span>❤</span><span>{{ $isAr ? 'سجل المستفيدين' : 'My Recipients' }}</span>
-                    </a>
-                @endif
-
-                <div class="pt-4 mt-4 border-t border-white/10 space-y-1.5">
-                    <a href="{{ route('home') }}" class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs text-white/75 hover:bg-white/10 hover:text-white transition">
-                        <span>↗</span><span>{{ $isAr ? 'الانتقال إلى الموقع العام' : 'View Public Website' }}</span>
-                    </a>
+                    <div class="my-1 border-t border-sanad-border"></div>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit"
+                                class="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-extrabold text-red-600 hover:bg-red-50 transition text-start">
+                            <span>↪</span>
+                            <span>{{ $isAr ? 'تسجيل الخروج' : 'Sign Out' }}</span>
+                        </button>
+                    </form>
                 </div>
-            </nav>
-
-            <!-- Sidebar Footer -->
-            <div class="p-4 border-t border-white/10 text-center text-[11px] text-white/60 font-semibold ltr-num">
-                &copy; {{ date('Y') }} Hadeyati
             </div>
-        </aside>
+        </div>
+    </header>
+
+    <!-- ==================== BODY: MODULE SIDEBAR + WORKSPACE ==================== -->
+    <div class="flex-1 flex flex-col lg:flex-row min-h-0">
+        @if($activeModule && !$isOdooLauncher)
+            <!-- Dedicated Per-Module Right Sidebar (Original Dark Teal Theme) -->
+            <aside class="w-full lg:w-64 bg-sanad-primaryDark text-white flex flex-col shrink-0 shadow-xl">
+                <!-- Active Module Header -->
+                <div class="p-4 border-b border-white/10 bg-black/15">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-lg shrink-0">
+                            {{ $activeModule['icon'] }}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-sm font-black text-white truncate">{{ $activeModule['title'] }}</div>
+                            <div class="text-[11px] text-white/70 truncate">{{ $roleLabel }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Module-Only Navigation Links -->
+                <nav class="p-3.5 flex-1 space-y-1 text-sm font-bold overflow-y-auto">
+                    @foreach($activeModule['links'] as $link)
+                        <a href="{{ $link['href'] }}"
+                           class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl transition {{ $link['active'] ? 'bg-white text-sanad-primaryDark shadow-sm' : 'text-white/85 hover:bg-white/10' }}">
+                            <span class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-5 text-center shrink-0">{{ $link['icon'] }}</span>
+                                <span class="truncate">{{ $link['label'] }}</span>
+                            </span>
+                            @if(($link['badge'] ?? 0) > 0)
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-black ltr-num shrink-0 bg-sanad-gold text-white shadow-sm">
+                                    {{ $link['badge'] }}
+                                </span>
+                            @endif
+                        </a>
+                    @endforeach
+                </nav>
+
+                <!-- Sidebar Footer -->
+                <div class="p-4 border-t border-white/10 text-center text-[11px] text-white/60 font-semibold ltr-num">
+                    &copy; {{ date('Y') }} Hadeyati
+                </div>
+            </aside>
+        @endif
 
         <!-- Main Workspace -->
         <div class="flex-1 flex flex-col min-w-0">
-            <!-- Top Workspace Bar -->
-            <header class="bg-white border-b border-sanad-border px-6 py-4 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
-                <div>
-                    <h1 class="text-lg sm:text-xl font-black text-sanad-primary">{{ $roleLabel }}</h1>
-                    <p class="text-xs text-slate-500 font-medium">
-                        {{ $isAr ? 'مساحة عمل مخصصة بصلاحيات دورك — هديتي' : 'Dedicated role-based workspace — Hadeyati' }}
-                    </p>
-                </div>
-                <div class="relative" x-data="{ open: false }" @click.outside="open = false">
-                    <button type="button" @click="open = !open"
-                            class="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-sanad-surface border border-sanad-border hover:border-sanad-primary transition shadow-sm">
-                        <span class="w-8 h-8 rounded-xl bg-sanad-primary text-white flex items-center justify-center text-xs font-black shrink-0">
-                            {{ mb_substr($user?->name ?? 'U', 0, 1) }}
-                        </span>
-                        <span class="text-start hidden sm:block">
-                            <span class="block text-xs font-extrabold text-sanad-primary leading-tight max-w-[160px] truncate">
-                                {{ $user?->organization_name ?? $user?->name }}
-                            </span>
-                            <span class="block text-[10px] text-slate-500 font-semibold ltr-num max-w-[160px] truncate">
-                                {{ $user?->email }}
-                            </span>
-                        </span>
-                        <svg class="w-4 h-4 text-slate-500 transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </button>
-
-                    <div x-show="open" x-cloak
-                         x-transition:enter="transition ease-out duration-150"
-                         x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
-                         x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                         x-transition:leave="transition ease-in duration-100"
-                         x-transition:leave-start="opacity-100 scale-100"
-                         x-transition:leave-end="opacity-0 scale-95"
-                         class="absolute {{ $isAr ? 'left-0' : 'right-0' }} mt-2 w-56 rounded-2xl bg-white border border-sanad-border shadow-xl py-2 z-50">
-                        <div class="px-4 py-2.5 border-b border-sanad-border sm:hidden">
-                            <div class="text-xs font-extrabold text-sanad-primary truncate">{{ $user?->organization_name ?? $user?->name }}</div>
-                            <div class="text-[11px] text-slate-500 truncate ltr-num">{{ $user?->email }}</div>
-                        </div>
-                        <a href="{{ route('profile.edit') }}"
-                           class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-extrabold text-sanad-slate hover:bg-sanad-primaryLight hover:text-sanad-primary transition">
-                            <span>👤</span>
-                            <span>{{ $isAr ? 'الملف الشخصي' : 'My Profile' }}</span>
-                        </a>
-                        <div class="my-1 border-t border-sanad-border"></div>
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button type="submit"
-                                    class="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-extrabold text-red-600 hover:bg-red-50 transition text-start">
-                                <span>↪</span>
-                                <span>{{ $isAr ? 'تسجيل الخروج' : 'Sign Out' }}</span>
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            </header>
-
             @if(session('status'))
-                <div class="px-6 pt-4">
+                <div class="px-6 pt-5">
                     <div class="rounded-2xl bg-sanad-emeraldLight border border-sanad-emerald/35 text-sanad-emeraldDark px-4 py-3 text-sm font-bold">
                         ✓ {{ session('status') }}
                     </div>
                 </div>
             @endif
 
-            <main class="p-6 flex-1">
-                {{ $slot ?? '' }}
-                @yield('content')
+            <main class="p-5 sm:p-6 flex-1">
+                @if($isOdooLauncher && !$user?->isAdmin())
+                    <!-- Unified ERP Module Portal Grid (4 Compact Cards per Row) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        @foreach($odooModules as $mod)
+                            <a href="{{ $mod['href'] }}"
+                               class="group bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm hover:border-sanad-primary hover:shadow-lg hover:shadow-sanad-primary/10 transition-all duration-200 flex flex-col justify-between gap-3">
+                                <div class="space-y-3">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="relative w-10 h-10 rounded-xl bg-sanad-primaryLight border border-sanad-primary/20 text-sanad-primary group-hover:bg-sanad-primary group-hover:text-white group-hover:border-sanad-primary flex items-center justify-center text-lg transition-colors duration-200 shrink-0">
+                                            {{ $mod['icon'] }}
+                                        </div>
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-sanad-primaryLight border border-sanad-primary/20 text-sanad-primary">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-sanad-primary"></span>
+                                            <span>{{ $isAr ? 'نشط' : 'Active' }}</span>
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <div class="text-sm sm:text-base font-black text-slate-900 group-hover:text-sanad-primary transition-colors">{{ $mod['title'] }}</div>
+                                        <p class="text-[11px] text-slate-500 mt-1 font-medium leading-relaxed line-clamp-2">{{ $mod['desc'] }}</p>
+                                    </div>
+                                </div>
+                                <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-extrabold text-sanad-primary">{{ $isAr ? 'دخول المنظومة' : 'Enter Module' }}</span>
+                                    <span class="w-7 h-7 rounded-full bg-sanad-primaryLight text-sanad-primary group-hover:bg-sanad-primary group-hover:text-white flex items-center justify-center transition-colors duration-200">
+                                        <svg class="w-3.5 h-3.5 {{ $isAr ? '' : 'rotate-180' }}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0l6 6m-6-6l6-6"/>
+                                        </svg>
+                                    </span>
+                                </div>
+                            </a>
+                        @endforeach
+
+                        <a href="{{ route('profile.edit') }}"
+                           class="group bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm hover:border-sanad-primary hover:shadow-lg hover:shadow-sanad-primary/10 transition-all duration-200 flex flex-col justify-between gap-3">
+                            <div class="space-y-3">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="w-10 h-10 rounded-xl bg-sanad-primaryLight border border-sanad-primary/20 text-sanad-primary group-hover:bg-sanad-primary group-hover:text-white group-hover:border-sanad-primary flex items-center justify-center transition-colors duration-200 shrink-0">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                        </svg>
+                                    </div>
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-sanad-primaryLight border border-sanad-primary/20 text-sanad-primary">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-sanad-primary"></span>
+                                        <span>{{ $isAr ? 'نشط' : 'Active' }}</span>
+                                    </span>
+                                </div>
+                                <div>
+                                    <div class="text-sm sm:text-base font-black text-slate-900 group-hover:text-sanad-primary transition-colors">{{ $isAr ? 'الملف الشخصي' : 'My Profile' }}</div>
+                                    <p class="text-[11px] text-slate-500 mt-1 font-medium leading-relaxed line-clamp-2">{{ $isAr ? 'تحديث بيانات الحساب، الجوال، وكلمة المرور.' : 'Update account details, phone, and password.' }}</p>
+                                </div>
+                            </div>
+                            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-extrabold text-sanad-primary">{{ $isAr ? 'دخول المنظومة' : 'Open Profile' }}</span>
+                                <span class="w-7 h-7 rounded-full bg-sanad-primaryLight text-sanad-primary group-hover:bg-sanad-primary group-hover:text-white flex items-center justify-center transition-colors duration-200">
+                                    <svg class="w-3.5 h-3.5 {{ $isAr ? '' : 'rotate-180' }}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0l6 6m-6-6l6-6"/>
+                                    </svg>
+                                </span>
+                            </div>
+                        </a>
+                    </div>
+                @else
+                    {{ $slot ?? '' }}
+                    @yield('content')
+                @endif
             </main>
         </div>
     </div>

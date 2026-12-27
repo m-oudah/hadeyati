@@ -91,9 +91,6 @@
             title="{{ $isAr ? 'مساعد هديتي الذكي (AI)' : 'Hadeyati AI Assistant' }}"
             class="btn-shimmer relative w-14 h-14 rounded-2xl bg-gradient-to-br from-sanad-primary to-sanad-primaryDark text-white shadow-xl shadow-sanad-primary/35 hover:scale-105 hover:from-sanad-gold hover:to-sanad-goldDark transition duration-300 flex items-center justify-center">
         @if(!$isOpen)
-            <span class="absolute -top-1 -end-1 px-1.5 py-0.5 rounded-full bg-sanad-gold border-2 border-white text-[9px] font-black leading-none text-white tracking-tight shadow-sm ltr-num">
-                AI
-            </span>
             <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 2.5v2.8"/>
                 <circle cx="12" cy="2" r="1" fill="currentColor" stroke="none"/>

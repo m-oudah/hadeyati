@@ -86,29 +86,11 @@ class AdminOrderShow extends Component
             return;
         }
 
-        $previousBenId = $this->order->beneficiary_pool_id;
-        $hasBenefitsCol = Schema::hasColumn('beneficiary_pool', 'benefits_count');
-
-        if ($previousBenId && $previousBenId !== $ben->id && $hasBenefitsCol) {
-            $prev = BeneficiaryPool::query()->find($previousBenId);
-            if ($prev && (int) $prev->benefits_count > 0) {
-                $prev->decrement('benefits_count');
-            }
-        }
-
         $this->order->update([
             'beneficiary_pool_id' => $ben->id,
             'governorate_id' => $ben->governorate_id,
             'city_id' => $ben->city_id,
         ]);
-
-        if ($previousBenId !== $ben->id) {
-            $updateBen = ['last_served_at' => now()];
-            if ($hasBenefitsCol) {
-                $updateBen['benefits_count'] = ((int) $ben->benefits_count) + 1;
-            }
-            $ben->update($updateBen);
-        }
 
         if ($this->order->payment_status === 'paid') {
             $blindOtpService->issueOtp($this->order->fresh(['beneficiary']));
@@ -245,6 +227,7 @@ class AdminOrderShow extends Component
         }
 
         $this->order->update($data);
+        $this->order->recordBeneficiaryBenefitIfBlind();
         $this->deliveryProofPhoto = null;
 
         $this->refreshOrder();
@@ -259,6 +242,53 @@ class AdminOrderShow extends Component
         $this->notice = app()->getLocale() === 'ar'
             ? 'تم تأكيد التسليم النهائي وإغلاق الطلب بنجاح.'
             : 'Final delivery confirmed and order completed successfully.';
+    }
+
+    public function cancelOrder(): void
+    {
+        $this->notice = null;
+        $this->errorNotice = null;
+
+        if ($this->isDelivered()) {
+            $this->errorNotice = app()->getLocale() === 'ar'
+                ? 'لا يمكن إلغاء طلب تم تسليمه بالفعل.'
+                : 'Cannot cancel an order that has already been delivered.';
+            return;
+        }
+
+        if ($this->order->delivery_status === 'cancelled') {
+            return;
+        }
+
+        $this->order->update([
+            'delivery_status' => 'cancelled',
+        ]);
+
+        // Decrement storefront orders_count safely if this order was previously counted
+        if ($this->order->orders_counted_at !== null) {
+            foreach ($this->order->items as $ordItem) {
+                if ($ordItem->item_id) {
+                    \App\Models\Item::query()
+                        ->whereKey($ordItem->item_id)
+                        ->where('orders_count', '>=', $ordItem->quantity)
+                        ->decrement('orders_count', $ordItem->quantity);
+                }
+            }
+            $this->order->update(['orders_counted_at' => null]);
+        }
+
+        $this->refreshOrder();
+        ActivityLog::record(
+            'orders',
+            'order.cancelled',
+            "إلغاء الطلب رقم {$this->order->order_number} وتحويل حالته إلى (ملغي)",
+            "Cancelled order #{$this->order->order_number}",
+            $this->order
+        );
+
+        $this->notice = app()->getLocale() === 'ar'
+            ? "تم إلغاء الطلب (#{$this->order->order_number}) وتحويل حالته إلى: ملغي."
+            : "Order #{$this->order->order_number} has been cancelled.";
     }
 
     protected function isWithDistributor(): bool

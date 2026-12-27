@@ -124,6 +124,27 @@ class Order extends Model
         return $this->fulfillment_mode === 'blind_pool';
     }
 
+    /**
+     * Increment nominated family's benefits_count when a Blind Pool order is actually delivered.
+     */
+    public function recordBeneficiaryBenefitIfBlind(): void
+    {
+        if (!$this->isBlindPool() || !$this->beneficiary_pool_id) {
+            return;
+        }
+
+        $ben = BeneficiaryPool::query()->find($this->beneficiary_pool_id);
+        if (!$ben) {
+            return;
+        }
+
+        $ben->last_served_at = now();
+        if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'benefits_count')) {
+            $ben->benefits_count = ((int) $ben->benefits_count) + 1;
+        }
+        $ben->save();
+    }
+
     public function resolveRecipientPhoneForSms(): ?string
     {
         if ($this->isBlindPool()) {
@@ -155,19 +176,22 @@ class Order extends Model
 
     public static function generateOrderNumber(): string
     {
-        $maxNumeric = (int) static::query()
-            ->whereRaw("order_number REGEXP '^[0-9]+$'")
-            ->selectRaw('MAX(CAST(order_number AS UNSIGNED)) as max_num')
-            ->value('max_num');
+        $prefix = now()->format('Ym');
 
-        $next = $maxNumeric > 0
-            ? $maxNumeric + 1
-            : max(1000, ((int) static::query()->max('id')) + 1000) + 1;
+        $latest = static::query()
+            ->where('order_number', 'like', $prefix . '%')
+            ->whereRaw("order_number REGEXP '^[0-9]{10}$'")
+            ->orderByRaw('CAST(order_number AS UNSIGNED) DESC')
+            ->value('order_number');
 
-        while (static::query()->where('order_number', (string) $next)->exists()) {
-            $next++;
+        $seq = $latest ? ((int) substr((string) $latest, 6)) + 1 : 1;
+        $candidate = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+
+        while (static::query()->where('order_number', $candidate)->exists()) {
+            $seq++;
+            $candidate = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
         }
 
-        return (string) $next;
+        return $candidate;
     }
 }

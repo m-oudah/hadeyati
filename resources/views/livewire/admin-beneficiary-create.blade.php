@@ -11,7 +11,7 @@
             <li class="text-slate-300">/</li>
             <li>
                 <a href="{{ route('admin.section', ['section' => 'beneficiaries']) }}" class="text-slate-500 hover:text-sanad-primary transition">
-                    {{ $isAr ? 'سجل الأسر (Blind Pool)' : 'Beneficiary Pool' }}
+                    {{ $isAr ? 'الأسر المرشحة' : 'Nominated Families' }}
                 </a>
             </li>
             <li class="text-slate-300">/</li>
@@ -20,7 +20,7 @@
 
         <a href="{{ route('admin.section', ['section' => 'beneficiaries']) }}"
            class="px-4 py-2 rounded-xl border border-sanad-border bg-sanad-surface text-xs font-extrabold text-sanad-slate hover:border-sanad-primary transition">
-            {{ $isAr ? '← العودة لسجل الأسر' : '← Back to Families' }}
+            {{ $isAr ? '← العودة للأسر المرشحة' : '← Back to Nominated Families' }}
         </a>
     </nav>
 
@@ -28,7 +28,7 @@
     <div class="bg-white rounded-3xl border border-sanad-border p-6 sm:p-8 shadow-sm max-w-3xl">
         <div class="border-b border-sanad-border pb-4 mb-6">
             <h1 class="text-xl font-black text-sanad-primary">
-                👨‍👩‍👧‍👦 {{ $isAr ? 'إضافة أسرة جديدة إلى سجل الأسر الموثقة' : 'Add New Verified Family' }}
+                👨‍👩‍👧‍👦 {{ $isAr ? 'إضافة أسرة جديدة إلى الأسر المرشحة' : 'Add New Nominated Family' }}
             </h1>
             <p class="text-xs text-slate-500 mt-1">
                 {{ $isAr ? 'تُحفظ البيانات الحساسة (الاسم، رقم التواصل، والعنوان التفصيلي) مشفّرة بالكامل، ويبدأ عدّاد عدد مرات الاستفادة من 0 لضمان عدالة التوزيع.' : 'All sensitive fields are stored encrypted and benefits counter starts at 0 for fair distribution.' }}
@@ -38,7 +38,7 @@
         <form wire:submit="save" class="space-y-5">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'اسم رب الأسرة / العائلة' : 'Family / Head Name' }}</label>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'اسم رب الأسرة / العائلة *' : 'Family / Head Name *' }}</label>
                     <input type="text" wire:model="fullName"
                            placeholder="{{ $isAr ? 'مثال: عائلة أبو محمد الكحلوت' : 'Family full name' }}"
                            class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-semibold focus:outline-none focus:border-sanad-primary">
@@ -46,7 +46,16 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'رقم التواصل (10 أرقام فقط)' : 'Contact Mobile (10 digits)' }}</label>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'رقم هوية رب الأسرة (9 أرقام) *' : 'Head National ID (9 digits) *' }}</label>
+                    <input type="tel" wire:model="nationalId" dir="ltr" inputmode="numeric" maxlength="9"
+                           placeholder="401234567"
+                           oninput="this.value = this.value.replace(/\D/g, '').slice(0, 9)"
+                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-bold focus:outline-none focus:border-sanad-primary">
+                    @error('nationalId') <span class="text-xs text-red-600 font-bold mt-1 block">{{ $message }}</span> @enderror
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'رقم التواصل (10 أرقام فقط) *' : 'Contact Mobile (10 digits) *' }}</label>
                     <input type="tel" wire:model="phone" dir="ltr" inputmode="numeric" maxlength="10"
                            placeholder="0599123456"
                            oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)"

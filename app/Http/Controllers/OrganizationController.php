@@ -391,10 +391,14 @@ class OrganizationController extends Controller
     }
 
     public function payBatch(
+        Request $request,
         OrganizationBatch $batch,
         OrdersCounterService $ordersCounterService,
         BlindOtpService $blindOtpService
     ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user->isAdmin() || (int) $batch->organization_id === (int) $user->id, 403);
+
         $batch->update([
             'payment_status' => 'paid',
             'paid_at' => now(),
@@ -407,12 +411,15 @@ class OrganizationController extends Controller
         }
 
         return back()->with('status', app()->getLocale() === 'ar'
-            ? 'تم تأكيد دفع الدفعة وتحديث عدادات الطلبات وإصدار رموز Blind OTP.'
-            : 'Batch marked paid, orders counters updated, and Blind OTPs issued.');
+            ? 'تم تأكيد دفع الدفعة وتحديث عدادات الطلبات.'
+            : 'Batch marked paid and order counters updated.');
     }
 
-    public function exportClosureCsv(OrganizationBatch $batch): Response
+    public function exportClosureCsv(Request $request, OrganizationBatch $batch): Response
     {
+        $user = $request->user();
+        abort_unless($user->isAdmin() || (int) $batch->organization_id === (int) $user->id, 403);
+
         $batch->load(['orders.governorate', 'orders.verification', 'orders.items']);
         $bom = "\xEF\xBB\xBF";
         $lines = [
@@ -422,11 +429,19 @@ class OrganizationController extends Controller
                 'Item',
                 'Total USD (Snapshot)',
                 'Delivery Status',
-                'Verification Method (OTP vs Exception)',
+                'Verification Method',
                 'Exception Reason',
                 'Verified At',
             ]),
         ];
+
+        $sanitizeCsvCell = function ($value): string {
+            $str = (string) $value;
+            if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                $str = "'" . $str;
+            }
+            return '"' . str_replace('"', '""', $str) . '"';
+        };
 
         foreach ($batch->orders as $order) {
             $itemName = $order->items->first()?->item_name_en_snapshot ?? '-';
@@ -434,19 +449,16 @@ class OrganizationController extends Controller
             $reason = $order->verification?->exception_reason ?? '';
             $verifiedAt = $order->verification?->verified_at?->toDateTimeString() ?? '';
 
-            $lines[] = implode(',', array_map(
-                fn ($v) => '"' . str_replace('"', '""', (string) $v) . '"',
-                [
-                    $order->order_number,
-                    $order->governorate?->name_en ?? '',
-                    $itemName,
-                    $order->total_usd,
-                    $order->delivery_status,
-                    $method,
-                    $reason,
-                    $verifiedAt,
-                ]
-            ));
+            $lines[] = implode(',', array_map($sanitizeCsvCell, [
+                $order->order_number,
+                $order->governorate?->name_en ?? '',
+                $itemName,
+                $order->total_usd,
+                $order->delivery_status,
+                $method,
+                $reason,
+                $verifiedAt,
+            ]));
         }
 
         return response($bom . implode("\r\n", $lines), 200, [
@@ -498,6 +510,9 @@ class OrganizationController extends Controller
         CurrencyService $currencyService,
         DeliveryPricingService $deliveryPricingService
     ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user->isAdmin() || (int) $candidate->organization_id === (int) $user->id, 403);
+
         $data = $request->validate([
             'status' => 'required|in:approved,rejected,converted_to_order',
         ]);

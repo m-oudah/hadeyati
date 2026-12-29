@@ -1,4 +1,4 @@
-@props(['item', 'currencyService', 'globalShowCounter' => true])
+@props(['item', 'currencyService', 'globalShowCounter' => true, 'mode' => ''])
 
 @if($item)
     @php
@@ -125,7 +125,7 @@
                             {{ $isAr ? 'إغلاق' : 'Close' }}
                         </button>
                         @if($status !== 'out_of_stock')
-                            <a href="{{ route('gift.checkout', ['item' => $item->slug]) }}"
+                            <a href="{{ route('gift.checkout', array_filter(['item' => $item->slug, 'mode' => $mode ?: null])) }}"
                                class="btn-shimmer px-6 py-3 rounded-xl bg-sanad-gold text-white text-xs sm:text-sm font-extrabold hover:bg-sanad-goldDark transition shadow-md">
                                 🎁 {{ $isAr ? 'أهدِ هذا الصنف الآن' : 'Gift This Now' }}
                             </a>

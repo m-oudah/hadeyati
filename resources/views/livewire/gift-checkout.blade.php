@@ -1,4 +1,6 @@
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10"
+     x-data
+     @order-completed-scroll-top.window="window.scrollTo({ top: 0, behavior: 'smooth' })">
     @if($completedOrder)
         @php
             $isAr = app()->getLocale() === 'ar';
@@ -8,7 +10,8 @@
             $invoiceDownloadUrl = \Illuminate\Support\Facades\URL::signedRoute('orders.invoice.download', ['orderNumber' => $completedOrder->order_number]);
         @endphp
         <!-- Comprehensive Dignified Order Confirmation & Downloadable Invoice -->
-        <div class="max-w-4xl mx-auto bg-white rounded-3xl border-2 border-sanad-primary/30 p-6 sm:p-8 shadow-xl shadow-sanad-primary/10 space-y-6 relative overflow-hidden">
+        <div x-init="$nextTick(() => window.scrollTo({ top: 0, behavior: 'smooth' }))"
+             class="max-w-4xl mx-auto bg-white rounded-3xl border-2 border-sanad-primary/30 p-6 sm:p-8 shadow-xl shadow-sanad-primary/10 space-y-6 relative overflow-hidden">
             <div class="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-sanad-primary via-sanad-emerald to-sanad-gold"></div>
 
             <!-- Success Banner -->
@@ -19,8 +22,8 @@
                 </h1>
                 <p class="text-sm text-slate-600 font-medium">
                     {{ $isAr
-                        ? 'تم تثبيت السعر وإصدار رمز التحقق الأعمى (Blind OTP) وإرساله بسرية للمستفيد. فيما يلي كامل تفاصيل الشراء والفاتورة:'
-                        : 'Price snapshot locked and private Blind OTP dispatched securely to the recipient. Full purchase details & invoice below:' }}
+                        ? 'تم تثبيت السعر واعتماد طلبك بنجاح لبدء التجهيز والتسليم الكريم. فيما يلي كامل تفاصيل الشراء والفاتورة:'
+                        : 'Price snapshot locked and your order is confirmed for dignified preparation and delivery. Full purchase details & invoice below:' }}
                 </p>
                 @if($invoiceEmailed && $completedOrder->donor_email)
                     <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sanad-emeraldLight border border-sanad-emerald/35 text-sanad-emeraldDark text-xs font-extrabold">
@@ -464,7 +467,7 @@
                                         {{ app()->getLocale() === 'ar' ? 'عائلة أو شخص أعرفه' : 'A Specific Family I Know' }}
                                     </div>
                                     <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-                                        {{ app()->getLocale() === 'ar' ? 'أدخل اسم ورقم جوال المستفيد ليصله رمز Blind OTP الخاص بالاستلام.' : 'Enter recipient name and mobile to receive a private Blind OTP.' }}
+                                        {{ app()->getLocale() === 'ar' ? 'أدخل اسم ورقم جوال المستفيد للتنسيق معه وتسليم الهدية بكرامة وخصوصية.' : 'Enter recipient name and mobile to coordinate dignified delivery.' }}
                                     </p>
                                 </label>
 
@@ -474,7 +477,7 @@
                                         {{ __('wasanad.hero_cta_blind') }}
                                     </div>
                                     <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-                                        {{ app()->getLocale() === 'ar' ? 'إسناد تلقائي لأسرة موثقة مع فصل تام للبيانات ومنع تكرار الإسناد.' : 'Auto-matched with a verified family with full privacy & cooldown.' }}
+                                        {{ app()->getLocale() === 'ar' ? 'توجيه هديتك عبر إدارة المنصة لأسرة موثقة مع فصل تام للبيانات وضمان عدالة التوزيع.' : 'Routed by platform administration to a verified family with full privacy and fair distribution.' }}
                                     </p>
                                 </label>
                             </div>
@@ -545,22 +548,81 @@
                             </div>
 
                             <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'طريقة الاستلام (نقطة استلام مجانية أو توصيل مباشر)' : 'Delivery Option' }}</label>
-                                <select wire:model.live="pickupPointId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-3 text-sm font-semibold focus:outline-none focus:border-sanad-primary">
-                                    <option value="">{{ app()->getLocale() === 'ar' ? 'توصيل مباشر إلى عنوان المستفيد' : 'Direct Delivery to Recipient Address' }}</option>
-                                    @foreach($pickupPoints as $pt)
-                                        <option value="{{ $pt->id }}">{{ $pt->localized('name') }} ({{ app()->getLocale() === 'ar' ? 'توصيل مجاني' : 'Free' }})</option>
-                                    @endforeach
-                                </select>
+                                <label class="block text-xs font-extrabold text-sanad-primary mb-2.5">
+                                    {{ app()->getLocale() === 'ar' ? 'اختر طريقة التسليم:' : 'Choose Delivery Method:' }}
+                                </label>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <!-- Square Card 1: Direct Delivery with Courier on Bike Icon & Fee -->
+                                    <button type="button" wire:click="selectDeliveryOption('direct')"
+                                            class="text-start rounded-2xl p-5 border-2 transition duration-200 flex flex-col justify-between gap-4 {{ $deliveryOption === 'direct' ? 'border-sanad-primary bg-sanad-primaryLight/45 shadow-md ring-2 ring-sanad-primary/15' : 'border-sanad-border bg-white hover:border-sanad-primary/50' }}">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 transition {{ $deliveryOption === 'direct' ? 'bg-sanad-primary text-white shadow-sm' : 'bg-sanad-primaryLight text-sanad-primary' }}">
+                                                <!-- Delivery Courier on Bicycle SVG Icon -->
+                                                <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                    <circle cx="5.5" cy="17.5" r="3"/>
+                                                    <circle cx="18.5" cy="17.5" r="3"/>
+                                                    <circle cx="14.5" cy="5.5" r="1.5"/>
+                                                    <path d="M12 17.5V14l-3-2.5 2.5-3 2 2H17"/>
+                                                    <path d="M5.5 14.5h3.5"/>
+                                                    <rect x="4" y="8" width="4.5" height="3.5" rx="0.8"/>
+                                                </svg>
+                                            </div>
+                                            <span class="px-3 py-1 rounded-full text-xs font-black ltr-num {{ $deliveryOption === 'direct' ? 'bg-sanad-gold text-white' : 'bg-sanad-goldLight text-sanad-goldDark' }}">
+                                                {{ $directDeliveryFeeUsd > 0 ? $currencyService->format($directDeliveryFeeUsd, $currency) : (app()->getLocale() === 'ar' ? 'مجاني' : 'Free') }}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <div class="font-black text-sm text-sanad-primary">
+                                                {{ app()->getLocale() === 'ar' ? 'توصيل مباشر إلى عنوان المستفيد' : 'Direct Delivery to Recipient Address' }}
+                                            </div>
+                                            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                                                {{ app()->getLocale() === 'ar' ? 'يصلك مندوب التوصيل مباشرة لباب منزل المستفيد في المحافظة المختارة.' : 'Our courier delivers directly to the recipient’s doorstep.' }}
+                                            </p>
+                                        </div>
+                                    </button>
+
+                                    <!-- Square Card 2: Accredited Pickup Point (Details Sent Later) -->
+                                    <button type="button" wire:click="selectDeliveryOption('pickup')"
+                                            class="text-start rounded-2xl p-5 border-2 transition duration-200 flex flex-col justify-between gap-4 {{ $deliveryOption === 'pickup' ? 'border-sanad-emerald bg-sanad-emeraldLight/70 shadow-md ring-2 ring-sanad-emerald/15' : 'border-sanad-border bg-white hover:border-sanad-emerald/50' }}">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 transition {{ $deliveryOption === 'pickup' ? 'bg-sanad-emerald text-white shadow-sm' : 'bg-sanad-emeraldLight text-sanad-emerald' }}">
+                                                <!-- Storefront / Pickup Hub SVG Icon -->
+                                                <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M3 9l1.5-5h15L21 9"/>
+                                                    <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/>
+                                                    <path d="M5 12v8h14v-8"/>
+                                                    <path d="M9.5 20v-5h5v5"/>
+                                                </svg>
+                                            </div>
+                                            <span class="px-3 py-1 rounded-full text-xs font-black {{ $deliveryOption === 'pickup' ? 'bg-sanad-emerald text-white' : 'bg-sanad-emeraldLight text-sanad-emerald' }}">
+                                                {{ app()->getLocale() === 'ar' ? 'مجاناً' : 'Free' }}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <div class="font-black text-sm text-sanad-primary">
+                                                {{ app()->getLocale() === 'ar' ? 'استلام من نقطة استلام معتمدة' : 'Accredited Pickup Point' }}
+                                            </div>
+                                            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                                                {{ app()->getLocale() === 'ar' ? 'يتم إرسال بيانات وعنوان نقطة الاستلام للمستفيد لاحقاً عبر رسالة.' : 'Pickup point address and details will be sent to the recipient later.' }}
+                                            </p>
+                                        </div>
+                                    </button>
+                                </div>
                             </div>
 
-                            @if($fulfillmentMode === 'specific_recipient' && !$pickupPointId)
+                            @if($fulfillmentMode === 'specific_recipient' && $deliveryOption === 'direct')
                                 <div>
-                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'العنوان التفصيلي للمستفيد (مشفر بالكامل)' : 'Detailed Address (Encrypted)' }}</label>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'العنوان التفصيلي للمستفيد' : 'Detailed Address' }}</label>
                                     <textarea wire:model="recipientAddress" rows="3"
                                               placeholder="{{ app()->getLocale() === 'ar' ? 'الشارع، أقرب معلم معروف، الطابق أو تفاصيل الوصول...' : 'Street, nearest landmark, building/delivery instructions...' }}"
                                               class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-3 text-sm font-medium focus:outline-none focus:border-sanad-primary focus:ring-2 focus:ring-sanad-primary/15"></textarea>
                                     @error('recipientAddress') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
+                                </div>
+                            @elseif($fulfillmentMode === 'specific_recipient' && $deliveryOption === 'pickup')
+                                <div class="rounded-2xl bg-sanad-emeraldLight border border-sanad-emerald/35 p-4 text-xs text-sanad-emeraldDark font-semibold">
+                                    ✓ {{ app()->getLocale() === 'ar'
+                                        ? 'لا حاجة لإدخال عنوان تفصيلي؛ سيتم التواصل مع المستفيد وإرسال بيانات أقرب نقطة استلام معتمدة له في محافظته مجاناً.'
+                                        : 'No street address required; the nearest accredited pickup point details will be sent directly to the recipient for free.' }}
                                 </div>
                             @elseif($fulfillmentMode === 'blind_pool')
                                 <div class="rounded-2xl bg-sanad-emeraldLight border border-sanad-emerald/35 p-4 text-xs text-sanad-emeraldDark font-semibold">
@@ -583,25 +645,60 @@
 
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                 @foreach($packagingTypes as $pkg)
-                                    <label class="cursor-pointer rounded-2xl p-4 border-2 transition duration-200 flex flex-col justify-between {{ $packagingTypeId === $pkg->id ? 'border-sanad-gold bg-sanad-goldLight shadow-sm scale-[1.01]' : 'border-sanad-border hover:border-sanad-gold/50' }}">
+                                    @php
+                                        $isFreePkg = (float) $pkg->price_usd <= 0;
+                                        $isSelectedPkg = $packagingTypeId === $pkg->id;
+                                    @endphp
+                                    <label class="cursor-pointer rounded-2xl p-4 border-2 transition duration-200 flex flex-col justify-between gap-3 {{ $isSelectedPkg ? 'border-sanad-gold bg-sanad-goldLight shadow-sm scale-[1.01]' : 'border-sanad-border bg-white hover:border-sanad-gold/50' }}">
                                         <input type="radio" wire:model.live="packagingTypeId" value="{{ $pkg->id }}" class="sr-only">
-                                        <div>
-                                            <div class="font-extrabold text-sm text-sanad-primary">{{ $pkg->localized('name') }}</div>
-                                            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">{{ $pkg->localized('description') }}</p>
+                                        <div class="space-y-2.5">
+                                            <div class="w-11 h-11 rounded-xl flex items-center justify-center transition {{ $isSelectedPkg ? 'bg-sanad-gold text-white shadow-sm' : 'bg-sanad-primaryLight text-sanad-primary' }}">
+                                                @if($isFreePkg)
+                                                    <!-- Standard Box Packaging Icon -->
+                                                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                                                        <path d="m3.3 7 8.7 5 8.7-5"/>
+                                                        <path d="M12 22V12"/>
+                                                    </svg>
+                                                @elseif($loop->last)
+                                                    <!-- Luxury Gift Box with Heart/Card Icon -->
+                                                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                        <rect x="3" y="8" width="18" height="4" rx="1"/>
+                                                        <path d="M12 8v13"/>
+                                                        <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/>
+                                                        <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>
+                                                    </svg>
+                                                @else
+                                                    <!-- Gift Ribbon & Card Packaging Icon -->
+                                                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                        <path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/>
+                                                        <rect x="2" y="7" width="20" height="5" rx="1"/>
+                                                        <path d="M12 22V7"/>
+                                                        <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/>
+                                                        <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+                                                    </svg>
+                                                @endif
+                                            </div>
+                                            <div>
+                                                <div class="font-extrabold text-sm text-sanad-primary">{{ $pkg->localized('name') }}</div>
+                                                <p class="text-xs text-slate-600 mt-1 leading-relaxed">{{ $pkg->localized('description') }}</p>
+                                            </div>
                                         </div>
-                                        <div class="text-sm font-black text-sanad-emerald mt-3 ltr-num">
-                                            {{ (float) $pkg->price_usd > 0 ? $currencyService->format((float) $pkg->price_usd, $currency) : (app()->getLocale() === 'ar' ? 'مجاني' : 'Free') }}
+                                        <div class="text-sm font-black text-sanad-emerald pt-2 border-t border-sanad-border/60 ltr-num">
+                                            {{ !$isFreePkg ? $currencyService->format((float) $pkg->price_usd, $currency) : (app()->getLocale() === 'ar' ? 'مجاني' : 'Free') }}
                                         </div>
                                     </label>
                                 @endforeach
                             </div>
 
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'رسالة بطاقة الإهداء (اختياري)' : 'Gift Card Message (Optional)' }}</label>
-                                <textarea wire:model="giftMessage" rows="3"
-                                          placeholder="{{ app()->getLocale() === 'ar' ? 'كلنا هديتي لكم، نسأل الله أن يحفظكم ويبارك فيكم...' : 'With warm solidarity and prayers...' }}"
-                                          class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-3 text-sm font-medium focus:outline-none focus:border-sanad-primary focus:ring-2 focus:ring-sanad-primary/15"></textarea>
-                            </div>
+                            @if($selectedPackaging && (float) $selectedPackaging->price_usd > 0)
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'رسالة بطاقة الإهداء (اختياري)' : 'Gift Card Message (Optional)' }}</label>
+                                    <textarea wire:model="giftMessage" rows="3"
+                                              placeholder="{{ app()->getLocale() === 'ar' ? 'كلنا هديتي لكم، نسأل الله أن يحفظكم ويبارك فيكم...' : 'With warm solidarity and prayers...' }}"
+                                              class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-3 text-sm font-medium focus:outline-none focus:border-sanad-primary focus:ring-2 focus:ring-sanad-primary/15"></textarea>
+                                </div>
+                            @endif
 
                             <label class="flex items-center gap-3 p-4 rounded-2xl bg-sanad-surface border border-sanad-border cursor-pointer hover:border-sanad-emerald transition">
                                 <input type="checkbox" wire:model.live="hideSender" class="w-4 h-4 rounded border-sanad-border text-sanad-emerald focus:ring-sanad-emerald">
@@ -855,10 +952,16 @@
                                             </div>
                                             <div>
                                                 <label class="block text-xs font-bold text-slate-600 mb-1.5">
-                                                    {{ app()->getLocale() === 'ar' ? 'أدخل رمز التأكيد المكون من 6 أرقام' : 'Enter 6-digit OTP Code' }}
+                                                    {{ app()->getLocale() === 'ar' ? 'أدخل رمز التأكيد المكون من 6 أرقام (يتم التحقق والدفع تلقائياً)' : 'Enter 6-digit OTP Code (Auto-verifies & completes payment)' }}
                                                 </label>
-                                                <input type="text" wire:model="jawwalPayOtp" dir="ltr" inputmode="numeric" maxlength="6" placeholder="••••••"
-                                                       class="w-full sm:w-56 rounded-xl border border-sanad-emerald/40 bg-sanad-surface px-4 py-2.5 text-center text-base font-black tracking-[0.35em] focus:outline-none focus:border-sanad-emerald">
+                                                <div class="flex flex-wrap items-center gap-3">
+                                                    <input type="text" wire:model.live="jawwalPayOtp" dir="ltr" inputmode="numeric" maxlength="6" placeholder="••••••"
+                                                           oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
+                                                           class="w-full sm:w-56 rounded-xl border border-sanad-emerald/40 bg-sanad-surface px-4 py-2.5 text-center text-base font-black tracking-[0.35em] focus:outline-none focus:border-sanad-emerald">
+                                                    <span wire:loading wire:target="jawwalPayOtp" class="text-xs font-extrabold text-sanad-emerald">
+                                                        {{ app()->getLocale() === 'ar' ? 'جاري التحقق وتأكيد الدفع تلقائياً...' : 'Verifying & confirming payment...' }}
+                                                    </span>
+                                                </div>
                                                 @error('jawwalPayOtp') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
                                             </div>
                                         </div>
@@ -979,7 +1082,7 @@
                             <span class="font-bold ltr-num">{{ $currencyService->format($packagingFeeUsd, $currency) }}</span>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-slate-500">{{ $isArSummary ? 'التوصيل الهرمي' : 'Delivery Fee' }}</span>
+                            <span class="text-slate-500">{{ $isArSummary ? 'التوصيل ' : 'Delivery Fee' }}</span>
                             <span class="font-bold ltr-num">{{ $currencyService->format($deliveryFeeUsd, $currency) }}</span>
                         </div>
                         <div class="flex justify-between border-t border-sanad-border pt-3 text-base">
@@ -988,11 +1091,7 @@
                         </div>
                     </div>
 
-                    <div class="rounded-2xl bg-sanad-goldLight/70 border border-sanad-gold/40 p-3.5 text-[11px] text-slate-600 leading-relaxed">
-                        ✦ {{ $isArSummary
-                            ? 'تثبيت الأسعار وسعر الصرف لحظة الدفع + توثيق تسليم أعمى عبر Blind OTP.'
-                            : 'Locked price & FX snapshot at checkout + privacy-first Blind OTP proof.' }}
-                    </div>
+                   
                 </div>
             </div>
         </div>

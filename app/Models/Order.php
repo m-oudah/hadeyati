@@ -17,6 +17,7 @@ class Order extends Model
         'order_type',
         'fulfillment_mode',
         'beneficiary_pool_id',
+        'assigned_beneficiary_ids',
         'governorate_id',
         'city_id',
         'pickup_point_id',
@@ -41,6 +42,8 @@ class Order extends Model
         'refunded_at',
         'orders_counted_at',
         'delivery_status',
+        'delivery_method',
+        'delivery_courier_name',
         'delivered_at',
         'delivery_proof_photo',
         'delivery_proof_note',
@@ -57,6 +60,7 @@ class Order extends Model
         'recipient_phone_encrypted' => 'encrypted',
         'recipient_address_encrypted' => 'encrypted',
         'hide_sender' => 'boolean',
+        'assigned_beneficiary_ids' => 'array',
         'fx_rate_snapshot' => 'decimal:6',
         'subtotal_usd' => 'decimal:2',
         'packaging_fee_usd' => 'decimal:2',
@@ -125,24 +129,51 @@ class Order extends Model
     }
 
     /**
-     * Increment nominated family's benefits_count when a Blind Pool order is actually delivered.
+     * Resolve all assigned Blind Pool families (supports multiple families per order).
+     *
+     * @return \Illuminate\Support\Collection<int, BeneficiaryPool>
+     */
+    public function assignedBeneficiaries(): \Illuminate\Support\Collection
+    {
+        $ids = is_array($this->assigned_beneficiary_ids) ? array_values(array_filter(array_map('intval', $this->assigned_beneficiary_ids))) : [];
+        if (empty($ids) && $this->beneficiary_pool_id) {
+            $ids = [(int) $this->beneficiary_pool_id];
+        }
+        if (empty($ids)) {
+            return collect();
+        }
+
+        $loaded = BeneficiaryPool::query()
+            ->with(['governorate', 'city'])
+            ->whereIn('id', $ids)
+            ->get()
+            ->keyBy('id');
+
+        return collect($ids)->map(fn (int $id) => $loaded->get($id))->filter()->values();
+    }
+
+    /**
+     * Increment nominated families' benefits_count when a Blind Pool order is actually delivered.
      */
     public function recordBeneficiaryBenefitIfBlind(): void
     {
-        if (!$this->isBlindPool() || !$this->beneficiary_pool_id) {
+        if (!$this->isBlindPool()) {
             return;
         }
 
-        $ben = BeneficiaryPool::query()->find($this->beneficiary_pool_id);
-        if (!$ben) {
+        $families = $this->assignedBeneficiaries();
+        if ($families->isEmpty()) {
             return;
         }
 
-        $ben->last_served_at = now();
-        if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'benefits_count')) {
-            $ben->benefits_count = ((int) $ben->benefits_count) + 1;
+        $hasBenefitsCol = \Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'benefits_count');
+        foreach ($families as $ben) {
+            $ben->last_served_at = now();
+            if ($hasBenefitsCol) {
+                $ben->benefits_count = ((int) $ben->benefits_count) + 1;
+            }
+            $ben->save();
         }
-        $ben->save();
     }
 
     public function resolveRecipientPhoneForSms(): ?string
@@ -152,6 +183,26 @@ class Order extends Model
         }
 
         return $this->recipient_phone_encrypted;
+    }
+
+    /**
+     * Resolve all recipient SMS phone numbers (supports multi-family Blind Pool orders).
+     *
+     * @return array<int, string>
+     */
+    public function resolveAllRecipientPhonesForSms(): array
+    {
+        if ($this->isBlindPool()) {
+            return $this->assignedBeneficiaries()
+                ->map(fn (BeneficiaryPool $b) => trim((string) $b->phone_encrypted))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        $phone = trim((string) $this->recipient_phone_encrypted);
+        return $phone !== '' ? [$phone] : [];
     }
 
     /**

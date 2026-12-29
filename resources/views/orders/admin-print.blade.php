@@ -2,14 +2,16 @@
     $isAr = app()->getLocale() === 'ar';
     $fmtNis = fn ($usd) => '₪' . number_format(round((float) $usd * $nisRate, 2), 2);
     $statusLabel = match($order->delivery_status) {
-        'delivered_otp', 'delivered_exception' => $isAr ? 'تم التسليم' : 'Delivered',
-        'out_for_delivery', 'assigned' => $isAr ? 'تم التسليم للموزع' : 'Handed to Distributor',
+        'delivered_otp', 'delivered_exception' => $isAr ? 'تم التسليم الكامل' : 'Fully Delivered',
+        'out_for_delivery' => $isAr ? 'مع الموزع / قيد التوصيل' : 'Out for Delivery',
+        'assigned' => $isAr ? 'تم التجهيز — بانتظار الموزع' : 'Prepared — Awaiting Dispatch',
         'cancelled' => $isAr ? 'ملغى' : 'Cancelled',
         default => $isAr ? 'طلب جديد / قيد التجهيز' : 'Pending Preparation',
     };
     $statusColor = match($order->delivery_status) {
         'delivered_otp', 'delivered_exception' => '#147D70',
-        'out_for_delivery', 'assigned' => '#EA7226',
+        'out_for_delivery' => '#EA7226',
+        'assigned' => '#0284C7',
         'cancelled' => '#DC2626',
         default => '#0F6A5F',
     };

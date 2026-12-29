@@ -30,6 +30,8 @@ class AdminUserForm extends Component
 
     public function mount(?User $user = null): void
     {
+        abort_unless(auth()->user()?->hasPermission('admin.users'), 403);
+
         if ($user && $user->exists) {
             $this->userId = $user->id;
             $this->name = (string) $user->name;

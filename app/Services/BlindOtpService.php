@@ -41,10 +41,13 @@ class BlindOtpService
             );
         });
 
-        $recipientPhone = $order->resolveRecipientPhoneForSms();
-        if ($recipientPhone) {
-            $messageId = $this->smsService->sendBlindOtp($recipientPhone, $order->order_number, $rawOtp);
-            $verification->update(['sms_provider_message_id' => $messageId]);
+        $recipientPhones = $order->resolveAllRecipientPhonesForSms();
+        $lastMessageId = null;
+        foreach ($recipientPhones as $phone) {
+            $lastMessageId = $this->smsService->sendBlindOtp($phone, $order->order_number, $rawOtp);
+        }
+        if ($lastMessageId) {
+            $verification->update(['sms_provider_message_id' => $lastMessageId]);
         }
 
         return $verification->fresh();

@@ -12,6 +12,8 @@ class AdminBeneficiaryExcelController extends Controller
 {
     public function export(SimpleXlsxService $xlsx): Response
     {
+        abort_unless(auth()->user()?->hasPermission('admin.beneficiaries'), 403);
+
         $isAr = app()->getLocale() === 'ar';
         $query = BeneficiaryPool::query()->with(['governorate', 'city']);
         if (Schema::hasColumn('beneficiary_pool', 'benefits_count')) {

@@ -15,9 +15,27 @@
                 if (this.timer) clearInterval(this.timer);
             }
         }"
-        class="relative bg-gradient-to-br from-[#073832] via-[#0F6A5F] to-[#17554C] text-white border-b border-sanad-primaryDark overflow-hidden lg:min-h-[560px]">
+        class="relative bg-gradient-to-br from-[#073832] via-[#0F6A5F] to-[#17554C] text-white border-b border-sanad-primaryDark overflow-hidden lg:min-h-[580px] lg:flex lg:items-center">
         <style>
             [x-cloak] { display: none !important; }
+            @keyframes heroTitleFloatUp {
+                0% {
+                    opacity: 0;
+                    transform: translateY(34px);
+                }
+                100% {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+            .hero-title-float-up {
+                animation: heroTitleFloatUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+                will-change: opacity, transform;
+            }
+            .hero-title-float-up-delay {
+                animation: heroTitleFloatUp 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+                will-change: opacity, transform;
+            }
             @media (min-width: 1024px) {
                 .hero-slant-rtl {
                     clip-path: polygon(0 0, 88% 0, 100% 100%, 0 100%);
@@ -33,7 +51,7 @@
         <div aria-hidden="true" class="pointer-events-none absolute bottom-0 start-1/4 w-80 h-80 rounded-full bg-[#147D70]/35 blur-3xl animate-blob-delayed"></div>
 
         <!-- Text Content Column (Right Half in RTL / Left Half in LTR) -->
-        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
+        <div class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
             <div class="w-full lg:w-[49%] lg:pe-8 space-y-6 reveal-up is-visible">
 
                 <!-- Stacked Auto-Sliding Headline, Subtitle & CTAs (Zero Layout Shift) -->
@@ -52,22 +70,22 @@
 
                         <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.25] tracking-tight text-white">
                             @if($isAr)
-                                اجعل عطاءك <span class="text-[#FFB37B]">هديةً كريمة</span>
-                                <span class="block mt-1">وسنداً خفيّاً يُسعد القلوب</span>
+                                <span class="block" :class="{ 'hero-title-float-up': slide === 0 }">اجعل عطاءك <span class="text-[#FFB37B]">هديةً كريمة</span></span>
+                                <span class="block mt-1" :class="{ 'hero-title-float-up-delay': slide === 0 }">وسنداً خفيّاً يُسعد القلوب</span>
                             @else
-                                Turn Your Generosity into a <span class="text-[#FFB37B]">Dignified Gift</span>
+                                <span class="block" :class="{ 'hero-title-float-up': slide === 0 }">Turn Your Generosity into a <span class="text-[#FFB37B]">Dignified Gift</span></span>
                             @endif
                         </h1>
 
                         <p class="text-base sm:text-lg text-white/90 leading-relaxed font-medium">
                             {{ $isAr
-                                ? 'أرسل سلة غذائية مغلفة كهدية، أو طرد رعاية للأطفال، أو أصنافاً أساسية لعائلة تعرفها في غزة — أو تبرّع بها لأسرة موثقة عبر ميزة الصدقة الخفية مع توثيق أعمى يحفظ الكرامة.'
-                                : 'Send a gift-wrapped food basket, infant care pack, or essential staples to a family you know in Gaza — or donate discreetly to a verified family with privacy-first Blind OTP proof.' }}
+                                ? 'أرسل سلة غذائية مغلفة كهدية، أو طرد رعاية للأطفال، أو أصنافاً أساسية لعائلة تعرفها في غزة — أو تبرّع بها لأسرة موثقة عبر ميزة الصدقة الخفية بخصوصية وكرامة تامة.'
+                                : 'Send a gift-wrapped food basket, infant care pack, or essential staples to a family you know in Gaza — or donate discreetly to a verified family in complete privacy and dignity.' }}
                         </p>
 
                         <!-- Primary Giving CTAs -->
                         <div class="flex flex-wrap items-center gap-3.5 pt-1">
-                            <a href="{{ route('gift.checkout', ['mode' => 'blind_pool']) }}"
+                            <a href="{{ route('gifts.index', ['type' => 'basket', 'mode' => 'blind_pool']) }}"
                                class="btn-shimmer px-7 py-4 rounded-2xl bg-sanad-gold text-white font-black text-sm hover:bg-sanad-goldDark hover:shadow-xl hover:shadow-sanad-gold/35 hover:-translate-y-0.5 transition duration-300 flex items-center gap-2">
                                 <span>🎁</span>
                                 <span>{{ $isAr ? 'أهدِ أسرة موثقة الآن' : 'Gift a Verified Family Now' }}</span>
@@ -93,18 +111,18 @@
 
                         <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.25] tracking-tight text-white">
                             @if($isAr)
-                                نفّذ حملات <span class="text-[#FFB37B]">مؤسستك</span>
-                                <span class="block mt-1">لإغاثة أسر غزة بكرامة وشفافية</span>
+                                <span class="block" :class="{ 'hero-title-float-up': slide === 1 }">نفّذ حملات <span class="text-[#FFB37B]">مؤسستك</span></span>
+                                <span class="block mt-1" :class="{ 'hero-title-float-up-delay': slide === 1 }">لإغاثة أسر غزة بكرامة وشفافية</span>
                             @else
-                                Run Your <span class="text-[#FFB37B]">Organization</span>
-                                <span class="block mt-1">Campaigns Across Gaza in Dignity</span>
+                                <span class="block" :class="{ 'hero-title-float-up': slide === 1 }">Run Your <span class="text-[#FFB37B]">Organization</span></span>
+                                <span class="block mt-1" :class="{ 'hero-title-float-up-delay': slide === 1 }">Campaigns Across Gaza in Dignity</span>
                             @endif
                         </h2>
 
                         <p class="text-base sm:text-lg text-white/90 leading-relaxed font-medium">
                             {{ $isAr
-                                ? 'أدِر كشوف المستفيدين، استورد قوائم Excel وطابقها تلقائياً لمنع التكرار، وتابع توزيع الطرود عبر متاجرنا المعتمدة في محافظات غزة الخمس مع تقارير إغلاق دقيقة وتوثيق Blind OTP.'
-                                : 'Manage beneficiary lists, import and match Excel sheets automatically, track distribution across our Gaza partner stores, and export auditable Blind OTP closure reports.' }}
+                                ? 'أدِر كشوف المستفيدين، استورد قوائم Excel وطابقها تلقائياً لمنع التكرار، وتابع توزيع الطرود عبر متاجرنا المعتمدة في محافظات غزة الخمس مع تقارير إغلاق دقيقة ومتابعة فورية.'
+                                : 'Manage beneficiary lists, import and match Excel sheets automatically, track distribution across our Gaza partner stores, and export accurate closure reports.' }}
                         </p>
 
                         <!-- Organization Service CTAs -->
@@ -119,22 +137,6 @@
                                 {{ $isAr ? 'تعرّف على خدمات المؤسسات' : 'Explore Organization Services' }}
                             </a>
                         </div>
-                    </div>
-                </div>
-
-                <!-- Quick Giving Impact Counters -->
-                <div class="grid grid-cols-3 gap-3.5 pt-5 border-t border-white/15">
-                    <div class="p-3.5 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 hover:border-sanad-gold/60 transition">
-                        <div class="text-2xl sm:text-3xl font-black text-[#FFB37B] ltr-num">{{ number_format($totalGiftedCount) }}+</div>
-                        <div class="text-xs font-bold text-white/85 mt-0.5">{{ $isAr ? 'هدية وسلة وصلت' : 'Gifts Delivered' }}</div>
-                    </div>
-                    <div class="p-3.5 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 hover:border-sanad-gold/60 transition">
-                        <div class="text-2xl sm:text-3xl font-black text-white ltr-num">5</div>
-                        <div class="text-xs font-bold text-white/85 mt-0.5">{{ $isAr ? 'محافظات في غزة' : 'Gaza Governorates' }}</div>
-                    </div>
-                    <div class="p-3.5 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 hover:border-sanad-gold/60 transition">
-                        <div class="text-2xl sm:text-3xl font-black text-[#FFB37B] ltr-num">100%</div>
-                        <div class="text-xs font-bold text-white/85 mt-0.5">{{ $isAr ? 'خصوصية وكرامة' : 'Privacy & Dignity' }}</div>
                     </div>
                 </div>
             </div>
@@ -331,7 +333,7 @@
                     </p>
                 </div>
             </div>
-            <a href="{{ route('gift.checkout', ['mode' => 'blind_pool']) }}"
+            <a href="{{ route('gifts.index', ['type' => 'basket', 'mode' => 'blind_pool']) }}"
                class="shrink-0 btn-shimmer px-7 py-4 rounded-2xl bg-sanad-gold text-white font-black text-sm hover:bg-sanad-goldDark hover:shadow-xl hover:shadow-sanad-gold/30 transition">
                 🎁 {{ $isAr ? 'تبرّع بهدية لأسرة موثقة' : 'Gift a Verified Family' }}
             </a>
@@ -914,14 +916,14 @@
                     [
                         'q' => $isAr ? 'كيف تضمن منصة هديتي خصوصية وكرامة المستفيد؟' : 'How does Hadeyati protect recipient dignity and privacy?',
                         'a' => $isAr
-                            ? 'تعتمد المنصة فلسفة «الإهداء لا الاستجداء» ومبدأ الخصوصية أولاً: لا يتم تصوير وجوه المستفيدين نهائياً، وجميع بياناتهم مشفّرة بالكامل. يتم إثبات التسليم عبر نظام التحقق الأعمى (Blind OTP) حيث يصل رمز سري عبر SMS للمستفيد فقط ويؤكده الموزع عند الاستلام دون أن يراه مسبقاً.'
-                            : 'We follow a strict Privacy-First dignity model: zero face photography, encrypted recipient PII, and Blind OTP Proof where a hashed private code is sent via SMS solely to the recipient and verified at handover.',
+                            ? 'تعتمد المنصة فلسفة «الإهداء لا الاستجداء» ومبدأ الخصوصية أولاً: لا يتم تصوير وجوه المستفيدين نهائياً، وجميع بياناتهم مشفّرة بالكامل، ويتم التسليم بكرامة وهدوء عبر متاجرنا وموزعينا المعتمدين في قطاع غزة.'
+                            : 'We follow a strict Privacy-First dignity model: zero face photography, encrypted recipient PII, and discreet delivery through our accredited local partner stores and couriers.',
                     ],
                     [
                         'q' => $isAr ? 'ماذا لو كنت لا أعرف عائلة معينة في قطاع غزة؟' : 'What if I don’t know a specific family in Gaza?',
                         'a' => $isAr
-                            ? 'يمكنك اختيار ميزة «لا أعرف عائلة معينة» في الخطوة الأولى من الإهداء. يقوم النظام تلقائياً بإسناد هديتك إلى أسرة موثقة من سجلنا المعتمد في المحافظة التي تختارها، مع فصل كامل لبياناتها عن المشتري وتطبيق فترة تبريد (Cooldown) تمنع تكرار الإسناد لضمان عدالة التوزيع.'
-                            : 'Choose “I Don’t Know a Specific Family” in Step 1. Our Blind Pool automatically assigns your gift to a verified family in your chosen governorate with strict privacy separation and anti-duplication cooldown.',
+                            ? 'يمكنك اختيار ميزة «لا أعرف عائلة معينة» واختيار السلة المناسبة. تتولى إدارة المنصة إسناد هديتك إلى أسرة أو أكثر من سجل الأسر المرشحة الموثقة مرتبةً من الأقل استفادة إلى الأكثر لضمان عدالة التوزيع والخصوصية التامة.'
+                            : 'Choose “I Don’t Know a Specific Family” and pick your basket. Platform administration assigns your gift to verified nominated families sorted from least to most benefited for complete fairness and privacy.',
                     ],
                     [
                         'q' => $isAr ? 'ما هي المحافظات التي تغطيها المنصة وهل توجد نقاط استلام مجانية؟' : 'Which governorates are covered and are pickup points available?',
@@ -944,8 +946,8 @@
                     [
                         'q' => $isAr ? 'كيف تستفيد المؤسسات والمبادرون من منصة هديتي؟' : 'How can organizations & initiatives run bulk campaigns?',
                         'a' => $isAr
-                            ? 'توفر لوحة المؤسسة / المبادر إنشاء الحملات بالاختيار المباشر (Checkbox) والفلاتر، مع معالج استيراد ومطابقة ملفات Excel، متابعة التسليم لحظياً، وتقارير إغلاق تفصل بوضوح بين Blind OTP والتسليم الاستثنائي.'
-                            : 'Organizations get a dedicated dashboard with checkbox campaign building, an Excel matching wizard, live delivery tracking, and auditable closure reports.',
+                            ? 'توفر لوحة المؤسسة / المبادر إنشاء الحملات بالاختيار المباشر (Checkbox) والفلاتر، مع معالج استيراد ومطابقة ملفات Excel، متابعة التسليم لحظياً، وتقارير إغلاق دقيقة وشاملة.'
+                            : 'Organizations get a dedicated dashboard with checkbox campaign building, an Excel matching wizard, live delivery tracking, and comprehensive closure reports.',
                     ],
                 ];
             @endphp
@@ -986,7 +988,7 @@
                         {{ $isAr ? 'اختر سلة أو صنفاً أساسياً وأتمّ الإهداء في 4 خطوات بسيطة مع وصل فاتورة فوري ومتابعة حالة الطلب.' : 'Choose a basket or essential item and complete your gift in 4 simple steps with instant receipt and live order tracking.' }}
                     </p>
                     <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-                        <a href="{{ route('gift.checkout', ['mode' => 'blind_pool']) }}" class="btn-shimmer px-7 py-3.5 rounded-2xl bg-sanad-gold text-white font-extrabold text-sm hover:bg-sanad-goldDark hover:shadow-lg transition">
+                        <a href="{{ route('gifts.index', ['type' => 'basket', 'mode' => 'blind_pool']) }}" class="btn-shimmer px-7 py-3.5 rounded-2xl bg-sanad-gold text-white font-extrabold text-sm hover:bg-sanad-goldDark hover:shadow-lg transition">
                             🎁 {{ $isAr ? 'تبرّع بهدية لأسرة موثقة' : 'Gift a Verified Family' }}
                         </a>
                         <a href="{{ route('gifts.index') }}" class="btn-shimmer px-7 py-3.5 rounded-2xl bg-white text-sanad-primary font-extrabold text-sm hover:shadow-lg transition">

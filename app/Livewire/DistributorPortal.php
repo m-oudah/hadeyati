@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\ActivityLog;
 use App\Models\Order;
 use App\Services\BlindOtpService;
 use Livewire\Attributes\Layout;
@@ -10,59 +11,132 @@ use Livewire\Component;
 #[Layout('layouts.dashboard')]
 class DistributorPortal extends Component
 {
-    public string $activeTab = 'pending'; // pending | completed
     public array $otpInputs = [];
+    public array $otpErrors = [];
+    public ?string $search = '';
     public ?string $feedbackMessage = null;
     public bool $feedbackSuccess = false;
 
-    public function setTab(string $tab): void
+    /**
+     * Automatically verify OTP as soon as 6 digits are entered in any order row.
+     */
+    public function updatedOtpInputs($value, $orderId): void
     {
-        $this->activeTab = $tab;
-        $this->feedbackMessage = null;
+        $id = (int) $orderId;
+        $clean = substr(preg_replace('/\D+/', '', (string) $value), 0, 6);
+        $this->otpInputs[$id] = $clean;
+        unset($this->otpErrors[$id]);
+
+        if (strlen($clean) === 6) {
+            $this->verifyDelivery($id, app(BlindOtpService::class));
+        }
     }
 
     public function verifyDelivery(int $orderId, BlindOtpService $blindOtpService): void
     {
-        $order = Order::query()->findOrFail($orderId);
-        $otp = (string) ($this->otpInputs[$orderId] ?? '');
+        $order = Order::query()
+            ->with(['verification', 'beneficiary'])
+            ->where('distributor_id', auth()->id())
+            ->where('delivery_status', 'out_for_delivery')
+            ->findOrFail($orderId);
+        $cleanOtp = substr(preg_replace('/\D+/', '', (string) ($this->otpInputs[$orderId] ?? '')), 0, 6);
 
-        $result = $blindOtpService->verifyOtp($order, $otp, auth()->user());
-        $this->feedbackSuccess = $result['success'];
-        $this->feedbackMessage = $result['message'];
+        unset($this->otpErrors[$orderId]);
+
+        if (in_array($order->delivery_status, ['delivered_otp', 'delivered_exception'], true)) {
+            $this->feedbackSuccess = true;
+            $this->feedbackMessage = app()->getLocale() === 'ar'
+                ? "تم تسليم الطلب (#{$order->order_number}) مسبقاً."
+                : "Order #{$order->order_number} has already been delivered.";
+            return;
+        }
+
+        if (strlen($cleanOtp) < 6) {
+            $msg = app()->getLocale() === 'ar'
+                ? 'الكود غير صحيح يرجى التأكد منه (يجب إدخال 6 أرقام).'
+                : 'Invalid code, please check it (6 digits required).';
+            $this->otpErrors[$orderId] = $msg;
+            $this->feedbackSuccess = false;
+            $this->feedbackMessage = $msg;
+            return;
+        }
+
+        $result = $blindOtpService->verifyOtp($order, $cleanOtp, auth()->user());
 
         if ($result['success']) {
-            unset($this->otpInputs[$orderId]);
+            $order->fresh()->recordBeneficiaryBenefitIfBlind();
+            unset($this->otpInputs[$orderId], $this->otpErrors[$orderId]);
+            $this->feedbackSuccess = true;
+            $this->feedbackMessage = app()->getLocale() === 'ar'
+                ? "✓ تم التحقق من الكود وتأكيد تسليم الطلب (#{$order->order_number}) بنجاح."
+                : "✓ Code verified and order #{$order->order_number} delivered successfully.";
+
+            ActivityLog::record(
+                'orders',
+                'order.distributor_otp_delivered',
+                "تأكيد تسليم الطلب #{$order->order_number} عبر نقطة التوزيع (" . auth()->user()->name . ") بتوثيق OTP",
+                "Order #{$order->order_number} delivered by distribution point (" . auth()->user()->name . ") via OTP",
+                $order
+            );
+            return;
         }
+
+        // Code mismatch or invalid verification
+        $errorText = app()->getLocale() === 'ar'
+            ? 'الكود غير صحيح يرجى التأكد منه.'
+            : 'Invalid code, please double-check it.';
+
+        // Preserve lockout/expiry/missing-otp messages if specifically applicable, otherwise show exact mismatch message
+        $rawMsg = (string) ($result['message'] ?? '');
+        if (str_contains($rawMsg, 'مقفل') || str_contains($rawMsg, 'تجاوز') || str_contains($rawMsg, 'صلاحية') || str_contains($rawMsg, 'لم يتم إصدار')) {
+            $errorText = $rawMsg;
+        }
+
+        $this->otpErrors[$orderId] = $errorText;
+        $this->feedbackSuccess = false;
+        $this->feedbackMessage = $errorText;
     }
 
     public function render()
     {
         $user = auth()->user();
 
-        $pendingOrders = Order::query()
-            ->with(['governorate', 'city', 'pickupPoint', 'items', 'packaging'])
+        $orders = Order::query()
+            ->with(['governorate', 'city', 'pickupPoint', 'items', 'beneficiary', 'verification'])
             ->where('payment_status', 'paid')
-            ->whereIn('delivery_status', ['pending', 'assigned', 'out_for_delivery'])
-            ->when($user->isDistributor() && $user->governorate_id, function ($q) use ($user) {
-                $q->where('governorate_id', $user->governorate_id);
+            ->where('distributor_id', $user->id)
+            ->whereIn('delivery_status', ['out_for_delivery', 'delivered_otp', 'delivered_exception'])
+            ->where(function ($q) {
+                if (\Illuminate\Support\Facades\Schema::hasColumn('orders', 'delivery_method')) {
+                    $q->whereNull('delivery_method')
+                        ->orWhere('delivery_method', '!=', 'parcel_delivery');
+                }
             })
+            ->orderByRaw("CASE WHEN delivery_status IN ('delivered_otp', 'delivered_exception') THEN 1 ELSE 0 END ASC")
             ->latest()
-            ->take(30)
+            ->take(60)
             ->get();
 
-        $completedOrders = Order::query()
-            ->with(['governorate', 'city', 'items', 'verification'])
-            ->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])
-            ->when($user->isDistributor(), function ($q) use ($user) {
-                $q->where('distributor_id', $user->id);
-            })
-            ->latest('delivered_at')
-            ->take(25)
-            ->get();
+        $searchTerm = mb_strtolower(trim((string) $this->search));
+        if ($searchTerm !== '') {
+            $orders = $orders->filter(function (Order $o) use ($searchTerm) {
+                $haystack = mb_strtolower(implode(' ', [
+                    (string) $o->order_number,
+                    (string) $o->resolveRecipientPhoneForSms(),
+                    (string) ($o->governorate?->name_ar ?? ''),
+                    (string) ($o->governorate?->name_en ?? ''),
+                ]));
+                return str_contains($haystack, $searchTerm);
+            })->values();
+        }
+
+        $pendingCount = $orders->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception'])->count();
+        $completedCount = $orders->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])->count();
 
         return view('livewire.distributor-portal', [
-            'pendingOrders' => $pendingOrders,
-            'completedOrders' => $completedOrders,
+            'orders' => $orders,
+            'pendingCount' => $pendingCount,
+            'completedCount' => $completedCount,
         ]);
     }
 }

@@ -9,6 +9,8 @@ class AdminBackupController extends Controller
 {
     public function download(string $filename, DatabaseBackupService $backupService): BinaryFileResponse
     {
+        abort_unless(auth()->user()?->hasPermission('admin.backups'), 403);
+
         $path = $backupService->resolveSafePath($filename);
         abort_unless($path !== null, 404);
 

@@ -23,7 +23,7 @@
                 <form method="POST" action="{{ route('organization.batches.pay', $batch) }}" class="inline">
                     @csrf
                     <button class="px-4 py-2 rounded-xl bg-sanad-emerald text-white text-xs font-extrabold hover:bg-sanad-emeraldDark transition shadow-sm">
-                        ✓ {{ $isAr ? 'اعتماد الدفع وإصدار OTP' : 'Pay & Issue OTPs' }}
+                        ✓ {{ $isAr ? 'اعتماد الدفع وتفعيل الحملة' : 'Confirm Payment & Activate' }}
                     </button>
                 </form>
             @endif
@@ -143,8 +143,7 @@
                     @forelse($batch->orders as $ord)
                         @php
                             $st = match($ord->delivery_status) {
-                                'delivered_otp' => ['bg-sanad-emeraldLight text-sanad-emerald', $isAr ? '✓ تم التسليم (OTP)' : '✓ Delivered (OTP)'],
-                                'delivered_exception' => ['bg-sanad-emeraldLight text-sanad-emerald', $isAr ? '✓ تم التسليم (استثنائي)' : '✓ Delivered (Exc.)'],
+                                'delivered_otp', 'delivered_exception' => ['bg-sanad-emeraldLight text-sanad-emerald', $isAr ? '✓ تم التسليم' : '✓ Delivered'],
                                 'assigned', 'out_for_delivery' => ['bg-sanad-goldLight text-sanad-goldDark', $isAr ? '📦 لدى الموزع' : '📦 With Distributor'],
                                 'cancelled' => ['bg-red-50 text-red-600', $isAr ? 'ملغي' : 'Cancelled'],
                                 default => ['bg-sanad-primaryLight text-sanad-primary', $isAr ? 'قيد التجهيز' : 'Pending'],

@@ -63,19 +63,20 @@
                         @forelse($orders as $order)
                             @php
                                 $statusMap = match($order->delivery_status) {
-                                    'delivered_otp' => ['bg-sanad-primaryLight text-sanad-primary', $isAr ? '✓ تم التسليم (موثق)' : '✓ Delivered'],
-                                    'delivered_exception' => ['bg-sanad-primaryLight text-sanad-primary', $isAr ? '✓ تم التسليم' : '✓ Delivered'],
+                                    'delivered_otp', 'delivered_exception' => ['bg-sanad-emeraldLight text-sanad-emerald', $isAr ? '✓ تم التسليم' : '✓ Delivered'],
                                     'out_for_delivery' => ['bg-sanad-goldLight text-sanad-goldDark', $isAr ? '● بالطريق للتسليم' : '● Out for Delivery'],
-                                    'assigned' => ['bg-sanad-goldLight text-sanad-goldDark', $isAr ? '● مع الموزع الميداني' : '● Assigned'],
-                                    'cancelled' => ['bg-red-50 text-red-600', $isAr ? 'ملغى' : 'Cancelled'],
-                                    default => ['bg-slate-100 text-slate-600', $isAr ? 'قيد التجهيز' : 'Preparing'],
+                                    'assigned' => ['bg-sky-50 text-sky-700', $isAr ? '● تم التجهيز' : '● Prepared'],
+                                    'cancelled' => ['bg-red-50 text-red-600', $isAr ? '✕ ملغى' : '✕ Cancelled'],
+                                    default => ['bg-slate-100 text-slate-600', $isAr ? 'قيد المراجعة والتجهيز' : 'Pending Preparation'],
                                 };
-                                $invoiceUrl = \Illuminate\Support\Facades\URL::signedRoute('orders.invoice', ['orderNumber' => $order->order_number]);
+                                $detailsUrl = route('customer.orders.show', $order);
                                 $downloadUrl = \Illuminate\Support\Facades\URL::signedRoute('orders.invoice.download', ['orderNumber' => $order->order_number]);
                             @endphp
-                            <tr>
+                            <tr class="hover:bg-sanad-surface/50 transition">
                                 <td class="px-4 py-3">
-                                    <div class="font-extrabold text-sanad-primary ltr-num">{{ $order->order_number }}</div>
+                                    <a href="{{ $detailsUrl }}" class="font-extrabold text-sanad-primary hover:text-sanad-gold hover:underline ltr-num block">
+                                        #{{ $order->order_number }}
+                                    </a>
                                     <div class="text-[11px] text-slate-400 ltr-num">{{ $order->created_at?->format('Y-m-d H:i') }}</div>
                                 </td>
                                 <td class="px-4 py-3 font-bold text-sanad-slate">
@@ -96,10 +97,10 @@
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-end space-x-1 rtl:space-x-reverse">
-                                    <a href="{{ $invoiceUrl }}" target="_blank" class="inline-block px-2.5 py-1 rounded-lg border border-sanad-border text-xs font-bold text-sanad-primary hover:bg-sanad-surface">
-                                        {{ $isAr ? 'عرض' : 'View' }}
+                                    <a href="{{ $detailsUrl }}" class="inline-block px-3 py-1.5 rounded-lg bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
+                                        👁 {{ $isAr ? 'عرض' : 'View' }}
                                     </a>
-                                    <a href="{{ $downloadUrl }}" class="inline-block px-2.5 py-1 rounded-lg bg-sanad-goldLight text-sanad-goldDark text-xs font-bold hover:bg-sanad-gold hover:text-white transition">
+                                    <a href="{{ $downloadUrl }}" class="inline-block px-2.5 py-1.5 rounded-lg bg-sanad-goldLight text-sanad-goldDark text-xs font-bold hover:bg-sanad-gold hover:text-white transition">
                                         ⬇ {{ $isAr ? 'تحميل' : 'Download' }}
                                     </a>
                                 </td>

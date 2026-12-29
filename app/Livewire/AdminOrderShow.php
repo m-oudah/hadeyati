@@ -22,25 +22,43 @@ class AdminOrderShow extends Component
     use WithFileUploads;
 
     public Order $order;
-    public ?int $distributorId = null;
-    public ?int $beneficiaryId = null;
+    public int $activeStep = 1; // 1: Contents, 2: Recipient/Families, 3: Packaging, 4: Delivery Method, 5: Final Delivery
 
-    // Stage 1: Blind Pool Family Picker Popup Modal
+    public $distributorId = null;
+    public $beneficiaryId = null;
+
+    // Step 1: Confirm Basket Contents
+    public bool $itemsConfirmed = false;
+
+    // Step 2: Recipient / Blind Pool Multi-Family Verification
     public bool $showFamilyModal = false;
-    public string $familySearch = '';
-    public ?int $familyFilterGovId = null;
+    public $familySearch = '';
+    public $familyFilterGovId = null;
+    /** @var array<int, int> */
+    public array $selectedFamilyIds = [];
+    public $familyModalError = null;
     public bool $recipientVerified = false;
 
-    // Stage 2: Optional Delivery Proof Photo & Note
+    // Step 4: Delivery Method (Supermarket Distributor vs Parcel Delivery)
+    public $deliveryMethod = 'supermarket_distributor'; // supermarket_distributor | parcel_delivery
+    public $deliveryCompany = '';
+    public $customDeliveryCompany = '';
+    public $deliveryDriverName = '';
+    public $deliveryDriverPhone = '';
+    public $deliveryCourierName = '';
+
+    // Step 5: Final Delivery Proof Photo & Note (Optional)
     public bool $hasDeliveryPhoto = false;
     public $deliveryProofPhoto = null;
-    public string $deliveryProofNote = '';
+    public $deliveryProofNote = '';
 
-    public ?string $notice = null;
-    public ?string $errorNotice = null;
+    public $notice = null;
+    public $errorNotice = null;
 
     public function mount(Order $order): void
     {
+        abort_unless(auth()->user()?->hasPermission('admin.orders'), 403);
+
         $this->order = $order->load([
             'governorate',
             'city',
@@ -51,124 +69,266 @@ class AdminOrderShow extends Component
             'beneficiary.city',
             'batch',
             'items.item',
-            'packaging',
+            'packaging.packagingType',
             'verification',
         ]);
+
         $this->distributorId = $this->order->distributor_id;
         $this->beneficiaryId = $this->order->beneficiary_pool_id;
+        $this->selectedFamilyIds = $this->order->assignedBeneficiaries()->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        $this->deliveryMethod = in_array($this->order->delivery_method, ['supermarket_distributor', 'parcel_delivery'], true)
+            ? $this->order->delivery_method
+            : 'supermarket_distributor';
+        $this->deliveryCourierName = (string) ($this->order->delivery_courier_name ?? '');
+        $this->hydrateDeliveryCompanyFields($this->deliveryCourierName);
         $this->deliveryProofNote = (string) ($this->order->delivery_proof_note ?? '');
+
+        $this->syncActiveStepFromStatus();
     }
 
-    public function openFamilyModal(): void
+    protected function syncActiveStepFromStatus(): void
     {
-        if ($this->isDelivered() || $this->isWithDistributor()) {
+        if ($this->order->delivery_status === 'cancelled') {
+            $this->activeStep = 0;
+        } elseif ($this->isDelivered()) {
+            $this->activeStep = 6; // Completed
+        } elseif ($this->order->delivery_status === 'out_for_delivery') {
+            $this->itemsConfirmed = true;
+            $this->recipientVerified = true;
+            $this->activeStep = 5;
+        } elseif ($this->order->delivery_status === 'assigned') {
+            $this->itemsConfirmed = true;
+            $this->recipientVerified = true;
+            $this->activeStep = 4;
+        } else {
+            $this->activeStep = 1;
+        }
+    }
+
+    protected function hydrateDeliveryCompanyFields(?string $summary): void
+    {
+        $summary = trim((string) $summary);
+        if ($summary === '') {
             return;
         }
-        $this->familySearch = '';
-        $this->familyFilterGovId = null;
-        $this->showFamilyModal = true;
+
+        $known = ['حمامة ديليفري', 'شركة طرود', 'ديليفري السريع'];
+        $parts = array_map('trim', explode('—', $summary));
+        $first = $parts[0] ?? '';
+
+        if (in_array($first, $known, true)) {
+            $this->deliveryCompany = $first;
+            $this->customDeliveryCompany = '';
+        } elseif ($first !== '') {
+            $this->deliveryCompany = 'أخرى';
+            $this->customDeliveryCompany = $first;
+        }
+
+        foreach (array_slice($parts, 1) as $part) {
+            if (str_starts_with($part, 'المندوب:') || str_starts_with($part, 'Driver:')) {
+                $this->deliveryDriverName = trim(preg_replace('/^(المندوب:|Driver:)/u', '', $part));
+            } elseif (str_starts_with($part, 'جوال:') || str_starts_with($part, 'Phone:')) {
+                $this->deliveryDriverPhone = trim(preg_replace('/^(جوال:|Phone:)/u', '', $part));
+            }
+        }
+    }
+
+    protected function maxAllowedFamilies(): int
+    {
+        $qty = (int) $this->order->items->sum('quantity');
+        return max(1, $qty);
+    }
+
+    /**
+     * Step 1 -> Step 2: Confirm Basket Contents Prepared.
+     */
+    public function confirmStepOne(): void
+    {
+        $this->notice = null;
         $this->errorNotice = null;
-    }
 
-    public function closeFamilyModal(): void
-    {
-        $this->showFamilyModal = false;
-    }
-
-    public function selectFamilyFromModal(int $familyId, BlindOtpService $blindOtpService): void
-    {
-        if (!$this->order->isBlindPool() || $this->isDelivered() || $this->isWithDistributor()) {
+        if (!$this->isPendingPreparation()) {
             return;
         }
 
-        $ben = BeneficiaryPool::query()->with(['governorate', 'city'])->find($familyId);
-        if (!$ben) {
+        $this->validate([
+            'itemsConfirmed' => 'accepted',
+        ], [
+            'itemsConfirmed.accepted' => app()->getLocale() === 'ar'
+                ? 'يرجى تأكيد تجهيز محتويات السلة والأصناف قبل الانتقال للخطوة التالية.'
+                : 'Please confirm all basket contents are prepared before continuing.',
+        ]);
+
+        $this->activeStep = 2;
+    }
+
+    /**
+     * Step 2 -> Step 3: Confirm Recipient / Assigned Blind Pool Families.
+     */
+    public function confirmStepTwo(): void
+    {
+        $this->notice = null;
+        $this->errorNotice = null;
+
+        if (!$this->isPendingPreparation()) {
+            return;
+        }
+
+        if ($this->order->isBlindPool() && $this->order->assignedBeneficiaries()->isEmpty()) {
+            $this->errorNotice = app()->getLocale() === 'ar'
+                ? 'يرجى اختيار أسرة مستفيدة واحدة على الأقل قبل الانتقال للخطوة التالية.'
+                : 'Please select at least one beneficiary family before continuing.';
+            return;
+        }
+
+        $this->validate([
+            'recipientVerified' => 'accepted',
+        ], [
+            'recipientVerified.accepted' => app()->getLocale() === 'ar'
+                ? 'يرجى تأكيد مراجعة بيانات المستلم وعنوانه قبل الانتقال للخطوة التالية.'
+                : 'Please confirm recipient details and address before continuing.',
+        ]);
+
+        $this->activeStep = 3;
+    }
+
+    /**
+     * Step 3 -> Step 4: Confirm Packaging (Read-Only from Buyer) & Mark Order Prepared ('assigned').
+     */
+    public function confirmStepThree(): void
+    {
+        $this->notice = null;
+        $this->errorNotice = null;
+
+        if (!$this->isPendingPreparation()) {
+            return;
+        }
+
+        if ($this->order->isBlindPool() && $this->order->assignedBeneficiaries()->isEmpty()) {
+            $this->activeStep = 2;
+            $this->errorNotice = app()->getLocale() === 'ar'
+                ? 'يرجى اختيار أسرة مستفيدة أولاً.'
+                : 'Please select a beneficiary family first.';
             return;
         }
 
         $this->order->update([
-            'beneficiary_pool_id' => $ben->id,
-            'governorate_id' => $ben->governorate_id,
-            'city_id' => $ben->city_id,
+            'delivery_status' => 'assigned',
         ]);
-
-        if ($this->order->payment_status === 'paid') {
-            $blindOtpService->issueOtp($this->order->fresh(['beneficiary']));
-        }
-
-        $this->beneficiaryId = $ben->id;
-        $this->showFamilyModal = false;
-        $this->errorNotice = null;
         $this->refreshOrder();
+        $this->activeStep = 4;
 
         ActivityLog::record(
             'orders',
-            'order.blind_family_assigned',
-            "تعيين العائلة ({$ben->code} — {$ben->full_name_encrypted}) للطلب {$this->order->order_number}",
-            "Assigned family ({$ben->code}) to order {$this->order->order_number}",
+            'order.prepared',
+            "تأكيد تجهيز وتغليف الطلب #{$this->order->order_number} والانتقال لتحديد طريقة التوصيل",
+            "Confirmed preparation & packaging for order #{$this->order->order_number}",
             $this->order
         );
 
         $this->notice = app()->getLocale() === 'ar'
-            ? "تم اختيار وتعيين الأسرة ({$ben->full_name_encrypted} — {$ben->code}) بنجاح. يمكنك الآن مراجعة بياناتها وتسليم الطلب للموزع."
-            : "Assigned family ({$ben->code}) successfully. Review details and hand over to distributor.";
+            ? 'تم تأكيد التجهيز والتغليف بنجاح. حدّد الآن طريقة التوصيل في الخطوة الرابعة.'
+            : 'Preparation and packaging confirmed. Select the delivery method in Step 4.';
     }
 
     /**
-     * Stage 1 -> Stage 2: Pending -> Handed to Distributor (strictly requires recipient/family + distributor).
+     * Step 4 -> Step 5: Confirm Delivery Method (Supermarket Distributor vs Parcel Delivery).
      */
     public function markHandedToDistributor(): void
     {
         $this->notice = null;
         $this->errorNotice = null;
 
-        if ($this->isDelivered() || $this->isWithDistributor()) {
+        if ($this->order->delivery_status !== 'assigned') {
             $this->errorNotice = app()->getLocale() === 'ar'
-                ? 'تم اجتياز مرحلة التسليم للموزع مسبقاً.'
-                : 'This order has already passed the distributor handover stage.';
+                ? 'يجب إتمام الخطوات السابقة أولاً قبل تحديد طريقة التوصيل.'
+                : 'Previous steps must be completed before selecting delivery method.';
             return;
         }
 
-        if ($this->order->isBlindPool() && !$this->order->beneficiary_pool_id) {
-            $this->errorNotice = app()->getLocale() === 'ar'
-                ? 'لا يمكن التسليم للموزع قبل اختيار عائلة مستحقة لهذا الطلب (لا أعرف عائلة).'
-                : 'You must select a verified family before handing this Blind Pool order to a distributor.';
-            return;
-        }
+        $rules = [
+            'deliveryMethod' => 'required|in:supermarket_distributor,parcel_delivery',
+            'distributorId' => $this->deliveryMethod === 'supermarket_distributor'
+                ? 'required|exists:users,id'
+                : 'nullable|exists:users,id',
+            'deliveryCompany' => $this->deliveryMethod === 'parcel_delivery'
+                ? 'required|string|max:100'
+                : 'nullable|string|max:100',
+            'customDeliveryCompany' => ($this->deliveryMethod === 'parcel_delivery' && trim((string) $this->deliveryCompany) === 'أخرى')
+                ? 'required|string|max:100'
+                : 'nullable|string|max:100',
+            'deliveryDriverName' => 'nullable|string|max:100',
+            'deliveryDriverPhone' => 'nullable|string|max:30',
+        ];
 
-        $this->validate([
-            'distributorId' => 'required|exists:users,id',
-            'recipientVerified' => 'accepted',
-        ], [
+        $this->validate($rules, [
+            'deliveryMethod.required' => app()->getLocale() === 'ar'
+                ? 'يرجى اختيار طريقة التوصيل.'
+                : 'Please choose a delivery method.',
             'distributorId.required' => app()->getLocale() === 'ar'
-                ? 'يرجى اختيار اسم الموزع / المتجر المعتمد قبل تأكيد التسليم للموزع.'
-                : 'Please select a distributor / partner store first.',
-            'recipientVerified.accepted' => app()->getLocale() === 'ar'
-                ? 'يرجى تأكيد مراجعة بيانات المستلم ورقم التواصل قبل الانتقال للمرحلة التالية.'
-                : 'Please confirm that recipient details and contact phone have been verified.',
+                ? 'يرجى اختيار اسم الموزع الميداني / السوبرماركت المعتمد.'
+                : 'Please select a field distributor / supermarket.',
+            'deliveryCompany.required' => app()->getLocale() === 'ar'
+                ? 'يرجى اختيار شركة / خدمة التوصيل من القائمة.'
+                : 'Please select a delivery company from the list.',
+            'customDeliveryCompany.required' => app()->getLocale() === 'ar'
+                ? 'يرجى كتابة اسم شركة التوصيل الأخرى.'
+                : 'Please specify the delivery company name.',
         ]);
 
-        $this->order->update([
-            'distributor_id' => $this->distributorId,
+        $resolvedCourierSummary = null;
+        if ($this->deliveryMethod === 'parcel_delivery') {
+            $companyLabel = trim((string) $this->deliveryCompany) === 'أخرى'
+                ? trim((string) $this->customDeliveryCompany)
+                : trim((string) $this->deliveryCompany);
+
+            $parts = [$companyLabel];
+            if (trim((string) $this->deliveryDriverName) !== '') {
+                $parts[] = (app()->getLocale() === 'ar' ? 'المندوب: ' : 'Driver: ') . trim((string) $this->deliveryDriverName);
+            }
+            if (trim((string) $this->deliveryDriverPhone) !== '') {
+                $parts[] = (app()->getLocale() === 'ar' ? 'جوال: ' : 'Phone: ') . trim((string) $this->deliveryDriverPhone);
+            }
+            $resolvedCourierSummary = mb_substr(implode(' — ', array_filter($parts)), 0, 120);
+            $this->deliveryCourierName = $resolvedCourierSummary;
+        }
+
+        $distId = is_numeric($this->distributorId) ? (int) $this->distributorId : null;
+        $updateData = [
+            'distributor_id' => $distId ?: $this->order->distributor_id,
             'delivery_status' => 'out_for_delivery',
-        ]);
+        ];
 
+        if (Schema::hasColumn('orders', 'delivery_method')) {
+            $updateData['delivery_method'] = $this->deliveryMethod;
+        }
+        if (Schema::hasColumn('orders', 'delivery_courier_name')) {
+            $updateData['delivery_courier_name'] = $resolvedCourierSummary;
+        }
+
+        $this->order->update($updateData);
         $this->refreshOrder();
+        $this->activeStep = 5;
+
+        $methodLabelAr = $this->deliveryMethod === 'parcel_delivery'
+            ? ('توصيل ديليفري' . ($this->deliveryCourierName ? " ({$this->deliveryCourierName})" : ''))
+            : ('نقطة موزع ميداني / سوبرماركت' . ($this->order->distributor?->name ? " ({$this->order->distributor->name})" : ''));
+
         ActivityLog::record(
             'orders',
             'order.handed_to_distributor',
-            "المرحلة 1: تسليم الطلب {$this->order->order_number} للموزع ({$this->order->distributor?->name})",
-            "Stage 1: Handed order {$this->order->order_number} to distributor ({$this->order->distributor?->name})",
+            "تحديد طريقة التوصيل للطلب #{$this->order->order_number}: {$methodLabelAr}",
+            "Set delivery method for order #{$this->order->order_number}: {$this->deliveryMethod}",
             $this->order
         );
 
         $this->notice = app()->getLocale() === 'ar'
-            ? "تم إتمام المرحلة الأولى بنجاح: تم تسليم الطلب للموزع ({$this->order->distributor?->name}). يمكنك الآن الانتقال لمرحلة التسليم النهائي."
-            : 'Stage 1 completed: Order handed to distributor. You can now proceed to final delivery.';
+            ? "تم تحديد طريقة التوصيل بنجاح ({$methodLabelAr}). يمكنك الآن تأكيد التسليم النهائي."
+            : 'Delivery method confirmed. You can now confirm final delivery.';
     }
 
     /**
-     * Stage 2 -> Stage 3: Handed to Distributor -> Delivered (strictly blocked if Stage 1 is not completed).
+     * Step 5 -> Completed: Confirm Final Delivery + Optional Photo/Note.
      */
     public function markDelivered(): void
     {
@@ -179,11 +339,10 @@ class AdminOrderShow extends Component
             return;
         }
 
-        // Strict sequential rule: CANNOT skip Stage 1 (Handed to Distributor)
-        if (!$this->isWithDistributor() || !$this->order->distributor_id) {
+        if ($this->order->delivery_status !== 'out_for_delivery') {
             $this->errorNotice = app()->getLocale() === 'ar'
-                ? 'لا يجوز تخطي المرحلة الأولى! يجب أولاً تسليم الطلب إلى الموزع قبل تغيير الحالة إلى «تم التسليم».'
-                : 'Cannot skip Stage 1! The order must be handed to a distributor before marking it as delivered.';
+                ? 'لا يجوز تخطي المراحل! يجب إتمام تحديد طريقة التوصيل أولاً.'
+                : 'Cannot skip stages! Complete delivery dispatch first.';
             return;
         }
 
@@ -191,7 +350,7 @@ class AdminOrderShow extends Component
             'deliveryProofNote' => 'nullable|string|max:500',
         ];
         if ($this->hasDeliveryPhoto && $this->deliveryProofPhoto) {
-            $rules['deliveryProofPhoto'] = 'image|max:5120';
+            $rules['deliveryProofPhoto'] = 'image|mimes:jpg,jpeg,png,webp|max:5120';
         }
         $this->validate($rules, [
             'deliveryProofPhoto.image' => app()->getLocale() === 'ar'
@@ -208,7 +367,10 @@ class AdminOrderShow extends Component
             if (!File::isDirectory($dir)) {
                 File::makeDirectory($dir, 0755, true);
             }
-            $ext = strtolower($this->deliveryProofPhoto->getClientOriginalExtension() ?: 'jpg');
+            $ext = strtolower($this->deliveryProofPhoto->guessExtension() ?: 'jpg');
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                $ext = 'jpg';
+            }
             $filename = 'proof-' . $this->order->id . '-' . Str::random(8) . '.' . $ext;
             File::copy($this->deliveryProofPhoto->getRealPath(), $dir . DIRECTORY_SEPARATOR . $filename);
             $photoPath = 'uploads/delivery-proofs/' . $filename;
@@ -222,26 +384,199 @@ class AdminOrderShow extends Component
         if (Schema::hasColumn('orders', 'delivery_proof_photo') && $photoPath) {
             $data['delivery_proof_photo'] = $photoPath;
         }
-        if (Schema::hasColumn('orders', 'delivery_proof_note') && trim($this->deliveryProofNote) !== '') {
-            $data['delivery_proof_note'] = trim($this->deliveryProofNote);
+        if (Schema::hasColumn('orders', 'delivery_proof_note') && trim((string) $this->deliveryProofNote) !== '') {
+            $data['delivery_proof_note'] = trim((string) $this->deliveryProofNote);
         }
 
         $this->order->update($data);
         $this->order->recordBeneficiaryBenefitIfBlind();
+        if ($this->order->organization_batch_id) {
+            \App\Models\OrganizationBatch::query()
+                ->whereKey($this->order->organization_batch_id)
+                ->update([
+                    'delivered_count' => Order::query()
+                        ->where('organization_batch_id', $this->order->organization_batch_id)
+                        ->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])
+                        ->count(),
+                ]);
+        }
         $this->deliveryProofPhoto = null;
 
         $this->refreshOrder();
+        $this->activeStep = 6;
+
         ActivityLog::record(
             'orders',
             'order.delivered',
-            "المرحلة 2: تأكيد تسليم الطلب {$this->order->order_number} بنجاح" . ($photoPath ? ' (مع إرفاق صورة التسليم)' : ''),
-            "Stage 2: Marked order {$this->order->order_number} as delivered" . ($photoPath ? ' (with delivery photo)' : ''),
+            "تأكيد تسليم الطلب #{$this->order->order_number} للمستفيد بنجاح" . ($photoPath ? ' (مع صورة/دليل التسليم)' : ''),
+            "Marked order #{$this->order->order_number} as delivered" . ($photoPath ? ' (with delivery proof)' : ''),
             $this->order
         );
 
         $this->notice = app()->getLocale() === 'ar'
-            ? 'تم تأكيد التسليم النهائي وإغلاق الطلب بنجاح.'
-            : 'Final delivery confirmed and order completed successfully.';
+            ? 'تم تأكيد تسليم الطلب للمستفيد وإغلاق الطلب بنجاح.'
+            : 'Order delivery confirmed and closed successfully.';
+    }
+
+    /**
+     * Go back to any earlier step (1..4) to edit data.
+     */
+    public function goBackToStep(int $targetStep): void
+    {
+        $this->notice = null;
+        $this->errorNotice = null;
+
+        if ($this->isDelivered() || $this->order->delivery_status === 'cancelled') {
+            return;
+        }
+
+        if ($targetStep < 1 || $targetStep >= $this->activeStep) {
+            return;
+        }
+
+        if ($targetStep <= 3 && in_array($this->order->delivery_status, ['assigned', 'out_for_delivery'], true)) {
+            $this->order->update(['delivery_status' => 'pending']);
+            $this->refreshOrder();
+            $this->itemsConfirmed = true;
+            $this->recipientVerified = true;
+        } elseif ($targetStep === 4 && $this->order->delivery_status === 'out_for_delivery') {
+            $this->order->update(['delivery_status' => 'assigned']);
+            $this->refreshOrder();
+            $this->distributorId = $this->order->distributor_id;
+            $this->deliveryCourierName = (string) ($this->order->delivery_courier_name ?? '');
+            $this->hydrateDeliveryCompanyFields($this->deliveryCourierName);
+        }
+
+        $this->activeStep = $targetStep;
+    }
+
+    public function openFamilyModal(): void
+    {
+        if (!$this->isPendingPreparation()) {
+            return;
+        }
+        $this->familySearch = '';
+        $this->familyFilterGovId = null;
+        $this->familyModalError = null;
+        $this->selectedFamilyIds = $this->order->assignedBeneficiaries()->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        $this->showFamilyModal = true;
+        $this->errorNotice = null;
+    }
+
+    public function closeFamilyModal(): void
+    {
+        $this->showFamilyModal = false;
+        $this->familyModalError = null;
+    }
+
+    public function toggleFamilySelection(int $familyId): void
+    {
+        if (!$this->order->isBlindPool() || !$this->isPendingPreparation()) {
+            return;
+        }
+
+        $this->familyModalError = null;
+        $maxAllowed = $this->maxAllowedFamilies();
+        $ids = array_values(array_unique(array_map('intval', $this->selectedFamilyIds)));
+
+        if (in_array($familyId, $ids, true)) {
+            $ids = array_values(array_diff($ids, [$familyId]));
+        } else {
+            if (count($ids) >= $maxAllowed) {
+                $this->familyModalError = app()->getLocale() === 'ar'
+                    ? "لا يمكن اختيار أكثر من ({$maxAllowed}) أسرة لأن عدد السلال / الأصناف المشتراة في هذا الطلب هو ({$maxAllowed}) فقط."
+                    : "Maximum selectable families is {$maxAllowed} (matches purchased baskets/items).";
+                return;
+            }
+            $ids[] = $familyId;
+        }
+        $this->selectedFamilyIds = $ids;
+    }
+
+    public function saveSelectedFamiliesFromModal(BlindOtpService $blindOtpService): void
+    {
+        if (!$this->order->isBlindPool() || !$this->isPendingPreparation()) {
+            return;
+        }
+
+        $this->familyModalError = null;
+        $maxAllowed = $this->maxAllowedFamilies();
+        $ids = array_values(array_unique(array_filter(array_map('intval', $this->selectedFamilyIds))));
+        if (empty($ids)) {
+            $this->familyModalError = app()->getLocale() === 'ar'
+                ? 'يرجى تحديد عائلة واحدة على الأقل قبل الاعتماد.'
+                : 'Please select at least one family before saving.';
+            return;
+        }
+        if (count($ids) > $maxAllowed) {
+            $this->familyModalError = app()->getLocale() === 'ar'
+                ? "الحد الأقصى المسموح به هو ({$maxAllowed}) أسرة وفقاً لعدد السلال / الأصناف المشتراة في الطلب."
+                : "Maximum allowed families is {$maxAllowed}.";
+            return;
+        }
+
+        $families = BeneficiaryPool::query()->with(['governorate', 'city'])->whereIn('id', $ids)->get()->keyBy('id');
+        $validIds = collect($ids)->filter(fn (int $id) => $families->has($id))->values()->all();
+        if (empty($validIds)) {
+            return;
+        }
+
+        $primary = $families->get($validIds[0]);
+        $updateData = [
+            'beneficiary_pool_id' => $primary->id,
+            'governorate_id' => $primary->governorate_id,
+            'city_id' => $primary->city_id,
+        ];
+        if (Schema::hasColumn('orders', 'assigned_beneficiary_ids')) {
+            $updateData['assigned_beneficiary_ids'] = $validIds;
+        }
+
+        $this->order->update($updateData);
+        if ($this->order->payment_status === 'paid') {
+            $blindOtpService->issueOtp($this->order->fresh(['beneficiary']));
+        }
+
+        $this->beneficiaryId = $primary->id;
+        $this->selectedFamilyIds = $validIds;
+        $this->showFamilyModal = false;
+        $this->refreshOrder();
+
+        $codesList = collect($validIds)->map(fn (int $id) => $families->get($id)?->code)->filter()->implode(', ');
+        $count = count($validIds);
+
+        ActivityLog::record(
+            'orders',
+            'order.blind_family_assigned',
+            "تعيين {$count} أسرة ({$codesList}) للطلب {$this->order->order_number}",
+            "Assigned {$count} family(ies) ({$codesList}) to order {$this->order->order_number}",
+            $this->order
+        );
+
+        $this->notice = app()->getLocale() === 'ar'
+            ? "تم تعيين {$count} أسرة مستفيدة بنجاح ({$codesList})."
+            : "Assigned {$count} family(ies) successfully ({$codesList}).";
+    }
+
+    public function removeAssignedFamily(int $familyId): void
+    {
+        if (!$this->order->isBlindPool() || !$this->isPendingPreparation()) {
+            return;
+        }
+
+        $currentIds = $this->order->assignedBeneficiaries()->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+        $remaining = array_values(array_diff($currentIds, [$familyId]));
+
+        $updateData = [
+            'beneficiary_pool_id' => $remaining[0] ?? null,
+        ];
+        if (Schema::hasColumn('orders', 'assigned_beneficiary_ids')) {
+            $updateData['assigned_beneficiary_ids'] = empty($remaining) ? null : $remaining;
+        }
+
+        $this->order->update($updateData);
+        $this->beneficiaryId = $remaining[0] ?? null;
+        $this->selectedFamilyIds = $remaining;
+        $this->refreshOrder();
     }
 
     public function cancelOrder(): void
@@ -249,22 +584,12 @@ class AdminOrderShow extends Component
         $this->notice = null;
         $this->errorNotice = null;
 
-        if ($this->isDelivered()) {
-            $this->errorNotice = app()->getLocale() === 'ar'
-                ? 'لا يمكن إلغاء طلب تم تسليمه بالفعل.'
-                : 'Cannot cancel an order that has already been delivered.';
+        if ($this->isDelivered() || $this->order->delivery_status === 'cancelled') {
             return;
         }
 
-        if ($this->order->delivery_status === 'cancelled') {
-            return;
-        }
+        $this->order->update(['delivery_status' => 'cancelled']);
 
-        $this->order->update([
-            'delivery_status' => 'cancelled',
-        ]);
-
-        // Decrement storefront orders_count safely if this order was previously counted
         if ($this->order->orders_counted_at !== null) {
             foreach ($this->order->items as $ordItem) {
                 if ($ordItem->item_id) {
@@ -278,6 +603,8 @@ class AdminOrderShow extends Component
         }
 
         $this->refreshOrder();
+        $this->activeStep = 0;
+
         ActivityLog::record(
             'orders',
             'order.cancelled',
@@ -291,9 +618,11 @@ class AdminOrderShow extends Component
             : "Order #{$this->order->order_number} has been cancelled.";
     }
 
-    protected function isWithDistributor(): bool
+    protected function isPendingPreparation(): bool
     {
-        return in_array($this->order->delivery_status, ['assigned', 'out_for_delivery'], true);
+        return !$this->isDelivered()
+            && $this->order->delivery_status !== 'cancelled'
+            && !in_array($this->order->delivery_status, ['assigned', 'out_for_delivery'], true);
     }
 
     protected function isDelivered(): bool
@@ -313,7 +642,7 @@ class AdminOrderShow extends Component
             'beneficiary.city',
             'batch',
             'items.item',
-            'packaging',
+            'packaging.packagingType',
             'verification',
         ]);
     }
@@ -341,7 +670,7 @@ class AdminOrderShow extends Component
 
             $all = $query->get();
 
-            $search = mb_strtolower(trim($this->familySearch));
+            $search = mb_strtolower(trim((string) $this->familySearch));
             if ($search !== '') {
                 $all = $all->filter(function (BeneficiaryPool $b) use ($search) {
                     $haystack = mb_strtolower(implode(' ', [
@@ -365,6 +694,8 @@ class AdminOrderShow extends Component
             'distributors' => User::query()->where('role', User::ROLE_DISTRIBUTOR)->where('is_active', true)->get(),
             'governorates' => Governorate::query()->orderBy('sort_order')->get(),
             'filteredFamilies' => $filteredFamilies,
+            'assignedFamilies' => $this->order->isBlindPool() ? $this->order->assignedBeneficiaries() : collect(),
+            'maxAllowedFamilies' => $this->maxAllowedFamilies(),
         ]);
     }
 }

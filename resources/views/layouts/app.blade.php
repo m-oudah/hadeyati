@@ -141,16 +141,30 @@
         }
 
         /* Scroll Reveal Animations */
-        .reveal-up {
+        .reveal-up,
+        .reveal-right,
+        .reveal-left,
+        .reveal-scale {
             opacity: 0;
-            transform: translateY(22px);
-            transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-                        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+                        transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: opacity, transform;
         }
-        .reveal-up.is-visible {
+        .reveal-up { transform: translateY(26px); }
+        .reveal-right { transform: translateX(28px); }
+        .reveal-left { transform: translateX(-28px); }
+        .reveal-scale { transform: scale(0.95); }
+        .reveal-up.is-visible,
+        .reveal-right.is-visible,
+        .reveal-left.is-visible,
+        .reveal-scale.is-visible {
             opacity: 1;
-            transform: translateY(0);
+            transform: none;
         }
+        .reveal-delay-1 { transition-delay: 90ms; }
+        .reveal-delay-2 { transition-delay: 180ms; }
+        .reveal-delay-3 { transition-delay: 270ms; }
+        .reveal-delay-4 { transition-delay: 360ms; }
 
         /* Nav Link Animated Underline */
         .nav-link-fx {
@@ -478,7 +492,7 @@
         }
 
         function initSanadReveals() {
-            const els = document.querySelectorAll('.reveal-up');
+            const els = document.querySelectorAll('.reveal-up, .reveal-right, .reveal-left, .reveal-scale');
             if (!('IntersectionObserver' in window)) {
                 els.forEach(el => el.classList.add('is-visible'));
                 return;

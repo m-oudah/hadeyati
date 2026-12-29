@@ -39,6 +39,8 @@ class InvoiceController extends Controller
 
     public function printAdminOrder(Order $order, CurrencyService $currencyService): View
     {
+        abort_unless(auth()->user()?->hasPermission('admin.orders'), 403);
+
         $order->load([
             'items',
             'packaging',

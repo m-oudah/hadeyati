@@ -13,6 +13,7 @@ use App\Livewire\AdminOrderShow;
 use App\Livewire\AdminUserForm;
 use App\Livewire\ContactPage;
 use App\Livewire\DistributorPortal;
+use App\Livewire\DistributorSmsPage;
 use App\Livewire\GiftCheckout;
 use App\Livewire\GiftsCatalog;
 use App\Livewire\HomePage;
@@ -39,17 +40,23 @@ Route::view('/for-distributors', 'services.distributors')->name('services.distri
 Route::get('/locale/{locale}', [PreferencesController::class, 'setLocale'])->name('preferences.locale');
 Route::post('/currency', [PreferencesController::class, 'setCurrency'])->name('preferences.currency');
 
-// Authentication
+// Authentication (Rate-Limited)
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login')->middleware('guest');
-Route::post('/login', [AuthController::class, 'login'])->name('login.post')->middleware('guest');
+Route::post('/login', [AuthController::class, 'login'])->name('login.post')->middleware(['guest', 'throttle:6,1']);
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register')->middleware('guest');
-Route::post('/register', [AuthController::class, 'register'])->name('register.post')->middleware('guest');
+Route::post('/register', [AuthController::class, 'register'])->name('register.post')->middleware(['guest', 'throttle:5,1']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 Route::get('/profile', UserProfile::class)->name('profile.edit')->middleware('auth');
 
 // Customer / Buyer Optional Dashboard (Purchase Tracking & Beneficiaries History)
 Route::middleware(['auth', 'role:customer,admin'])->group(function () {
     Route::get('/my-gifts', [CustomerDashboardController::class, 'index'])->name('customer.dashboard');
+    Route::get('/my-gifts/orders/{order}', [CustomerDashboardController::class, 'showOrder'])
+        ->whereNumber('order')
+        ->name('customer.orders.show');
+    Route::post('/my-gifts/orders/{order}/cancel', [CustomerDashboardController::class, 'cancelOrder'])
+        ->whereNumber('order')
+        ->name('customer.orders.cancel');
 });
 
 // Organization Portal (Bulk Orders, Bilingual Excel/CSV Imports, Closure Reports)
@@ -69,9 +76,10 @@ Route::middleware(['auth', 'role:organization'])->prefix('organization')->name('
     Route::post('/candidates/{candidate}/status', [OrganizationController::class, 'updateCandidateStatus'])->name('candidates.status');
 });
 
-// Distributor Lightweight PWA Portal (Blind OTP Verification)
+// Distributor Lightweight Portal (Orders & Pickup Reminder SMS)
 Route::middleware(['auth', 'role:distributor'])->group(function () {
     Route::get('/distributor', DistributorPortal::class)->name('distributor.portal');
+    Route::get('/distributor/sms', DistributorSmsPage::class)->name('distributor.sms');
 });
 
 // Admin Control Panel (Dedicated Section Pages)

@@ -24,6 +24,8 @@ class AdminBeneficiaryCreate extends Component
 
     public function mount(): void
     {
+        abort_unless(auth()->user()?->hasPermission('admin.beneficiaries'), 403);
+
         $this->governorateId = Governorate::query()->orderBy('sort_order')->value('id');
         $this->cityId = $this->governorateId
             ? City::query()->where('governorate_id', $this->governorateId)->where('is_active', true)->value('id')

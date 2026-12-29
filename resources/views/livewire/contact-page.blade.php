@@ -2,7 +2,9 @@
     @php $isAr = app()->getLocale() === 'ar'; @endphp
 
     <!-- Animated Gradient Banner -->
-    <div class="mb-10 p-8 rounded-3xl bg-gradient-to-r from-sanad-primary via-sanad-primaryDark to-sanad-emerald text-white shadow-xl shadow-sanad-primary/15 relative overflow-hidden">
+    <div class="mb-10 p-8 rounded-3xl bg-gradient-to-r from-sanad-primary via-sanad-primaryDark to-sanad-emerald text-white shadow-xl shadow-sanad-primary/15 relative overflow-hidden reveal-up">
+        <div aria-hidden="true" class="pointer-events-none absolute -top-20 -start-14 w-64 h-64 rounded-full bg-sanad-gold/25 blur-3xl animate-blob"></div>
+        <div aria-hidden="true" class="pointer-events-none absolute -bottom-24 end-6 w-72 h-72 rounded-full bg-white/10 blur-3xl animate-blob-delayed"></div>
         <div class="relative z-10 max-w-2xl">
             <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-extrabold">
                 {{ $isAr ? 'فريق هديتي في خدمتك' : 'Hadeyati Support Team' }}
@@ -21,12 +23,12 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <!-- Contact Info Sidebar -->
         <div class="lg:col-span-4 space-y-4">
-            <div class="sanad-card bg-white rounded-3xl border border-sanad-border p-6 space-y-4">
+            <div class="sanad-card reveal-up reveal-delay-1 bg-white rounded-3xl border border-sanad-border p-6 space-y-4">
                 <h2 class="text-base font-black text-sanad-primary">
                     {{ $isAr ? 'قنوات التواصل المباشر' : 'Direct Channels' }}
                 </h2>
 
-                <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-sanad-surface border border-sanad-border">
+                <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-sanad-surface border border-sanad-border hover:border-sanad-primary/45 hover:-translate-y-0.5 transition duration-300">
                     <span class="w-10 h-10 rounded-xl bg-sanad-primaryLight text-sanad-primary flex items-center justify-center font-black shrink-0">@</span>
                     <div>
                         <div class="text-xs font-bold text-slate-500">{{ $isAr ? 'البريد الإلكتروني' : 'Email' }}</div>
@@ -34,7 +36,7 @@
                     </div>
                 </div>
 
-                <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-sanad-surface border border-sanad-border">
+                <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-sanad-surface border border-sanad-border hover:border-sanad-emerald/45 hover:-translate-y-0.5 transition duration-300">
                     <span class="w-10 h-10 rounded-xl bg-sanad-emeraldLight text-sanad-emerald flex items-center justify-center font-black shrink-0">✆</span>
                     <div>
                         <div class="text-xs font-bold text-slate-500">{{ $isAr ? 'دعم الطلبات وواتساب' : 'Support & WhatsApp' }}</div>
@@ -42,7 +44,7 @@
                     </div>
                 </div>
 
-                <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-sanad-goldLight/60 border border-sanad-gold/40">
+                <div class="flex items-start gap-3.5 p-3.5 rounded-2xl bg-sanad-goldLight/60 border border-sanad-gold/40 hover:border-sanad-gold hover:-translate-y-0.5 transition duration-300">
                     <span class="w-10 h-10 rounded-xl bg-sanad-gold text-white flex items-center justify-center font-black shrink-0">📍</span>
                     <div>
                         <div class="text-xs font-bold text-sanad-primary">{{ $isAr ? 'نطاق التغطية' : 'Coverage' }}</div>
@@ -53,7 +55,7 @@
                 </div>
             </div>
 
-            <div class="bg-gradient-to-br from-sanad-primary to-sanad-emerald text-white rounded-3xl p-6 space-y-2 shadow-md">
+            <div class="reveal-up reveal-delay-2 bg-gradient-to-br from-sanad-primary to-sanad-emerald text-white rounded-3xl p-6 space-y-2 shadow-md hover:-translate-y-1 hover:shadow-xl transition duration-300">
                 <div class="text-sm font-black">🤖 {{ $isAr ? 'تحتاج إجابة فورية؟' : 'Need an Instant Answer?' }}</div>
                 <p class="text-xs text-white/85 leading-relaxed">
                     {{ $isAr
@@ -64,7 +66,7 @@
         </div>
 
         <!-- Contact Form -->
-        <div class="lg:col-span-8">
+        <div class="lg:col-span-8 reveal-up reveal-delay-2">
             <div class="bg-white rounded-3xl border border-sanad-border p-6 sm:p-8 shadow-md shadow-sanad-primary/5">
                 @if($submittedTicket)
                     <div class="mb-6 rounded-2xl bg-sanad-emeraldLight border border-sanad-emerald/40 p-5 text-sanad-emeraldDark space-y-1">

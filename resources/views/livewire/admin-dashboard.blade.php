@@ -99,7 +99,7 @@
                 [
                     'key' => 'orders',
                     'title' => $isAr ? 'إدارة الطلبات' : 'Orders Management',
-                    'desc' => $isAr ? 'متابعة طلبات الإهداء، طلبات «لا أعرف عائلة»، تعيين الأسر المرشحة وتوثيق التسليم الميداني.' : 'Track gifting orders, Blind Pool requests, nominated families, and delivery verification.',
+                    'desc' => $isAr ? 'متابعة جميع طلبات الإهداء بنوعيها، تعيين الأسر المرشحة وتوثيق التسليم الميداني.' : 'Track all gifting orders, assign nominated families, and confirm field delivery.',
                     'href' => route('admin.section', ['section' => 'orders']),
                     'badge' => $undeliveredOrdersCount,
                     'status_text' => $undeliveredOrdersCount > 0
@@ -108,7 +108,6 @@
                     'status_alert' => $undeliveredOrdersCount > 0,
                     'quick' => [
                         ['label' => $isAr ? 'الطلبات' : 'Orders', 'href' => route('admin.section', ['section' => 'orders'])],
-                        ['label' => $isAr ? 'طلبات لا أعرف عائلة' : 'Blind Pool', 'href' => route('admin.section', ['section' => 'blind-orders'])],
                         ['label' => $isAr ? 'الأسر المرشحة' : 'Nominated Families', 'href' => route('admin.section', ['section' => 'beneficiaries'])],
                     ],
                 ],
@@ -170,11 +169,9 @@
                 <div class="text-xl font-black text-sanad-emerald mt-0.5 ltr-num">₪{{ number_format($kpis['revenue_nis'], 2) }}</div>
             </div>
             <div class="bg-white rounded-2xl border border-slate-200/90 px-4 py-3 shadow-sm">
-                <div class="text-[11px] font-bold text-slate-500">{{ $isAr ? 'تسليم Blind OTP / استثنائي' : 'Blind OTP / Exceptions' }}</div>
-                <div class="text-lg font-black mt-0.5 ltr-num">
-                    <span class="text-sanad-emerald">{{ $kpis['delivered_otp'] }}</span>
-                    <span class="text-slate-300">/</span>
-                    <span class="text-sanad-gold">{{ $kpis['delivered_exception'] }}</span>
+                <div class="text-[11px] font-bold text-slate-500">{{ $isAr ? 'الطلبات المُسلّمة' : 'Delivered Orders' }}</div>
+                <div class="text-xl font-black text-sanad-emerald mt-0.5 ltr-num">
+                    {{ (int) ($kpis['delivered_otp'] ?? 0) + (int) ($kpis['delivered_exception'] ?? 0) }}
                 </div>
             </div>
             <div class="bg-white rounded-2xl border border-slate-200/90 px-4 py-3 shadow-sm">
@@ -1107,7 +1104,7 @@
     @elseif($activeTab === 'pricing')
         <div class="bg-white rounded-2xl border border-sanad-border overflow-hidden">
             <div class="px-5 py-4 border-b border-sanad-border font-extrabold text-sanad-primary text-sm">
-                {{ $isAr ? 'تسعيرة التوصيل الهرمية للمحافظات الخمس (شيكل NIS ₪)' : 'Hierarchical Governorate Delivery Fees (NIS ₪)' }}
+                {{ $isAr ? 'تسعيرة التوصيل ة للمحافظات الخمس (شيكل NIS ₪)' : 'Governorate Delivery Fees (NIS ₪)' }}
             </div>
             <div class="divide-y divide-sanad-border">
                 @foreach($governorates as $gov)
@@ -2218,7 +2215,7 @@
                 'distributor' => [
                     'label' => $isAr ? 'موزع / متجر معتمد' : 'Partner Store / Distributor',
                     'badge' => 'bg-sanad-emeraldLight text-sanad-emerald border border-sanad-emerald/35',
-                    'desc' => $isAr ? 'بوابة الموزع وتسليم Blind OTP' : 'Distributor Handover Portal',
+                    'desc' => $isAr ? 'بوابة الموزع وتسليم الطلبات' : 'Distributor Handover Portal',
                 ],
                 'customer' => [
                     'label' => $isAr ? 'زبون / مانح' : 'Customer / Donor',
@@ -2296,9 +2293,10 @@
                 <table class="w-full text-xs sm:text-sm">
                     <thead class="bg-sanad-surface text-xs text-slate-500">
                         <tr>
-                            <th class="px-4 py-3 text-start">{{ $isAr ? 'المستخدم والبريد' : 'User & Email' }}</th>
-                            <th class="px-4 py-3 text-start">{{ $isAr ? 'الجوال والمحافظة' : 'Phone & Governorate' }}</th>
-                            <th class="px-4 py-3 text-start">{{ $isAr ? 'الدور والصلاحية' : 'Role & Permission' }}</th>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'المستخدم' : 'User' }}</th>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'البريد الإلكتروني' : 'Email' }}</th>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'الجوال' : 'Phone' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'الدور' : 'Role' }}</th>
                             <th class="px-4 py-3 text-center">{{ $isAr ? 'الحالة' : 'Status' }}</th>
                             <th class="px-4 py-3 text-end">{{ $isAr ? 'إجراءات' : 'Actions' }}</th>
                         </tr>
@@ -2319,36 +2317,20 @@
                                             </span>
                                         @endif
                                     </div>
-                                    <div class="text-[11px] text-slate-500 ltr-num">{{ $u->email }}</div>
                                     @if($u->organization_name)
                                         <div class="text-[11px] text-sanad-goldDark font-bold mt-0.5">🏢 {{ $u->organization_name }}</div>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-start text-xs">
-                                    <div class="font-bold text-slate-700 ltr-num">{{ $u->phone ?: '—' }}</div>
-                                    <div class="text-[11px] text-slate-500">{{ $u->governorate?->localized('name') ?? '—' }}</div>
+                                <td class="px-4 py-3 text-start text-xs font-semibold text-slate-600 ltr-num">
+                                    {{ $u->email }}
                                 </td>
-                                <td class="px-4 py-3 text-start">
-                                    @if($isMe)
-                                        <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold {{ $rm['badge'] }}">
-                                            {{ $rm['label'] }}
-                                        </span>
-                                    @else
-                                        <select wire:change="updateUserRole({{ $u->id }}, $event.target.value)"
-                                                class="rounded-xl border border-sanad-border bg-white px-2.5 py-1.5 text-xs font-extrabold text-sanad-primary focus:border-sanad-primary focus:outline-none">
-                                            <option value="admin" @selected($u->role === 'admin')>{{ $roleMeta['admin']['label'] }}</option>
-                                            <option value="organization" @selected($u->role === 'organization')>{{ $roleMeta['organization']['label'] }}</option>
-                                            <option value="distributor" @selected($u->role === 'distributor')>{{ $roleMeta['distributor']['label'] }}</option>
-                                            <option value="customer" @selected($u->role === 'customer')>{{ $roleMeta['customer']['label'] }}</option>
-                                        </select>
-                                    @endif
-                                    @php
-                                        $roleTotalPerms = count(\App\Models\User::permissionCatalogByRole()[$u->role] ?? []);
-                                        $userPermCount = $u->permissions === null ? $roleTotalPerms : count($u->permissions);
-                                    @endphp
-                                    <div class="text-[10px] text-slate-500 mt-1 font-bold">
-                                        🔐 {{ $u->permissions === null ? ($isAr ? 'كامل صلاحيات الدور' : 'Full Role Access') : ($isAr ? "{$userPermCount} من {$roleTotalPerms} صلاحية" : "{$userPermCount}/{$roleTotalPerms} permissions") }}
-                                    </div>
+                                <td class="px-4 py-3 text-start text-xs font-bold text-slate-700 ltr-num">
+                                    {{ $u->phone ?: '—' }}
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <span class="px-3 py-1 rounded-full text-[11px] font-extrabold {{ $rm['badge'] }}">
+                                        {{ $rm['label'] }}
+                                    </span>
                                 </td>
                                 <td class="px-4 py-3 text-center">
                                     @if($isMe)
@@ -2380,7 +2362,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-4 py-10 text-center text-slate-400 text-xs">
+                                <td colspan="6" class="px-4 py-10 text-center text-slate-400 text-xs">
                                     {{ $isAr ? 'لا توجد حسابات مطابقة لخيارات البحث والفلترة.' : 'No users match your search or filters.' }}
                                 </td>
                             </tr>

@@ -166,7 +166,10 @@ class AdminDashboard extends Component
 
     public function mount(string $section = 'overview'): void
     {
-        $allowed = ['overview', 'baskets', 'catalog', 'categories', 'pricing', 'beneficiaries', 'orders', 'blind-orders', 'users', 'sms-settings', 'contacts', 'backups', 'activity-logs'];
+        if ($section === 'blind-orders') {
+            $section = 'orders';
+        }
+        $allowed = ['overview', 'baskets', 'catalog', 'categories', 'pricing', 'beneficiaries', 'orders', 'users', 'sms-settings', 'contacts', 'backups', 'activity-logs'];
         $this->activeTab = in_array($section, $allowed, true) ? $section : 'overview';
 
         $sectionPermissionMap = [
@@ -749,8 +752,8 @@ class AdminDashboard extends Component
             }
 
             if ($this->bulkOrderStatus === 'out_for_delivery') {
-                // Stage 1: only pending orders can transition to handed-to-distributor
-                if ($order->delivery_status !== 'pending') {
+                // Accept pending or prepared (assigned) orders for dispatch
+                if (!in_array($order->delivery_status, ['pending', 'assigned'], true)) {
                     $skippedCount++;
                     continue;
                 }
@@ -760,8 +763,9 @@ class AdminDashboard extends Component
                 ]);
                 $updatedIds[] = $order->id;
             } elseif ($this->bulkOrderStatus === 'delivered_otp') {
-                // Stage 2: strictly require Stage 1 (assigned / out_for_delivery + distributor)
-                if (!in_array($order->delivery_status, ['assigned', 'out_for_delivery'], true) || !$order->distributor_id) {
+                // Require out_for_delivery / assigned (parcel delivery does not require distributor_id)
+                $isParcelDelivery = ($order->delivery_method === 'parcel_delivery');
+                if (!in_array($order->delivery_status, ['assigned', 'out_for_delivery'], true) || (!$isParcelDelivery && !$order->distributor_id)) {
                     $skippedCount++;
                     continue;
                 }
@@ -770,6 +774,16 @@ class AdminDashboard extends Component
                     'delivered_at' => now(),
                 ]);
                 $order->recordBeneficiaryBenefitIfBlind();
+                if ($order->organization_batch_id) {
+                    OrganizationBatch::query()
+                        ->whereKey($order->organization_batch_id)
+                        ->update([
+                            'delivered_count' => Order::query()
+                                ->where('organization_batch_id', $order->organization_batch_id)
+                                ->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])
+                                ->count(),
+                        ]);
+                }
                 $updatedIds[] = $order->id;
             }
         }
@@ -808,90 +822,31 @@ class AdminDashboard extends Component
         $this->viewingOrderId = null;
     }
 
-    public function assignBeneficiaryToBlindOrder(int $orderId, BlindOtpService $blindOtpService): void
-    {
-        $beneficiaryId = $this->orderBeneficiary[$orderId] ?? null;
-        if (!$beneficiaryId) {
-            return;
-        }
-
-        $order = Order::query()->where('fulfillment_mode', 'blind_pool')->findOrFail($orderId);
-        $beneficiary = BeneficiaryPool::query()->findOrFail($beneficiaryId);
-
-        $order->update([
-            'beneficiary_pool_id' => $beneficiary->id,
-            'governorate_id' => $beneficiary->governorate_id,
-            'city_id' => $beneficiary->city_id,
-        ]);
-
-        if ($order->payment_status === 'paid') {
-            $blindOtpService->issueOtp($order->fresh(['beneficiary']));
-        }
-
-        $this->notice = app()->getLocale() === 'ar'
-            ? "تم تعيين الأسرة ({$beneficiary->code}) للطلب {$order->order_number} وإصدار رمز التحقق الأعمى (Blind OTP)."
-            : "Assigned family ({$beneficiary->code}) to order {$order->order_number} and issued Blind OTP.";
-    }
-
-    public function assignDistributor(int $orderId): void
-    {
-        $distId = $this->orderDistributor[$orderId] ?? null;
-        if (!$distId) {
-            return;
-        }
-        $order = Order::query()->findOrFail($orderId);
-        $order->update([
-            'distributor_id' => $distId,
-            'delivery_status' => $order->delivery_status === 'pending' ? 'assigned' : $order->delivery_status,
-        ]);
-        $this->notice = app()->getLocale() === 'ar'
-            ? "تم إسناد الطلب {$order->order_number} للموزع الميداني."
-            : "Assigned order {$order->order_number} to distributor.";
-    }
-
-    public function refundOrder(int $orderId, OrdersCounterService $ordersCounterService): void
-    {
-        $order = Order::query()->findOrFail($orderId);
-        $ordersCounterService->markOrderRefundedAndDecrementCounters($order);
-        $this->notice = app()->getLocale() === 'ar'
-            ? "تم استرجاع الطلب {$order->order_number} وتحديث عداد الطلبات والمخزون بأمان."
-            : "Refunded order {$order->order_number} and safely decremented orders_count.";
-    }
-
-    public function approveExceptionDelivery(int $orderId, BlindOtpService $blindOtpService): void
-    {
-        $order = Order::query()->findOrFail($orderId);
-        $reason = trim((string) ($this->exceptionReasons[$orderId] ?? ''))
-            ?: 'Approved by field supervisor due to recipient mobile network outage';
-
-        $blindOtpService->recordSupervisorException($order, auth()->user(), $reason);
-        $this->notice = app()->getLocale() === 'ar'
-            ? "تم توثيق التسليم الاستثنائي للطلب {$order->order_number} وسيظهر بوضوح في التقارير."
-            : "Recorded supervisor exceptional delivery for {$order->order_number}.";
-    }
-
     public function saveSmsAndSettings(): void
     {
+        abort_unless(auth()->user()?->hasPermission('admin.sms_settings'), 403);
+
         Setting::setValue('otp_max_attempts', max(3, $this->otpMaxAttempts), 'integer', 'verification');
-        Setting::setValue('blind_pool_default_cooldown_days', max(1, $this->defaultCooldownDays), 'integer', 'privacy');
 
         foreach ($this->smsBodiesAr as $id => $body) {
             SmsTemplate::query()->whereKey($id)->update(['body_ar' => $body]);
         }
 
         $this->notice = app()->getLocale() === 'ar'
-            ? 'تم حفظ قوالب SMS وإعدادات الحوكمة بنجاح.'
-            : 'Saved SMS templates and governance settings.';
+            ? 'تم حفظ قوالب SMS والإعدادات بنجاح.'
+            : 'Saved SMS templates and settings.';
     }
 
     public function markTicketResolved(int $ticketId): void
     {
+        abort_unless(auth()->user()?->hasPermission('admin.contacts'), 403);
         ContactMessage::query()->whereKey($ticketId)->update(['status' => 'resolved']);
         $this->notice = app()->getLocale() === 'ar' ? 'تم إغلاق التذكرة بنجاح.' : 'Ticket marked as resolved.';
     }
 
     public function createDatabaseBackup(DatabaseBackupService $backupService): void
     {
+        abort_unless(auth()->user()?->hasPermission('admin.backups'), 403);
         $meta = $backupService->createBackup($this->backupNote ?: null, auth()->user()?->name);
         ActivityLog::record(
             'backups',

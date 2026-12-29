@@ -67,4 +67,21 @@ class SmsService
 
         return $messageId;
     }
+
+    /**
+     * Send a pickup reminder SMS from a partner store / distribution point to a recipient.
+     */
+    public function sendPickupReminder(string $phone, string $orderNumber, string $messageBody): string
+    {
+        $messageId = 'PS-REM-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
+
+        Log::info('Hadeyati Pickup Reminder SMS', [
+            'message_id' => $messageId,
+            'to' => substr($phone, 0, 6) . '****' . substr($phone, -2),
+            'order_number' => $orderNumber,
+            'body' => $messageBody,
+        ]);
+
+        return $messageId;
+    }
 }

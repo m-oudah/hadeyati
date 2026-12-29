@@ -47,6 +47,7 @@ class GiftCheckout extends Component
     public string $recipientPhone = '';
 
     // Step 3: Delivery Address
+    public string $deliveryOption = 'direct'; // direct | pickup
     public string $recipientAddress = '';
 
     // Step 4: Packaging & Gift Card
@@ -89,7 +90,12 @@ class GiftCheckout extends Component
             $this->itemId = $item?->id;
         }
         if (!$this->itemId) {
-            $this->itemId = Item::query()->where('is_active', true)->orderBy('sort_order')->value('id');
+            $this->itemId = Item::query()
+                ->where('is_active', true)
+                ->where('type', 'basket')
+                ->orderBy('sort_order')
+                ->value('id')
+                ?? Item::query()->where('is_active', true)->orderBy('sort_order')->value('id');
         }
 
         $this->governorateId = request('governorate')
@@ -240,18 +246,35 @@ class GiftCheckout extends Component
         return round($sum, 2);
     }
 
+    public function selectDeliveryOption(string $option): void
+    {
+        $this->deliveryOption = $option === 'pickup' ? 'pickup' : 'direct';
+        if ($this->deliveryOption === 'direct') {
+            $this->pickupPointId = null;
+        } else {
+            $this->pickupPointId = $this->cityId
+                ? PickupPoint::query()->where('city_id', $this->cityId)->where('is_active', true)->value('id')
+                : null;
+        }
+        $this->resetErrorBag(['recipientAddress']);
+    }
+
     public function updatedGovernorateId(): void
     {
         $this->cityId = $this->governorateId
             ? City::query()->where('governorate_id', $this->governorateId)->where('is_active', true)->value('id')
             : null;
-        $this->pickupPointId = null;
+        $this->pickupPointId = ($this->deliveryOption === 'pickup' && $this->cityId)
+            ? PickupPoint::query()->where('city_id', $this->cityId)->where('is_active', true)->value('id')
+            : null;
         $this->errorMessage = null;
     }
 
     public function updatedCityId(): void
     {
-        $this->pickupPointId = null;
+        $this->pickupPointId = ($this->deliveryOption === 'pickup' && $this->cityId)
+            ? PickupPoint::query()->where('city_id', $this->cityId)->where('is_active', true)->value('id')
+            : null;
     }
 
     public function incrementQty(): void
@@ -343,15 +366,8 @@ class GiftCheckout extends Component
 
     protected function ensureBlindPoolGovernorate(): void
     {
-        $item = Item::query()->with('governorateStocks')->find($this->itemId);
-        if ($item) {
-            $currentStock = $this->governorateId ? $item->stockForGovernorate($this->governorateId) : null;
-            if (!$currentStock || $currentStock->stock_quantity < $this->quantity) {
-                $availableStock = $item->governorateStocks->first(fn ($s) => $s->stock_quantity >= $this->quantity);
-                if ($availableStock) {
-                    $this->governorateId = $availableStock->governorate_id;
-                }
-            }
+        if (!$this->governorateId) {
+            $this->governorateId = Governorate::query()->where('is_active', true)->orderBy('sort_order')->value('id');
         }
         $this->cityId = null;
         $this->pickupPointId = null;
@@ -403,18 +419,17 @@ class GiftCheckout extends Component
             'pickupPointId' => 'nullable|exists:pickup_points,id',
         ];
 
-        if ($this->fulfillmentMode === 'specific_recipient' && !$this->pickupPointId) {
+        if ($this->fulfillmentMode === 'specific_recipient' && $this->deliveryOption === 'direct') {
             $rules['recipientAddress'] = 'required|string|max:250';
         }
 
         $this->validate($rules);
 
-        $item = Item::query()->with('governorateStocks')->findOrFail($this->itemId);
-        $stock = $item->stockForGovernorate($this->governorateId);
-        if (!$stock || $stock->stock_quantity < $this->quantity) {
+        $item = Item::query()->find($this->itemId);
+        if (!$item || !$item->is_active) {
             $this->errorMessage = app()->getLocale() === 'ar'
-                ? 'الكمية المطلوبة غير متوفرة حالياً في هذه المحافظة. يمكنك اختيار محافظة أخرى أو تقليل الكمية.'
-                : 'Requested quantity is currently unavailable in this governorate.';
+                ? 'هذا الصنف أو السلة غير متاح حالياً على المنصة.'
+                : 'This item or basket is currently unavailable.';
             return false;
         }
 
@@ -444,6 +459,23 @@ class GiftCheckout extends Component
         $this->jawwalPayDemoCode = (string) random_int(100000, 999999);
         $this->jawwalPayOtpSent = true;
         $this->jawwalPayOtp = '';
+    }
+
+    public function updatedJawwalPayOtp($value): void
+    {
+        $cleaned = substr(preg_replace('/\D+/', '', (string) $value), 0, 6);
+        $this->jawwalPayOtp = $cleaned;
+        $this->resetErrorBag(['jawwalPayOtp']);
+
+        if ($this->paymentGateway === 'jawwal_pay' && $this->jawwalPayOtpSent && strlen($cleaned) === 6) {
+            if ($cleaned === (string) $this->jawwalPayDemoCode) {
+                app()->call([$this, 'submitOrder']);
+            } else {
+                $this->addError('jawwalPayOtp', app()->getLocale() === 'ar'
+                    ? 'رمز التحقق غير مطابق للرمز المرسل إلى محفظة جوال بي.'
+                    : 'OTP code does not match the code sent to your Jawwal Pay wallet.');
+            }
+        }
     }
 
     public function submitOrder(
@@ -513,11 +545,17 @@ class GiftCheckout extends Component
         if ($this->paymentGateway === 'jawwal_pay') {
             if (!SmsService::normalizePalestinianPhone($this->jawwalPayPhone)) {
                 $this->addError('jawwalPayPhone', app()->getLocale() === 'ar'
-                    ? 'يرجى إدخال رقم محفظة جوال بي صحيح (059xxxxxxx أو +97059xxxxxxx).'
+                    ? 'يرجى إدخال رقم محفظة جوال بي صحيح (059xxxxxxx أو 056xxxxxxx).'
                     : 'Please enter a valid Jawwal Pay mobile number.');
                 return;
             }
-            if ($this->jawwalPayOtpSent && trim($this->jawwalPayOtp) !== (string) $this->jawwalPayDemoCode) {
+            if (!$this->jawwalPayOtpSent) {
+                $this->addError('jawwalPayPhone', app()->getLocale() === 'ar'
+                    ? 'يرجى الضغط على زر «إرسال رمز التحقق (OTP)» أولاً ثم إدخال الرمز المكون من 6 أرقام.'
+                    : 'Please click "Send Verification OTP" first and enter the 6-digit code.');
+                return;
+            }
+            if (trim($this->jawwalPayOtp) !== (string) $this->jawwalPayDemoCode) {
                 $this->addError('jawwalPayOtp', app()->getLocale() === 'ar'
                     ? 'رمز التحقق غير مطابق للرمز المرسل إلى محفظة جوال بي.'
                     : 'OTP code does not match the code sent to your Jawwal Pay wallet.');
@@ -534,11 +572,14 @@ class GiftCheckout extends Component
         $unitPriceUsd = $this->customBasketUnitUsd();
         $subtotalUsd = round($unitPriceUsd * $this->quantity, 2);
         $packagingFeeUsd = (float) $packaging->price_usd;
-        $deliveryFeeUsd = $deliveryPricingService->resolveDeliveryFeeUsd(
-            $this->governorateId,
-            $this->cityId,
-            $this->pickupPointId
-        );
+        $effectiveGiftMessage = $packagingFeeUsd > 0 ? ($this->giftMessage ?: null) : null;
+        $deliveryFeeUsd = $this->deliveryOption === 'pickup'
+            ? 0.0
+            : $deliveryPricingService->resolveDeliveryFeeUsd(
+                $this->governorateId,
+                $this->cityId,
+                null
+            );
         $totalUsd = round($subtotalUsd + $packagingFeeUsd + $deliveryFeeUsd, 2);
 
         $rate = $currencyService->getRate($this->currency);
@@ -551,6 +592,7 @@ class GiftCheckout extends Component
                 $unitPriceUsd,
                 $subtotalUsd,
                 $packagingFeeUsd,
+                $effectiveGiftMessage,
                 $deliveryFeeUsd,
                 $totalUsd,
                 $rate,
@@ -559,7 +601,6 @@ class GiftCheckout extends Component
                 $blindPoolService
             ) {
                 // For "I don't know a specific family" (blind_pool), do NOT auto-assign a family.
-                // The order appears in Admin -> "طلبات لا أعرف عائلة" where admin manually assigns a family.
                 $beneficiaryId = null;
 
                 $order = Order::create([
@@ -570,16 +611,20 @@ class GiftCheckout extends Component
                     'beneficiary_pool_id' => $beneficiaryId,
                     'governorate_id' => $this->governorateId,
                     'city_id' => $this->cityId,
-                    'pickup_point_id' => $this->pickupPointId,
+                    'pickup_point_id' => $this->deliveryOption === 'pickup' ? $this->pickupPointId : null,
                     'recipient_name_encrypted' => $this->fulfillmentMode === 'specific_recipient' ? $this->recipientName : null,
                     'recipient_phone_encrypted' => $this->fulfillmentMode === 'specific_recipient' ? $normalizedPhone : null,
-                    'recipient_address_encrypted' => $this->fulfillmentMode === 'specific_recipient' ? $this->recipientAddress : null,
+                    'recipient_address_encrypted' => $this->fulfillmentMode === 'specific_recipient'
+                        ? ($this->deliveryOption === 'pickup'
+                            ? (app()->getLocale() === 'ar' ? 'استلام من نقطة استلام معتمدة (تُرسل بياناتها للمستفيد لاحقاً)' : 'Pickup from accredited point (details sent to recipient later)')
+                            : $this->recipientAddress)
+                        : null,
                     'donor_name' => ($this->hideSender || trim($this->donorName) === '')
                         ? (app()->getLocale() === 'ar' ? 'فاعل خير' : 'Anonymous Donor')
                         : trim($this->donorName),
                     'donor_email' => trim($this->donorEmail) ?: null,
                     'hide_sender' => $this->hideSender,
-                    'gift_message' => $this->giftMessage ?: null,
+                    'gift_message' => $effectiveGiftMessage,
                     'currency' => $rate->code,
                     'fx_rate_snapshot' => $rate->rate_from_usd,
                     'subtotal_usd' => $subtotalUsd,
@@ -609,7 +654,7 @@ class GiftCheckout extends Component
                     'packaging_name_ar_snapshot' => $packaging->name_ar,
                     'packaging_name_en_snapshot' => $packaging->name_en,
                     'price_usd_snapshot' => $packagingFeeUsd,
-                    'gift_card_message' => $this->giftMessage ?: null,
+                    'gift_card_message' => $effectiveGiftMessage,
                     'hide_sender' => $this->hideSender,
                 ]);
 
@@ -654,6 +699,7 @@ class GiftCheckout extends Component
         }
 
         $this->completedOrder = $freshOrder;
+        $this->dispatch('order-completed-scroll-top');
     }
 
     public function render(CurrencyService $currencyService, DeliveryPricingService $deliveryPricingService)
@@ -675,9 +721,10 @@ class GiftCheckout extends Component
         $customUnitUsd = $this->customBasketUnitUsd();
         $subtotalUsd = round($customUnitUsd * max(1, $this->quantity), 2);
         $packagingFeeUsd = $selectedPackaging ? (float) $selectedPackaging->price_usd : 0.0;
-        $deliveryFeeUsd = $this->governorateId
-            ? $deliveryPricingService->resolveDeliveryFeeUsd($this->governorateId, $this->cityId, $this->pickupPointId)
+        $directDeliveryFeeUsd = $this->governorateId
+            ? $deliveryPricingService->resolveDeliveryFeeUsd($this->governorateId, $this->cityId, null)
             : 0.0;
+        $deliveryFeeUsd = $this->deliveryOption === 'pickup' ? 0.0 : $directDeliveryFeeUsd;
         $totalUsd = round($subtotalUsd + $packagingFeeUsd + $deliveryFeeUsd, 2);
 
         return view('livewire.gift-checkout', [
@@ -688,9 +735,11 @@ class GiftCheckout extends Component
             'cities' => $cities,
             'pickupPoints' => $pickupPoints,
             'packagingTypes' => $packagingTypes,
+            'selectedPackaging' => $selectedPackaging,
             'customUnitUsd' => $customUnitUsd,
             'subtotalUsd' => $subtotalUsd,
             'packagingFeeUsd' => $packagingFeeUsd,
+            'directDeliveryFeeUsd' => $directDeliveryFeeUsd,
             'deliveryFeeUsd' => $deliveryFeeUsd,
             'totalUsd' => $totalUsd,
             'currencyService' => $currencyService,

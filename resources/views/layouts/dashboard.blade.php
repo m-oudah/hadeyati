@@ -63,7 +63,7 @@
         $roleLabel = match($user?->role) {
             'admin' => $isAr ? 'مدير النظام' : 'System Admin',
             'organization' => $isAr ? 'بوابة المؤسسة / المبادر' : 'Organization Portal',
-            'distributor' => $isAr ? 'بوابة الموزع الميداني' : 'Distributor Portal',
+            'distributor' => $isAr ? 'نقطة التوزيع (السوبرماركت)' : 'Distribution Point (Supermarket)',
             'customer' => $isAr ? 'لوحة المشتريات' : 'Customer Dashboard',
             default => $isAr ? 'لوحة التحكم' : 'Dashboard',
         };
@@ -100,14 +100,13 @@
             $odooModules = [
                 'orders' => [
                     'title' => $isAr ? 'إدارة الطلبات' : 'Orders Management',
-                    'desc' => $isAr ? 'الطلبات، طلبات لا أعرف عائلة، الأسر المرشحة' : 'Orders, Blind Pool & Nominated Families',
+                    'desc' => $isAr ? 'جميع الطلبات والأسر المرشحة' : 'All Orders & Nominated Families',
                     'icon' => '📦',
                     'color' => 'from-[#0F6A5F] to-[#0A4D45]',
                     'badge' => $undeliveredOrdersBadge,
                     'href' => route('admin.section', ['section' => 'orders']),
                     'links' => array_values(array_filter([
-                        $user->hasPermission('admin.orders')        ? ['href' => route('admin.section', ['section' => 'orders']),        'active' => $currentAdminSection === 'orders',        'icon' => '✓',  'label' => $isAr ? 'الطلبات' : 'Orders', 'badge' => $undeliveredOrdersBadge] : null,
-                        $user->hasPermission('admin.blind_orders')  ? ['href' => route('admin.section', ['section' => 'blind-orders']),  'active' => $currentAdminSection === 'blind-orders',  'icon' => '🤲', 'label' => $isAr ? 'طلبات لا أعرف عائلة' : 'Blind Pool Orders', 'badge' => $undeliveredBlindBadge] : null,
+                        $user->hasPermission('admin.orders')        ? ['href' => route('admin.section', ['section' => 'orders']),        'active' => in_array($currentAdminSection, ['orders', 'blind-orders'], true), 'icon' => '✓',  'label' => $isAr ? 'الطلبات' : 'Orders', 'badge' => $undeliveredOrdersBadge] : null,
                         $user->hasPermission('admin.beneficiaries') ? ['href' => route('admin.section', ['section' => 'beneficiaries']), 'active' => $currentAdminSection === 'beneficiaries', 'icon' => '👨‍👩‍👧‍👦', 'label' => $isAr ? 'الأسر المرشحة' : 'Nominated Families', 'badge' => 0] : null,
                     ])),
                 ],
@@ -200,24 +199,37 @@
                 $activeModuleKey = ($isCreateCampaign || $isShowBatch || $orgTab === 'batches') ? 'campaigns' : 'beneficiaries';
             }
         } elseif ($user?->isDistributor()) {
-            $appsHomeHref = route('distributor.portal', ['view' => 'apps']);
-            $isOdooLauncher = request()->routeIs('distributor.portal') && request('view') === 'apps';
+            $appsHomeHref = route('distributor.portal');
+            $isOdooLauncher = false;
+
+            $pendingDistOrdersBadge = \App\Models\Order::query()
+                ->where('payment_status', 'paid')
+                ->where('distributor_id', $user->id)
+                ->where('delivery_status', 'out_for_delivery')
+                ->where(function ($q) {
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('orders', 'delivery_method')) {
+                        $q->whereNull('delivery_method')
+                            ->orWhere('delivery_method', '!=', 'parcel_delivery');
+                    }
+                })
+                ->count();
 
             $odooModules = [
                 'deliveries' => [
-                    'title' => $isAr ? 'مهام التسليم الميداني' : 'Handover Tasks',
-                    'desc' => $isAr ? 'تسليم الطلبات والتحقق عبر Blind OTP' : 'Verify Blind OTP & complete deliveries',
+                    'title' => $isAr ? 'الطلبات' : 'Orders',
+                    'desc' => $isAr ? 'استقبال الطلبات الجديدة وتأكيد التسليم وإرسال رسائل التذكير' : 'Receive orders, verify OTP handover & send SMS reminders',
                     'icon' => '📦',
                     'color' => 'from-[#0F6A5F] to-[#0A4D45]',
-                    'badge' => 0,
+                    'badge' => $pendingDistOrdersBadge,
                     'href' => route('distributor.portal'),
                     'links' => [
-                        ['href' => route('distributor.portal'), 'active' => request()->routeIs('distributor.portal') && !$isOdooLauncher, 'icon' => '✓', 'label' => $isAr ? 'مهام التسليم (Blind OTP)' : 'Handover Tasks', 'badge' => 0],
+                        ['href' => route('distributor.portal'), 'active' => request()->routeIs('distributor.portal'), 'icon' => '📦', 'label' => $isAr ? 'الطلبات' : 'Orders', 'badge' => $pendingDistOrdersBadge],
+                        ['href' => route('distributor.sms'), 'active' => request()->routeIs('distributor.sms'), 'icon' => '✉', 'label' => $isAr ? 'إرسال رسائل SMS' : 'Send SMS Reminders', 'badge' => 0],
                     ],
                 ],
             ];
 
-            if (!$isOdooLauncher && !$isProfilePage) {
+            if (!$isProfilePage) {
                 $activeModuleKey = 'deliveries';
             }
         } elseif ($user?->isCustomer()) {
@@ -232,7 +244,6 @@
                     'badge' => 0,
                     'href' => route('customer.dashboard', ['tab' => 'orders']),
                     'links' => [
-                        ['href' => route('gifts.index'), 'active' => false, 'icon' => '+', 'label' => $isAr ? 'إهداء جديد' : 'Send New Gift', 'badge' => 0],
                         ['href' => route('customer.dashboard', ['tab' => 'orders']), 'active' => $custTab === 'orders' && !$isProfilePage, 'icon' => '📦', 'label' => $isAr ? 'مشترياتي وتتبع الحالة' : 'My Purchases', 'badge' => 0],
                         ['href' => route('customer.dashboard', ['tab' => 'beneficiaries']), 'active' => $custTab === 'beneficiaries' && !$isProfilePage, 'icon' => '❤', 'label' => $isAr ? 'سجل المستفيدين' : 'My Recipients', 'badge' => 0],
                     ],

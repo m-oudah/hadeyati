@@ -99,9 +99,9 @@ class SimpleXlsxService
     {
         $fp = fopen('php://temp', 'r+');
         fwrite($fp, "\xEF\xBB\xBF");
-        fputcsv($fp, $headers);
+        fputcsv($fp, array_map(fn ($v) => $this->sanitizeFormulaCell((string) ($v ?? '')), $headers));
         foreach ($rows as $row) {
-            fputcsv($fp, $row);
+            fputcsv($fp, array_map(fn ($v) => $this->sanitizeFormulaCell((string) ($v ?? '')), $row));
         }
         rewind($fp);
         $csv = stream_get_contents($fp) ?: '';
@@ -141,8 +141,8 @@ class SimpleXlsxService
 
         $sharedStrings = [];
         $sharedXml = $zip->getFromName('xl/sharedStrings.xml');
-        if ($sharedXml !== false) {
-            $sst = @simplexml_load_string($sharedXml);
+        if ($sharedXml !== false && !$this->containsUnsafeXmlDeclarations($sharedXml)) {
+            $sst = @simplexml_load_string($sharedXml, 'SimpleXMLElement', LIBXML_NONET | LIBXML_COMPACT);
             if ($sst) {
                 foreach ($sst->si as $si) {
                     if (isset($si->t)) {
@@ -161,11 +161,11 @@ class SimpleXlsxService
         $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
         $zip->close();
 
-        if ($sheetXml === false) {
+        if ($sheetXml === false || $this->containsUnsafeXmlDeclarations($sheetXml)) {
             return [];
         }
 
-        $sheet = @simplexml_load_string($sheetXml);
+        $sheet = @simplexml_load_string($sheetXml, 'SimpleXMLElement', LIBXML_NONET | LIBXML_COMPACT);
         if (!$sheet || !isset($sheet->sheetData)) {
             return [];
         }
@@ -245,7 +245,7 @@ class SimpleXlsxService
             $xml .= '<row r="' . $rowNum . '">';
             foreach (array_values($row) as $cIndex => $val) {
                 $colRef = $this->indexToColumnLetters($cIndex) . $rowNum;
-                $strVal = (string) ($val ?? '');
+                $strVal = $this->sanitizeFormulaCell((string) ($val ?? ''));
                 $xml .= '<c r="' . $colRef . '" t="inlineStr"' . $styleAttr . '><is><t>'
                     . $this->xmlEscape($strVal)
                     . '</t></is></c>';
@@ -286,5 +286,24 @@ class SimpleXlsxService
     protected function xmlEscape(string $value): string
     {
         return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+
+    /**
+     * Neutralize spreadsheet formula injection payloads (=, +, -, @, tab, CR).
+     */
+    protected function sanitizeFormulaCell(string $value): string
+    {
+        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $value;
+        }
+        return $value;
+    }
+
+    /**
+     * Reject XML containing DOCTYPE or ENTITY declarations to prevent XXE / entity expansion.
+     */
+    protected function containsUnsafeXmlDeclarations(string $xml): bool
+    {
+        return preg_match('/<!\s*(DOCTYPE|ENTITY)\b/i', $xml) === 1;
     }
 }

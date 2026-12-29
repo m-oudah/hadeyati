@@ -9,6 +9,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -29,7 +31,7 @@ class AuthController extends Controller
             'name' => 'required|string|max:120',
             'email' => 'required|email|max:150|unique:users,email',
             'phone' => 'nullable|string|max:32',
-            'password' => 'required|string|min:6|confirmed',
+            'password' => 'required|string|min:8|confirmed',
         ]);
 
         $user = User::create([
@@ -41,12 +43,6 @@ class AuthController extends Controller
             'locale' => app()->getLocale(),
             'is_active' => true,
         ]);
-
-        // Automatically attach any previous guest orders matching this buyer's email
-        Order::query()
-            ->whereNull('donor_id')
-            ->where('donor_email', $user->email)
-            ->update(['donor_id' => $user->id]);
 
         Auth::login($user);
         $request->session()->regenerate();
@@ -71,7 +67,18 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
+        $throttleKey = 'login:' . Str::lower(trim($credentials['email'])) . '|' . $request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            return back()->withErrors([
+                'email' => app()->getLocale() === 'ar'
+                    ? "تم تجاوز عدد محاولات تسجيل الدخول المسموحة. يرجى الانتظار {$seconds} ثانية."
+                    : "Too many login attempts. Please wait {$seconds} seconds.",
+            ])->onlyInput('email');
+        }
+
         if (!Auth::attempt($credentials, $request->boolean('remember'))) {
+            RateLimiter::hit($throttleKey, 60);
             return back()->withErrors([
                 'email' => app()->getLocale() === 'ar'
                     ? 'بيانات الدخول غير صحيحة.'
@@ -79,6 +86,7 @@ class AuthController extends Controller
             ])->onlyInput('email');
         }
 
+        RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
         /** @var User $user */
         $user = Auth::user();

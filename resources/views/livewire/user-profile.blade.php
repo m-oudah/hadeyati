@@ -15,33 +15,22 @@
     };
 @endphp
 
-<div class="max-w-4xl mx-auto space-y-6">
-    <!-- Breadcrumb -->
-    <nav aria-label="Breadcrumb" class="bg-white rounded-2xl border border-sanad-border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-        <ol class="flex items-center gap-2 text-xs sm:text-sm font-bold">
-            <li>
-                <a href="{{ $homeRoute }}" class="text-slate-500 hover:text-sanad-primary transition">
-                    {{ $isAr ? 'لوحة التحكم' : 'Dashboard' }}
-                </a>
-            </li>
-            <li class="text-slate-300">/</li>
-            <li class="text-sanad-primary font-black">{{ $isAr ? 'الملف الشخصي' : 'My Profile' }}</li>
-        </ol>
-        <span class="px-3 py-1 rounded-full bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold">
-            {{ $roleLabels[$user?->role] ?? $user?->role }}
-        </span>
-    </nav>
-
+<div class="w-full space-y-6">
     <!-- Profile Details Card -->
     <div class="bg-white rounded-2xl border border-sanad-border p-6 shadow-sm space-y-5">
-        <div class="flex items-center gap-4 border-b border-sanad-border pb-4">
-            <div class="w-12 h-12 rounded-2xl bg-sanad-primary text-white flex items-center justify-center text-lg font-black shrink-0">
-                {{ mb_substr($user?->name ?? 'U', 0, 1) }}
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-sanad-border pb-4">
+            <div class="flex items-center gap-4 min-w-0">
+                <div class="w-12 h-12 rounded-2xl bg-sanad-primary text-white flex items-center justify-center text-lg font-black shrink-0">
+                    {{ mb_substr($user?->name ?? 'U', 0, 1) }}
+                </div>
+                <div class="min-w-0">
+                    <h2 class="text-base sm:text-lg font-black text-sanad-primary truncate">{{ $user?->name }}</h2>
+                    <div class="text-xs text-slate-500 ltr-num truncate">{{ $user?->email }}</div>
+                </div>
             </div>
-            <div class="min-w-0">
-                <h2 class="text-base sm:text-lg font-black text-sanad-primary truncate">{{ $user?->name }}</h2>
-                <div class="text-xs text-slate-500 ltr-num truncate">{{ $user?->email }}</div>
-            </div>
+            <span class="px-3 py-1 rounded-full bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold shrink-0">
+                {{ $roleLabels[$user?->role] ?? $user?->role }}
+            </span>
         </div>
 
         @if($notice)

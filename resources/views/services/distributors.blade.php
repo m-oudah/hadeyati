@@ -81,7 +81,7 @@
             </div>
         </section>
 
-        <!-- Editorial Showcase 2: In-Store Order Preparation & Simple POS/PWA -->
+        <!-- Editorial Showcase 2: In-Store Order Preparation & Simple POS/PWA (No Bullet List Inside) -->
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center bg-white rounded-3xl border border-sanad-border p-6 sm:p-10 shadow-sm reveal-up">
             <div class="lg:col-span-6 space-y-5 order-2 lg:order-1 reveal-up reveal-delay-1">
                 <div class="inline-flex items-center gap-2 text-xs font-extrabold text-sanad-emerald">
@@ -91,23 +91,14 @@
                 <h2 class="text-2xl sm:text-3xl font-black text-sanad-primary leading-snug">
                     {{ $isAr ? 'جهّز السلال والطلبات من شاشة خفيفة تعمل على الجوال أو التابلت' : 'Prepare Baskets & Verify Pickups from Any Phone or Tablet' }}
                 </h2>
-                <ul class="space-y-3.5 text-sm text-slate-700 font-medium">
-                    <li class="flex items-start gap-3">
-                        <span class="w-6 h-6 rounded-lg bg-sanad-primaryLight text-sanad-primary flex items-center justify-center font-black text-xs shrink-0 mt-0.5">✓</span>
-                        <span>{{ $isAr ? 'استقبال فوري لطلبات السلال والأصناف الفردية وحملات المؤسسات المخصصة لمنطقتك.' : 'Instant order notifications for individual gifts, baskets, and institutional campaigns in your area.' }}</span>
-                    </li>
-                    <li class="flex items-start gap-3">
-                        <span class="w-6 h-6 rounded-lg bg-sanad-goldLight text-sanad-goldDark flex items-center justify-center font-black text-xs shrink-0 mt-0.5">✓</span>
-                        <span>{{ $isAr ? 'تأكيد الاستلام بضغطة زر داخل لوحة المتجر لإغلاق الطلب وتثبيت مستحقات المتجر فوراً.' : 'One-click handover confirmation inside the store portal to close the order and lock store credit immediately.' }}</span>
-                    </li>
-                    <li class="flex items-start gap-3">
-                        <span class="w-6 h-6 rounded-lg bg-sanad-emeraldLight text-sanad-emerald flex items-center justify-center font-black text-xs shrink-0 mt-0.5">✓</span>
-                        <span>{{ $isAr ? 'تنشيط الحركة التجارية المحلية بدعم المتاجر داخل قطاع غزة بدلاً من التوريد الخارجي المعقد.' : 'Strengthening the local economy by sourcing directly from trusted partner stores inside Gaza.' }}</span>
-                    </li>
-                </ul>
-                <div class="pt-2">
+                <p class="text-sm sm:text-base text-slate-600 leading-relaxed font-medium">
+                    {{ $isAr
+                        ? 'واجهة تشغيل عملية وسريعة مصممة خصيصاً لنقاط التوزيع والسوبرماركت داخل قطاع غزة؛ تتيح لك متابعة الطلبات الواردة، التحقق من رمز الاستلام عبر الـ SMS (SMS Code)، وإرسال تذكيرات للمستفيدين بسهولة تامة من أي جهاز.'
+                        : 'A lightweight, practical store interface built for Gaza partner supermarkets — manage incoming orders, verify SMS pickup codes, and send recipient reminders effortlessly from any phone or tablet.' }}
+                </p>
+                <div class="pt-2 flex flex-wrap items-center gap-3">
                     <a href="{{ route('distributor.portal') }}"
-                       class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sanad-primary text-white text-xs font-extrabold hover:bg-sanad-primaryDark transition shadow-sm">
+                       class="btn-shimmer inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-sanad-primary text-white text-xs sm:text-sm font-extrabold hover:bg-sanad-primaryDark transition shadow-sm">
                         <span>{{ $isAr ? 'افتح لوحة المتجر الموزع' : 'Open Store Dashboard' }}</span>
                         <span>{{ $isAr ? '←' : '→' }}</span>
                     </a>
@@ -127,6 +118,90 @@
                 </div>
             </div>
         </section>
+    </div>
+
+    <!-- Separated Partner Store Highlights (Light Gray Background, Clean Detailed Cards) -->
+    <section class="bg-slate-100/80 border-y border-sanad-border py-16 sm:py-20">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-2xl mx-auto mb-12 reveal-up">
+                <div class="inline-flex items-center gap-2 text-xs font-extrabold text-[#EA7226] tracking-wide">
+                    <span class="w-0.5 h-4 bg-[#EA7226] rounded-full"></span>
+                    <span>{{ $isAr ? 'مزايا العمل عبر لوحة المتجر الموزع' : 'How Your Store Benefits' }}</span>
+                </div>
+                <h2 class="text-2xl sm:text-4xl font-black text-sanad-primary mt-3">
+                    {{ $isAr ? 'كيف تُضاعف هديتي كفاءة متجرك وأثره المحلي؟' : 'How Hadeyati Powers Your Store & Local Economy' }}
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-600 mt-2.5 font-medium">
+                    {{ $isAr ? 'من استقبال الطلب حتى تأكيد التسليم وتثبيت المستحقات — بآلية سريعة تدعم السوق المحلي' : 'From instant order arrival to one-click confirmation and local economic impact' }}
+                </p>
+            </div>
+
+            <div class="grid gap-6 md:grid-cols-3">
+                {{-- Card 01: Instant Orders & Institutional Campaigns --}}
+                <div class="group reveal-up relative rounded-2xl border border-sanad-border bg-white p-7 shadow-sm transition duration-300 hover:border-[#EA7226]/70 hover:shadow-md hover:-translate-y-1">
+                    <span class="absolute top-5 end-5 font-mono text-xs font-bold text-[#EA7226]" dir="ltr">01</span>
+                    <div class="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-sanad-primaryLight text-sanad-primary shadow-sm">
+                        <svg class="h-8 w-8" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 5a7 7 0 0 1 7 7v5l2 3H7l2-3v-5a7 7 0 0 1 7-7z"/>
+                            <path d="M13.5 23a2.5 2.5 0 0 0 5 0" stroke="#EA7226"/>
+                            <circle cx="24" cy="8" r="2.5" fill="#EA7226" stroke="none"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-extrabold text-sanad-primary">
+                        {{ $isAr ? 'استقبال فوري للطلبات والحملات' : 'Instant Orders & Campaigns' }}
+                    </h3>
+                    <p class="mt-2.5 text-sm leading-relaxed text-slate-600 font-medium">
+                        {{ $isAr
+                            ? 'استقبال فوري لطلبات السلال والأصناف الفردية وحملات المؤسسات المخصصة لمنطقتك مباشرة على لوحة المتجر.'
+                            : 'Instant order notifications for individual gifts, baskets, and institutional campaigns assigned to your area.' }}
+                    </p>
+                </div>
+
+                {{-- Card 02: One-Click Handover Confirmation & Instant Credit --}}
+                <div class="group reveal-up relative rounded-2xl border border-sanad-border bg-white p-7 shadow-sm transition duration-300 hover:border-[#EA7226]/70 hover:shadow-md hover:-translate-y-1" style="transition-delay: 90ms;">
+                    <span class="absolute top-5 end-5 font-mono text-xs font-bold text-[#EA7226]" dir="ltr">02</span>
+                    <div class="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-sanad-primaryLight text-sanad-primary shadow-sm">
+                        <svg class="h-8 w-8" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="6" y="5" width="20" height="22" rx="3"/>
+                            <path d="M11 16.5l3.2 3.2L21 13" stroke="#EA7226" stroke-width="2.2"/>
+                            <path d="M11 10h10" stroke-opacity="0.7"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-extrabold text-sanad-primary">
+                        {{ $isAr ? 'تأكيد الاستلام وتثبيت المستحقات' : 'One-Click Confirmation & Credit' }}
+                    </h3>
+                    <p class="mt-2.5 text-sm leading-relaxed text-slate-600 font-medium">
+                        {{ $isAr
+                            ? 'تأكيد الاستلام بضغطة زر داخل لوحة المتجر لإغلاق الطلب وتثبيت مستحقات المتجر فوراً وبشفافية كاملة.'
+                            : 'One-click handover confirmation inside the store portal to close the order and lock store credit immediately.' }}
+                    </p>
+                </div>
+
+                {{-- Card 03: Supporting Gaza's Local Commerce --}}
+                <div class="group reveal-up relative rounded-2xl border border-sanad-border bg-white p-7 shadow-sm transition duration-300 hover:border-[#EA7226]/70 hover:shadow-md hover:-translate-y-1" style="transition-delay: 180ms;">
+                    <span class="absolute top-5 end-5 font-mono text-xs font-bold text-[#EA7226]" dir="ltr">03</span>
+                    <div class="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-sanad-primaryLight text-sanad-primary shadow-sm">
+                        <svg class="h-8 w-8" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 13l2-6h18l2 6"/>
+                            <path d="M5 13a3.5 3.5 0 0 0 7 0 3.5 3.5 0 0 0 7 0 3.5 3.5 0 0 0 7 0" stroke="#EA7226"/>
+                            <path d="M7 16v10h18V16"/>
+                            <path d="M13 26v-6h6v6" stroke="#EA7226"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-extrabold text-sanad-primary">
+                        {{ $isAr ? 'تنشيط الحركة التجارية المحلية' : 'Empowering Local Commerce' }}
+                    </h3>
+                    <p class="mt-2.5 text-sm leading-relaxed text-slate-600 font-medium">
+                        {{ $isAr
+                            ? 'تنشيط الحركة التجارية المحلية بدعم المتاجر داخل قطاع غزة بدلاً من التوريد الخارجي المعقد.'
+                            : 'Strengthening the local economy by sourcing directly from trusted partner stores inside Gaza instead of complex external logistics.' }}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-16">
 
         <!-- Key Partner Store Capabilities (4 Cards) -->
         <section class="space-y-6">

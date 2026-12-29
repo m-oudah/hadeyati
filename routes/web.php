@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminBackupController;
 use App\Http\Controllers\AdminBeneficiaryExcelController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CartController;
 use App\Http\Controllers\CustomerDashboardController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OrganizationController;
@@ -48,9 +49,19 @@ Route::post('/register', [AuthController::class, 'register'])->name('register.po
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 Route::get('/profile', UserProfile::class)->name('profile.edit')->middleware('auth');
 
+// Logged-in User Shopping Cart (Unpaid Abandoned Carts & Remarketing)
+Route::middleware('auth')->group(function () {
+    Route::get('/my-cart', [CartController::class, 'index'])->name('cart.index');
+    Route::delete('/my-cart/{cartItem}', [CartController::class, 'destroy'])
+        ->whereNumber('cartItem')
+        ->name('cart.destroy');
+});
+
 // Customer / Buyer Optional Dashboard (Purchase Tracking & Beneficiaries History)
 Route::middleware(['auth', 'role:customer,admin'])->group(function () {
     Route::get('/my-gifts', [CustomerDashboardController::class, 'index'])->name('customer.dashboard');
+    Route::get('/my-gifts/orders', [CustomerDashboardController::class, 'orders'])->name('customer.orders');
+    Route::get('/my-gifts/beneficiaries', [CustomerDashboardController::class, 'beneficiaries'])->name('customer.beneficiaries');
     Route::get('/my-gifts/orders/{order}', [CustomerDashboardController::class, 'showOrder'])
         ->whereNumber('order')
         ->name('customer.orders.show');
@@ -62,6 +73,8 @@ Route::middleware(['auth', 'role:customer,admin'])->group(function () {
 // Organization Portal (Bulk Orders, Bilingual Excel/CSV Imports, Closure Reports)
 Route::middleware(['auth', 'role:organization'])->prefix('organization')->name('organization.')->group(function () {
     Route::get('/', [OrganizationController::class, 'dashboard'])->name('dashboard');
+    Route::get('/batches', [OrganizationController::class, 'batches'])->name('batches');
+    Route::get('/beneficiaries', [OrganizationController::class, 'beneficiaries'])->name('beneficiaries');
     Route::get('/campaigns/create', OrganizationCampaignCreate::class)->name('campaigns.create');
     Route::get('/template', [OrganizationController::class, 'downloadTemplate'])->name('template');
     Route::post('/bulk', [OrganizationController::class, 'createBulkOrder'])->name('bulk');
@@ -72,6 +85,7 @@ Route::middleware(['auth', 'role:organization'])->prefix('organization')->name('
     Route::get('/candidates/create', OrganizationCandidateCreate::class)->name('candidates.create');
     Route::get('/candidates/export', [OrganizationController::class, 'exportCandidates'])->name('candidates.export');
     Route::get('/candidates/template', [OrganizationController::class, 'downloadCandidatesTemplate'])->name('candidates.template');
+    Route::get('/beneficiaries/print', [OrganizationController::class, 'printBeneficiaries'])->name('beneficiaries.print');
     Route::post('/candidates', [OrganizationController::class, 'storeCandidate'])->name('candidates.store');
     Route::post('/candidates/{candidate}/status', [OrganizationController::class, 'updateCandidateStatus'])->name('candidates.status');
 });

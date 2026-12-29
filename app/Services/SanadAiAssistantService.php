@@ -46,7 +46,7 @@ class SanadAiAssistantService
                 ->implode("\n");
 
             $system = "You are the official AI assistant for Hadeyati (هديتي - Hadeyati.com), a privacy-first dignified gifting platform serving all 5 Gaza Strip governorates (North, Gaza, Middle, Khan Yunis, Rafah). "
-                . "Key features: 4-step gifting checkout, 'I don't know a specific family' (Blind Pool with cooldown & strict privacy separation), Blind OTP Proof (no face photography, hashed OTP via SMS), payment via Stripe (bank card) or Jawwal Pay, currencies USD/EUR/JOD/ILS, and Organization bulk Excel portal. "
+                . "Key features: gifting checkout, 'I don't know a specific family' (verified nominated families with strict privacy separation), SMS Code handover verification (no face photography, private code via SMS), payment via Stripe (bank card) or Jawwal Pay, ILS currency, and Organization bulk Excel portal. "
                 . "Reply concisely and warmly in " . ($locale === 'ar' ? 'Arabic' : 'English') . ".\nActive catalog:\n{$catalogSummary}";
 
             $response = Http::timeout(8)->post(
@@ -94,11 +94,11 @@ class SanadAiAssistantService
                 : "Our “I Don’t Know a Specific Family” (Blind Pool) feature automatically matches your gift with a verified family in your selected governorate, keeping their PII completely separated from the donor and enforcing a cooldown period to ensure fair distribution.";
         }
 
-        // 3. Blind OTP & Privacy
-        if (preg_match('/(otp|خصوصي|كرام|تصوير|صور|توثيق|رمز|كود|privacy|verify|proof)/u', $lower)) {
+        // 3. SMS Code Verification & Privacy
+        if (preg_match('/(otp|sms|code|خصوصي|كرام|تصوير|صور|توثيق|رمز|كود|privacy|verify|proof)/u', $lower)) {
             return $isAr
-                ? "في هديتي، الخصوصية أولاً: لا نُصوّر وجوه المستفيدين نهائياً. يتم التوثيق عبر نظام التحقق الأعمى (Blind OTP)؛ حيث يُرسل رمز سري عبر SMS للمستفيد فقط ويُخزّن مشفراً (Hashed)، وعند التسليم يقدمه المستفيد للموزع لتأكيد الاستلام بأمان تام."
-                : "Privacy comes first at Hadeyati: zero face photography. Handover is verified via Blind OTP — a hashed private code sent via SMS exclusively to the recipient and checked blindly by the field distributor upon delivery.";
+                ? "في هديتي، الخصوصية أولاً: لا نُصوّر وجوه المستفيدين نهائياً. يتم التوثيق عبر «توثيق رمز استلام عبر الـ SMS (SMS Code)»؛ حيث يُرسل رمز استلام خاص عبر SMS للمستفيد فقط، وعند التسليم يقدمه المستفيد لنقطة التوزيع لتأكيد الاستلام بأمان وخصوصية تامة."
+                : "Privacy comes first at Hadeyati: zero face photography. Handover is verified via SMS Code — a private pickup code sent via SMS exclusively to the recipient and checked by the distribution point upon handover.";
         }
 
         // 4. Payment Methods (Stripe & Jawwal Pay) & Currencies

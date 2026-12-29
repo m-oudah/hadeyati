@@ -60,10 +60,9 @@
                 <thead class="bg-sanad-surface text-xs text-slate-500 border-b border-sanad-border">
                     <tr>
                         <th class="px-4 py-3.5 text-start">{{ $isAr ? 'رقم الطلب' : 'Order #' }}</th>
-                        <th class="px-4 py-3.5 text-start">{{ $isAr ? 'محافظة التسليم' : 'Delivery Governorate' }}</th>
-                        <th class="px-4 py-3.5 text-center">{{ $isAr ? 'طريقة التوثيق' : 'Verification Method' }}</th>
-                        <th class="px-4 py-3.5 text-start">{{ $isAr ? 'رقم الجوال (SMS OTP)' : 'Mobile (SMS OTP)' }}</th>
-                        <th class="px-4 py-3.5 text-start">{{ $isAr ? 'حالة التسليم / إدخال OTP' : 'Delivery Status / OTP' }}</th>
+                        <th class="px-4 py-3.5 text-start">{{ $isAr ? 'صنف الطلب / السلة الجاهزة' : 'Order Item / Ready Basket' }}</th>
+                        <th class="px-4 py-3.5 text-start">{{ $isAr ? 'رقم الجوال (SMS Code)' : 'Mobile (SMS Code)' }}</th>
+                        <th class="px-4 py-3.5 text-start">{{ $isAr ? 'حالة التسليم / إدخال رمز الاستلام' : 'Delivery Status / SMS Code' }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-sanad-border">
@@ -79,42 +78,33 @@
                             <td class="px-4 py-4 align-top">
                                 <div class="font-black text-sanad-primary ltr-num">#{{ $order->order_number }}</div>
                                 <div class="text-[11px] text-slate-500 mt-0.5 ltr-num">{{ $order->created_at?->format('Y-m-d H:i') }}</div>
-                                <div class="mt-1 space-y-0.5 text-[11px] text-slate-600 font-semibold">
-                                    @foreach($order->items as $it)
-                                        <div>• {{ $it->localizedSnapshotName() }} (×<span class="ltr-num">{{ $it->quantity }}</span>)</div>
-                                    @endforeach
+                            </td>
+
+                            <!-- Order Item / Ready Basket -->
+                            <td class="px-4 py-4 align-top">
+                                <div class="space-y-1.5">
+                                    @forelse($order->items as $it)
+                                        @php
+                                            $isBasket = in_array($it->item?->type, ['basket', 'custom_basket'], true) || !empty($it->custom_components_json);
+                                        @endphp
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 {{ $isBasket ? 'bg-sanad-goldLight text-sanad-goldDark' : 'bg-sanad-primaryLight text-sanad-primary' }}">
+                                                {{ $isBasket ? ($isAr ? 'سلة جاهزة' : 'Basket') : ($isAr ? 'صنف' : 'Item') }}
+                                            </span>
+                                            <span class="font-extrabold text-slate-800">{{ $it->localizedSnapshotName() }}</span>
+                                            <span class="text-xs font-black text-sanad-primary ltr-num">(×{{ $it->quantity }})</span>
+                                        </div>
+                                    @empty
+                                        <span class="text-slate-400">—</span>
+                                    @endforelse
                                 </div>
                             </td>
 
-                            <!-- Governorate -->
-                            <td class="px-4 py-4 align-top">
-                                <div class="font-extrabold text-slate-800">{{ $order->governorate?->localized('name') ?? '—' }}</div>
-                                @if($order->city)
-                                    <div class="text-[11px] text-slate-500 mt-0.5">{{ $order->city->localized('name') }}</div>
-                                @endif
-                            </td>
-
-                            <!-- Verification Method -->
-                            <td class="px-4 py-4 text-center align-top">
-                                @if($isDelivered)
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">
-                                        🔐 {{ $isAr ? 'موثق بـ OTP' : 'Verified OTP' }}
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-100 text-orange-800 text-[11px] font-extrabold">
-                                        📩 {{ $isAr ? 'رمز SMS OTP' : 'SMS OTP' }}
-                                    </span>
-                                @endif
-                            </td>
-
-                            <!-- Recipient Phone (SMS OTP Phone) -->
+                            <!-- Recipient Phone (SMS Code Phone) -->
                             <td class="px-4 py-4 align-top">
                                 <span class="font-black text-sanad-primary ltr-num text-sm">
                                     {{ $recipientPhone ?: '—' }}
                                 </span>
-                                <div class="text-[10px] text-slate-500 mt-0.5">
-                                    {{ $isAr ? 'رقم استلام رسالة OTP' : 'OTP SMS Recipient' }}
-                                </div>
                             </td>
 
                             <!-- Delivery Status + Live OTP Input for Undelivered Rows -->
@@ -131,32 +121,29 @@
                                     @endif
                                 @else
                                     <div class="space-y-2">
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sanad-gold text-white text-[11px] font-extrabold">
-                                            ● {{ $isAr ? 'لم يتم التسليم بعد' : 'Pending Delivery' }}
-                                        </span>
-
-                                        <div class="flex items-center gap-2">
+                                        <div class="flex flex-wrap items-center gap-2">
                                             <input type="text"
-                                                   wire:model.live="otpInputs.{{ $order->id }}"
+                                                   wire:model="otpInputs.{{ $order->id }}"
                                                    dir="ltr"
                                                    maxlength="6"
                                                    inputmode="numeric"
                                                    oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
-                                                   placeholder="{{ $isAr ? 'أدخل كود OTP (6 أرقام)' : 'Enter 6-digit OTP' }}"
-                                                   class="w-44 rounded-xl border-2 {{ $rowError ? 'border-red-500 bg-red-50/50' : 'border-sanad-gold/60 bg-white' }} px-3 py-2 text-center font-black tracking-[0.25em] text-sm focus:outline-none focus:border-sanad-primary">
-                                            <span wire:loading wire:target="otpInputs.{{ $order->id }}" class="text-[11px] font-extrabold text-sanad-primary">
-                                                {{ $isAr ? 'جاري الفحص...' : 'Checking...' }}
-                                            </span>
+                                                   placeholder="{{ $isAr ? 'رمز الاستلام (6 أرقام)' : '6-digit SMS Code' }}"
+                                                   class="w-40 rounded-xl border-2 {{ $rowError ? 'border-red-500 bg-red-50/50' : 'border-sanad-gold/60 bg-white' }} px-3 py-2 text-center font-black tracking-[0.25em] text-sm focus:outline-none focus:border-sanad-primary">
+                                            <button type="button"
+                                                    wire:click="verifyDelivery({{ $order->id }})"
+                                                    wire:loading.attr="disabled"
+                                                    wire:target="verifyDelivery({{ $order->id }})"
+                                                    class="px-3.5 py-2 rounded-xl bg-sanad-primary text-white text-xs font-extrabold hover:bg-sanad-primaryDark transition shadow-sm shrink-0">
+                                                <span wire:loading.remove wire:target="verifyDelivery({{ $order->id }})">✓ {{ $isAr ? 'التحقق من OTP' : 'Verify OTP' }}</span>
+                                                <span wire:loading wire:target="verifyDelivery({{ $order->id }})">{{ $isAr ? 'جاري الفحص...' : 'Checking...' }}</span>
+                                            </button>
                                         </div>
 
                                         @if($rowError)
                                             <div class="text-xs font-extrabold text-red-600 flex items-center gap-1">
                                                 <span>⚠</span>
                                                 <span>{{ $rowError }}</span>
-                                            </div>
-                                        @else
-                                            <div class="text-[10px] text-orange-800/80 font-semibold">
-                                                {{ $isAr ? 'يتم التحقق والتسليم تلقائياً فور إدخال الكود المكون من 6 أرقام.' : 'Auto-verifies immediately upon entering 6 digits.' }}
                                             </div>
                                         @endif
                                     </div>
@@ -165,7 +152,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-4 py-12 text-center text-slate-400 text-xs font-semibold">
+                            <td colspan="4" class="px-4 py-12 text-center text-slate-400 text-xs font-semibold">
                                 {{ $isAr ? 'لا توجد طلبات واردة لنقطة التوزيع حالياً.' : 'No orders assigned to this distribution point yet.' }}
                             </td>
                         </tr>

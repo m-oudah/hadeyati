@@ -461,24 +461,44 @@
 
                             <!-- Mode Selection -->
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <label class="cursor-pointer rounded-2xl p-4 border-2 transition duration-200 {{ $fulfillmentMode === 'specific_recipient' ? 'border-sanad-primary bg-sanad-primaryLight/40 shadow-sm' : 'border-sanad-border hover:border-sanad-primary/50' }}">
+                                <label class="cursor-pointer rounded-2xl p-5 border-2 transition duration-200 flex items-start gap-4 {{ $fulfillmentMode === 'specific_recipient' ? 'border-sanad-primary bg-sanad-primaryLight/40 shadow-md ring-2 ring-sanad-primary/15' : 'border-sanad-border bg-white hover:border-sanad-primary/50' }}">
                                     <input type="radio" wire:model.live="fulfillmentMode" value="specific_recipient" class="sr-only">
-                                    <div class="font-extrabold text-sm text-sanad-primary">
-                                        {{ app()->getLocale() === 'ar' ? 'عائلة أو شخص أعرفه' : 'A Specific Family I Know' }}
+                                    <div class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition {{ $fulfillmentMode === 'specific_recipient' ? 'bg-sanad-primary text-white shadow-sm' : 'bg-sanad-primaryLight text-sanad-primary' }}">
+                                        <!-- Family / Specific Person SVG Icon -->
+                                        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <circle cx="9" cy="7" r="3.5"/>
+                                            <path d="M2.5 20a6.5 6.5 0 0 1 13 0"/>
+                                            <circle cx="17.5" cy="9" r="2.5"/>
+                                            <path d="M16.5 14.5c2.6.4 4.5 2.4 4.5 5.5"/>
+                                        </svg>
                                     </div>
-                                    <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-                                        {{ app()->getLocale() === 'ar' ? 'أدخل اسم ورقم جوال المستفيد للتنسيق معه وتسليم الهدية بكرامة وخصوصية.' : 'Enter recipient name and mobile to coordinate dignified delivery.' }}
-                                    </p>
+                                    <div class="min-w-0">
+                                        <div class="font-extrabold text-sm text-sanad-primary">
+                                            {{ app()->getLocale() === 'ar' ? 'عائلة أو شخص أعرفه' : 'A Specific Family I Know' }}
+                                        </div>
+                                        <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                                            {{ app()->getLocale() === 'ar' ? 'أدخل اسم ورقم جوال المستفيد للتنسيق معه وتسليم الهدية بكرامة وخصوصية.' : 'Enter recipient name and mobile to coordinate dignified delivery.' }}
+                                        </p>
+                                    </div>
                                 </label>
 
-                                <label class="cursor-pointer rounded-2xl p-4 border-2 transition duration-200 {{ $fulfillmentMode === 'blind_pool' ? 'border-sanad-gold bg-sanad-goldLight shadow-sm' : 'border-sanad-border hover:border-sanad-gold/60' }}">
+                                <label class="cursor-pointer rounded-2xl p-5 border-2 transition duration-200 flex items-start gap-4 {{ $fulfillmentMode === 'blind_pool' ? 'border-sanad-gold bg-sanad-goldLight shadow-md ring-2 ring-sanad-gold/15' : 'border-sanad-border bg-white hover:border-sanad-gold/60' }}">
                                     <input type="radio" wire:model.live="fulfillmentMode" value="blind_pool" class="sr-only">
-                                    <div class="font-extrabold text-sm text-sanad-primary">
-                                        {{ __('wasanad.hero_cta_blind') }}
+                                    <div class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition {{ $fulfillmentMode === 'blind_pool' ? 'bg-sanad-gold text-white shadow-sm' : 'bg-sanad-goldLight text-sanad-goldDark' }}">
+                                        <!-- Heart & Dignified Discreet Gift SVG Icon -->
+                                        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M12 20.5s-7-4.5-8.5-9A5 5 0 0 1 12 6.8a5 5 0 0 1 8.5 4.7c-1.5 4.5-8.5 9-8.5 9z"/>
+                                            <path d="M9.5 11.8l1.7 1.7 3.5-3.5"/>
+                                        </svg>
                                     </div>
-                                    <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-                                        {{ app()->getLocale() === 'ar' ? 'توجيه هديتك عبر إدارة المنصة لأسرة موثقة مع فصل تام للبيانات وضمان عدالة التوزيع.' : 'Routed by platform administration to a verified family with full privacy and fair distribution.' }}
-                                    </p>
+                                    <div class="min-w-0">
+                                        <div class="font-extrabold text-sm text-sanad-primary">
+                                            {{ __('wasanad.hero_cta_blind') }}
+                                        </div>
+                                        <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                                            {{ app()->getLocale() === 'ar' ? 'توجيه هديتك عبر إدارة المنصة لأسرة موثقة مع فصل تام للبيانات وضمان عدالة التوزيع.' : 'Routed by platform administration to a verified family with full privacy and fair distribution.' }}
+                                        </p>
+                                    </div>
                                 </label>
                             </div>
 
@@ -487,7 +507,7 @@
                                     <div>
                                         <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'اسم المستفيد الكامل' : 'Recipient Full Name' }}</label>
                                         <input type="text" wire:model="recipientName"
-                                               placeholder="{{ app()->getLocale() === 'ar' ? 'مثال: عائلة أبو خالد' : 'e.g. Abu Khaled Family' }}"
+                                               placeholder="{{ app()->getLocale() === 'ar' ? 'مثال: محمد عبدالله' : 'e.g. Abu Khaled Family' }}"
                                                class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-3 text-sm font-semibold focus:outline-none focus:border-sanad-primary focus:ring-2 focus:ring-sanad-primary/15">
                                         @error('recipientName') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
                                     </div>
@@ -526,33 +546,39 @@
                                 </h2>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'المحافظة (محافظات قطاع غزة الخمس)' : 'Governorate' }}</label>
-                                    <select wire:model.live="governorateId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-3 text-sm font-bold focus:outline-none focus:border-sanad-primary">
-                                        @foreach($governorates as $gov)
-                                            <option value="{{ $gov->id }}">{{ $gov->localized('name') }}</option>
-                                        @endforeach
-                                    </select>
-                                    @error('governorateId') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'المدينة / الحي' : 'City / Area' }}</label>
-                                    <select wire:model.live="cityId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-3 text-sm font-semibold focus:outline-none focus:border-sanad-primary">
-                                        <option value="">{{ app()->getLocale() === 'ar' ? '— اختياري —' : '— Optional —' }}</option>
-                                        @foreach($cities as $city)
-                                            <option value="{{ $city->id }}">{{ $city->localized('name') }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            </div>
-
                             <div>
                                 <label class="block text-xs font-extrabold text-sanad-primary mb-2.5">
                                     {{ app()->getLocale() === 'ar' ? 'اختر طريقة التسليم:' : 'Choose Delivery Method:' }}
                                 </label>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <!-- Square Card 1: Direct Delivery with Courier on Bike Icon & Fee -->
+                                    <!-- Square Card 1 (Right in RTL — Default): Accredited Pickup Point -->
+                                    <button type="button" wire:click="selectDeliveryOption('pickup')"
+                                            class="text-start rounded-2xl p-5 border-2 transition duration-200 flex flex-col justify-between gap-4 {{ $deliveryOption === 'pickup' ? 'border-sanad-emerald bg-sanad-emeraldLight/70 shadow-md ring-2 ring-sanad-emerald/15' : 'border-sanad-border bg-white hover:border-sanad-emerald/50' }}">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 transition {{ $deliveryOption === 'pickup' ? 'bg-sanad-emerald text-white shadow-sm' : 'bg-sanad-emeraldLight text-sanad-emerald' }}">
+                                                <!-- Storefront / Pickup Hub SVG Icon -->
+                                                <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M3 9l1.5-5h15L21 9"/>
+                                                    <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/>
+                                                    <path d="M5 12v8h14v-8"/>
+                                                    <path d="M9.5 20v-5h5v5"/>
+                                                </svg>
+                                            </div>
+                                            <span class="px-3 py-1 rounded-full text-xs font-black {{ $deliveryOption === 'pickup' ? 'bg-sanad-emerald text-white' : 'bg-sanad-emeraldLight text-sanad-emerald' }}">
+                                                {{ app()->getLocale() === 'ar' ? 'مجاناً' : 'Free' }}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <div class="font-black text-sm text-sanad-primary">
+                                                {{ app()->getLocale() === 'ar' ? 'استلام من نقطة استلام معتمدة' : 'Accredited Pickup Point' }}
+                                            </div>
+                                            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                                                {{ app()->getLocale() === 'ar' ? 'يتم إرسال بيانات وعنوان نقطة الاستلام للمستفيد لاحقاً عبر رسالة.' : 'Pickup point address and details will be sent to the recipient later.' }}
+                                            </p>
+                                        </div>
+                                    </button>
+
+                                    <!-- Square Card 2 (Left in RTL): Direct Delivery with Courier on Bike Icon & Fee -->
                                     <button type="button" wire:click="selectDeliveryOption('direct')"
                                             class="text-start rounded-2xl p-5 border-2 transition duration-200 flex flex-col justify-between gap-4 {{ $deliveryOption === 'direct' ? 'border-sanad-primary bg-sanad-primaryLight/45 shadow-md ring-2 ring-sanad-primary/15' : 'border-sanad-border bg-white hover:border-sanad-primary/50' }}">
                                         <div class="flex items-start justify-between gap-3">
@@ -580,41 +606,51 @@
                                             </p>
                                         </div>
                                     </button>
+                                </div>
+                            </div>
 
-                                    <!-- Square Card 2: Accredited Pickup Point (Details Sent Later) -->
-                                    <button type="button" wire:click="selectDeliveryOption('pickup')"
-                                            class="text-start rounded-2xl p-5 border-2 transition duration-200 flex flex-col justify-between gap-4 {{ $deliveryOption === 'pickup' ? 'border-sanad-emerald bg-sanad-emeraldLight/70 shadow-md ring-2 ring-sanad-emerald/15' : 'border-sanad-border bg-white hover:border-sanad-emerald/50' }}">
-                                        <div class="flex items-start justify-between gap-3">
-                                            <div class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 transition {{ $deliveryOption === 'pickup' ? 'bg-sanad-emerald text-white shadow-sm' : 'bg-sanad-emeraldLight text-sanad-emerald' }}">
-                                                <!-- Storefront / Pickup Hub SVG Icon -->
-                                                <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                                    <path d="M3 9l1.5-5h15L21 9"/>
-                                                    <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/>
-                                                    <path d="M5 12v8h14v-8"/>
-                                                    <path d="M9.5 20v-5h5v5"/>
-                                                </svg>
-                                            </div>
-                                            <span class="px-3 py-1 rounded-full text-xs font-black {{ $deliveryOption === 'pickup' ? 'bg-sanad-emerald text-white' : 'bg-sanad-emeraldLight text-sanad-emerald' }}">
-                                                {{ app()->getLocale() === 'ar' ? 'مجاناً' : 'Free' }}
-                                            </span>
-                                        </div>
-                                        <div>
-                                            <div class="font-black text-sm text-sanad-primary">
-                                                {{ app()->getLocale() === 'ar' ? 'استلام من نقطة استلام معتمدة' : 'Accredited Pickup Point' }}
-                                            </div>
-                                            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-                                                {{ app()->getLocale() === 'ar' ? 'يتم إرسال بيانات وعنوان نقطة الاستلام للمستفيد لاحقاً عبر رسالة.' : 'Pickup point address and details will be sent to the recipient later.' }}
-                                            </p>
-                                        </div>
-                                    </button>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? '1. المحافظة *' : '1. Governorate *' }}</label>
+                                    <select wire:model.live="governorateId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-3 text-sm font-bold focus:outline-none focus:border-sanad-primary">
+                                        @foreach($governorates as $gov)
+                                            <option value="{{ $gov->id }}">{{ $gov->localized('name') }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('governorateId') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? '2. المدينة' : '2. City' }}</label>
+                                    <select wire:model.live="cityId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-3 text-sm font-semibold focus:outline-none focus:border-sanad-primary">
+                                        <option value="">{{ app()->getLocale() === 'ar' ? '— اختر المدينة —' : '— Select City —' }}</option>
+                                        @foreach($cities as $city)
+                                            <option value="{{ $city->id }}">{{ $city->localized('name') }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                             </div>
 
                             @if($fulfillmentMode === 'specific_recipient' && $deliveryOption === 'direct')
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? '3. الحي *' : '3. Neighborhood *' }}</label>
+                                        <input type="text" wire:model="recipientNeighborhood"
+                                               placeholder="{{ app()->getLocale() === 'ar' ? 'مثال: حي الرمال / تل الهوى / المعسكر...' : 'e.g. Al-Rimal / Tel Al-Hawa...' }}"
+                                               class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-3 text-sm font-semibold focus:outline-none focus:border-sanad-primary focus:ring-2 focus:ring-sanad-primary/15">
+                                        @error('recipientNeighborhood') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? '4. أقرب معلم *' : '4. Nearest Landmark *' }}</label>
+                                        <input type="text" wire:model="recipientNearestLandmark"
+                                               placeholder="{{ app()->getLocale() === 'ar' ? 'مثال: قرب مسجد / مدرسة / دوار معروف...' : 'e.g. Near mosque, school, roundabout...' }}"
+                                               class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-3 text-sm font-semibold focus:outline-none focus:border-sanad-primary focus:ring-2 focus:ring-sanad-primary/15">
+                                        @error('recipientNearestLandmark') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
+                                    </div>
+                                </div>
                                 <div>
-                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'العنوان التفصيلي للمستفيد' : 'Detailed Address' }}</label>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? '5. وصف العنوان التفصيلي *' : '5. Detailed Address Description *' }}</label>
                                     <textarea wire:model="recipientAddress" rows="3"
-                                              placeholder="{{ app()->getLocale() === 'ar' ? 'الشارع، أقرب معلم معروف، الطابق أو تفاصيل الوصول...' : 'Street, nearest landmark, building/delivery instructions...' }}"
+                                              placeholder="{{ app()->getLocale() === 'ar' ? 'الشارع، رقم العمارة، الطابق، أو أي تفاصيل إضافية للوصول...' : 'Street, building number, floor, or delivery instructions...' }}"
                                               class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-3 text-sm font-medium focus:outline-none focus:border-sanad-primary focus:ring-2 focus:ring-sanad-primary/15"></textarea>
                                     @error('recipientAddress') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
                                 </div>
@@ -643,49 +679,41 @@
                                 </h2>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 @foreach($packagingTypes as $pkg)
                                     @php
                                         $isFreePkg = (float) $pkg->price_usd <= 0;
                                         $isSelectedPkg = $packagingTypeId === $pkg->id;
                                     @endphp
-                                    <label class="cursor-pointer rounded-2xl p-4 border-2 transition duration-200 flex flex-col justify-between gap-3 {{ $isSelectedPkg ? 'border-sanad-gold bg-sanad-goldLight shadow-sm scale-[1.01]' : 'border-sanad-border bg-white hover:border-sanad-gold/50' }}">
+                                    <label class="cursor-pointer rounded-2xl p-5 border-2 transition duration-200 flex flex-col justify-between gap-3 {{ $isSelectedPkg ? 'border-sanad-gold bg-sanad-goldLight shadow-md ring-2 ring-sanad-gold/15' : 'border-sanad-border bg-white hover:border-sanad-gold/50' }}">
                                         <input type="radio" wire:model.live="packagingTypeId" value="{{ $pkg->id }}" class="sr-only">
                                         <div class="space-y-2.5">
-                                            <div class="w-11 h-11 rounded-xl flex items-center justify-center transition {{ $isSelectedPkg ? 'bg-sanad-gold text-white shadow-sm' : 'bg-sanad-primaryLight text-sanad-primary' }}">
-                                                @if($isFreePkg)
-                                                    <!-- Standard Box Packaging Icon -->
-                                                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
-                                                        <path d="m3.3 7 8.7 5 8.7-5"/>
-                                                        <path d="M12 22V12"/>
-                                                    </svg>
-                                                @elseif($loop->last)
-                                                    <!-- Luxury Gift Box with Heart/Card Icon -->
-                                                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                                        <rect x="3" y="8" width="18" height="4" rx="1"/>
-                                                        <path d="M12 8v13"/>
-                                                        <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/>
-                                                        <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>
-                                                    </svg>
-                                                @else
-                                                    <!-- Gift Ribbon & Card Packaging Icon -->
-                                                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                                        <path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/>
-                                                        <rect x="2" y="7" width="20" height="5" rx="1"/>
-                                                        <path d="M12 22V7"/>
-                                                        <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/>
-                                                        <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
-                                                    </svg>
-                                                @endif
+                                            <div class="flex items-center justify-between gap-3">
+                                                <div class="w-12 h-12 rounded-2xl flex items-center justify-center transition {{ $isSelectedPkg ? 'bg-sanad-gold text-white shadow-sm' : 'bg-sanad-primaryLight text-sanad-primary' }}">
+                                                    @if($isFreePkg)
+                                                        <!-- Dignified Standard Wrap Box Icon -->
+                                                        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                                                            <path d="m3.3 7 8.7 5 8.7-5"/>
+                                                            <path d="M12 22V12"/>
+                                                        </svg>
+                                                    @else
+                                                        <!-- Custom Gift Bag & Personalized Card Icon -->
+                                                        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                            <path d="M6 8h12l1 12H5L6 8z"/>
+                                                            <path d="M9 8V6a3 3 0 0 1 6 0v2"/>
+                                                            <path d="M9.5 14.5l1.5 1.5 3.5-3.5"/>
+                                                        </svg>
+                                                    @endif
+                                                </div>
+                                                <span class="px-3 py-1 rounded-full text-xs font-black ltr-num {{ $isFreePkg ? 'bg-sanad-emeraldLight text-sanad-emerald' : ($isSelectedPkg ? 'bg-sanad-gold text-white' : 'bg-sanad-goldLight text-sanad-goldDark') }}">
+                                                    {{ !$isFreePkg ? $currencyService->format((float) $pkg->price_usd, $currency) : (app()->getLocale() === 'ar' ? 'مجاني' : 'Free') }}
+                                                </span>
                                             </div>
                                             <div>
                                                 <div class="font-extrabold text-sm text-sanad-primary">{{ $pkg->localized('name') }}</div>
                                                 <p class="text-xs text-slate-600 mt-1 leading-relaxed">{{ $pkg->localized('description') }}</p>
                                             </div>
-                                        </div>
-                                        <div class="text-sm font-black text-sanad-emerald pt-2 border-t border-sanad-border/60 ltr-num">
-                                            {{ !$isFreePkg ? $currencyService->format((float) $pkg->price_usd, $currency) : (app()->getLocale() === 'ar' ? 'مجاني' : 'Free') }}
                                         </div>
                                     </label>
                                 @endforeach
@@ -952,15 +980,17 @@
                                             </div>
                                             <div>
                                                 <label class="block text-xs font-bold text-slate-600 mb-1.5">
-                                                    {{ app()->getLocale() === 'ar' ? 'أدخل رمز التأكيد المكون من 6 أرقام (يتم التحقق والدفع تلقائياً)' : 'Enter 6-digit OTP Code (Auto-verifies & completes payment)' }}
+                                                    {{ app()->getLocale() === 'ar' ? 'أدخل رمز التأكيد المكون من 6 أرقام' : 'Enter 6-digit OTP Code' }}
                                                 </label>
                                                 <div class="flex flex-wrap items-center gap-3">
-                                                    <input type="text" wire:model.live="jawwalPayOtp" dir="ltr" inputmode="numeric" maxlength="6" placeholder="••••••"
+                                                    <input type="text" wire:model="jawwalPayOtp" dir="ltr" inputmode="numeric" maxlength="6" placeholder="••••••"
                                                            oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
                                                            class="w-full sm:w-56 rounded-xl border border-sanad-emerald/40 bg-sanad-surface px-4 py-2.5 text-center text-base font-black tracking-[0.35em] focus:outline-none focus:border-sanad-emerald">
-                                                    <span wire:loading wire:target="jawwalPayOtp" class="text-xs font-extrabold text-sanad-emerald">
-                                                        {{ app()->getLocale() === 'ar' ? 'جاري التحقق وتأكيد الدفع تلقائياً...' : 'Verifying & confirming payment...' }}
-                                                    </span>
+                                                    <button type="button" wire:click="submitOrder" wire:loading.attr="disabled"
+                                                            class="px-5 py-2.5 rounded-xl bg-sanad-emerald text-white text-xs sm:text-sm font-extrabold hover:bg-sanad-emeraldDark transition shadow-sm">
+                                                        <span wire:loading.remove wire:target="submitOrder">✓ {{ app()->getLocale() === 'ar' ? 'التحقق من OTP وتأكيد الدفع' : 'Verify OTP & Confirm Payment' }}</span>
+                                                        <span wire:loading wire:target="submitOrder">{{ app()->getLocale() === 'ar' ? 'جاري التحقق والتأكيد...' : 'Verifying...' }}</span>
+                                                    </button>
                                                 </div>
                                                 @error('jawwalPayOtp') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
                                             </div>
@@ -993,7 +1023,7 @@
                                     class="btn-shimmer px-8 py-3.5 rounded-2xl bg-gradient-to-r from-sanad-emerald to-sanad-primary text-white text-sm font-black hover:shadow-xl hover:shadow-sanad-emerald/30 hover:-translate-y-0.5 transition duration-300">
                                 <span wire:loading.remove>
                                     @if($paymentGateway === 'jawwal_pay')
-                                        {{ app()->getLocale() === 'ar' ? 'تأكيد الدفع عبر جوال بي' : 'Confirm with Jawwal Pay' }}
+                                        {{ app()->getLocale() === 'ar' ? 'التحقق من OTP وتأكيد الدفع' : 'Verify OTP & Confirm Payment' }}
                                     @elseif($paymentGateway === 'stripe')
                                         {{ app()->getLocale() === 'ar' ? 'تأكيد الدفع بالبطاقة (Stripe)' : 'Confirm Card Payment (Stripe)' }}
                                     @else

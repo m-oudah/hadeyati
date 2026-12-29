@@ -17,21 +17,6 @@ class DistributorPortal extends Component
     public ?string $feedbackMessage = null;
     public bool $feedbackSuccess = false;
 
-    /**
-     * Automatically verify OTP as soon as 6 digits are entered in any order row.
-     */
-    public function updatedOtpInputs($value, $orderId): void
-    {
-        $id = (int) $orderId;
-        $clean = substr(preg_replace('/\D+/', '', (string) $value), 0, 6);
-        $this->otpInputs[$id] = $clean;
-        unset($this->otpErrors[$id]);
-
-        if (strlen($clean) === 6) {
-            $this->verifyDelivery($id, app(BlindOtpService::class));
-        }
-    }
-
     public function verifyDelivery(int $orderId, BlindOtpService $blindOtpService): void
     {
         $order = Order::query()
@@ -102,7 +87,7 @@ class DistributorPortal extends Component
         $user = auth()->user();
 
         $orders = Order::query()
-            ->with(['governorate', 'city', 'pickupPoint', 'items', 'beneficiary', 'verification'])
+            ->with(['governorate', 'city', 'pickupPoint', 'items.item', 'beneficiary', 'verification'])
             ->where('payment_status', 'paid')
             ->where('distributor_id', $user->id)
             ->whereIn('delivery_status', ['out_for_delivery', 'delivered_otp', 'delivered_exception'])

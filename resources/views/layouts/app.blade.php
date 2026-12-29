@@ -314,7 +314,7 @@
                             {{ __('wasanad.nav_admin') }}
                         </a>
                     @elseif(auth()->user()->isCustomer())
-                        <a href="{{ route('customer.dashboard') }}" class="nav-link-fx text-sanad-goldDark hover:text-sanad-gold transition {{ request()->routeIs('customer.*') ? 'active' : '' }}">
+                        <a href="{{ route('customer.orders') }}" class="nav-link-fx text-sanad-goldDark hover:text-sanad-gold transition {{ request()->routeIs('customer.*') ? 'active' : '' }}">
                             {{ app()->getLocale() === 'ar' ? 'مشترياتي' : 'My Purchases' }}
                         </a>
                     @endif
@@ -323,19 +323,101 @@
 
             <div class="flex items-center gap-3">
                 @auth
-                    <span class="hidden sm:inline-flex items-center gap-2 text-xs font-bold text-slate-700 bg-sanad-surface px-3 py-1.5 rounded-xl border border-sanad-border">
-                        <span class="w-2 h-2 rounded-full bg-sanad-emerald"></span>
-                        {{ auth()->user()->name }}
-                        <span class="px-2 py-0.5 rounded-md bg-sanad-primaryLight text-[10px] font-extrabold text-sanad-primary">
-                            {{ auth()->user()->role }}
-                        </span>
-                    </span>
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-xl border border-sanad-border hover:border-sanad-primary hover:text-sanad-primary hover:bg-sanad-primaryLight/40 transition">
-                            {{ __('wasanad.nav_logout') }}
+                    @php
+                        $unpaidCartCount = auth()->user()->unpaidCartCount();
+                        $isArNav = app()->getLocale() === 'ar';
+                    @endphp
+                    <!-- Logged-in User Dropdown Menu (Click on Username) -->
+                    <div class="relative" x-data="{ userMenuOpen: false }" @click.outside="userMenuOpen = false">
+                        <button type="button"
+                                @click="userMenuOpen = !userMenuOpen"
+                                class="inline-flex items-center gap-2 text-xs font-extrabold text-sanad-primary bg-sanad-surface hover:bg-sanad-primaryLight/60 px-3.5 py-2 rounded-xl border border-sanad-border hover:border-sanad-primary/40 transition shadow-sm">
+                            <span class="w-6 h-6 rounded-lg bg-sanad-primary text-white flex items-center justify-center text-[11px] font-black shrink-0">
+                                {{ mb_substr(auth()->user()->name, 0, 1) }}
+                            </span>
+                            <span class="max-w-[120px] sm:max-w-[160px] truncate">{{ auth()->user()->name }}</span>
+                            @if($unpaidCartCount > 0)
+                                <span class="px-1.5 py-0.5 rounded-full bg-sanad-gold text-white text-[10px] font-black ltr-num leading-none" title="{{ $isArNav ? 'أصناف في سلة الشراء' : 'Items in Cart' }}">
+                                    {{ $unpaidCartCount }}
+                                </span>
+                            @endif
+                            <svg class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" :class="userMenuOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                            </svg>
                         </button>
-                    </form>
+
+                        <div x-show="userMenuOpen"
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                             x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
+                             style="display: none;"
+                             class="absolute end-0 mt-2 w-60 rounded-2xl bg-white border border-sanad-border shadow-xl py-2 z-50">
+                            <div class="px-4 py-2.5 border-b border-sanad-border/70">
+                                <div class="text-xs font-black text-sanad-primary truncate">{{ auth()->user()->name }}</div>
+                                <div class="text-[11px] text-slate-500 truncate ltr-num">{{ auth()->user()->email }}</div>
+                            </div>
+
+                            <!-- Shopping Cart Option -->
+                            <a href="{{ route('cart.index') }}"
+                               class="flex items-center justify-between gap-2 px-4 py-2.5 text-xs font-extrabold text-sanad-slate hover:bg-sanad-goldLight/60 hover:text-sanad-goldDark transition">
+                                <span class="flex items-center gap-2">
+                                    <span>🛒</span>
+                                    <span>{{ $isArNav ? 'سلة الشراء' : 'Shopping Cart' }}</span>
+                                </span>
+                                @if($unpaidCartCount > 0)
+                                    <span class="px-2 py-0.5 rounded-full bg-sanad-gold text-white text-[10px] font-black ltr-num">
+                                        {{ $unpaidCartCount }} {{ $isArNav ? 'لم يُدفع' : 'unpaid' }}
+                                    </span>
+                                @endif
+                            </a>
+
+                            @if(auth()->user()->isAdmin())
+                                <a href="{{ route('admin.dashboard') }}"
+                                   class="flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-sanad-slate hover:bg-sanad-primaryLight/50 hover:text-sanad-primary transition">
+                                    <span>⚙</span>
+                                    <span>{{ __('wasanad.nav_admin') }}</span>
+                                </a>
+                            @elseif(auth()->user()->isOrganization())
+                                <a href="{{ route('organization.batches') }}"
+                                   class="flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-sanad-slate hover:bg-sanad-primaryLight/50 hover:text-sanad-primary transition">
+                                    <span>🏢</span>
+                                    <span>{{ $isArNav ? 'بوابة المؤسسة' : 'Organization Portal' }}</span>
+                                </a>
+                            @elseif(auth()->user()->isDistributor())
+                                <a href="{{ route('distributor.portal') }}"
+                                   class="flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-sanad-slate hover:bg-sanad-primaryLight/50 hover:text-sanad-primary transition">
+                                    <span>🏪</span>
+                                    <span>{{ $isArNav ? 'بوابة الموزع' : 'Distributor Portal' }}</span>
+                                </a>
+                            @else
+                                <a href="{{ route('customer.orders') }}"
+                                   class="flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-sanad-slate hover:bg-sanad-primaryLight/50 hover:text-sanad-primary transition">
+                                    <span>🎁</span>
+                                    <span>{{ $isArNav ? 'مشترياتي' : 'My Purchases' }}</span>
+                                </a>
+                            @endif
+
+                            <a href="{{ route('profile.edit') }}"
+                               class="flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-sanad-slate hover:bg-sanad-surface hover:text-sanad-primary transition">
+                                <span>👤</span>
+                                <span>{{ $isArNav ? 'الملف الشخصي' : 'My Profile' }}</span>
+                            </a>
+
+                            <div class="border-t border-sanad-border/70 mt-1 pt-1">
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button type="submit"
+                                            class="w-full text-start flex items-center gap-2 px-4 py-2.5 text-xs font-extrabold text-red-600 hover:bg-red-50 transition">
+                                        <span>↩</span>
+                                        <span>{{ __('wasanad.nav_logout') }}</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
                 @else
                     <a href="{{ route('login') }}" class="btn-shimmer text-xs font-extrabold px-4 sm:px-5 py-2.5 rounded-xl bg-gradient-to-r from-sanad-primary to-sanad-emerald text-white hover:shadow-lg hover:shadow-sanad-primary/25 transition duration-300">
                         {{ __('wasanad.nav_login') }}
@@ -382,14 +464,25 @@
                class="block px-4 py-2.5 rounded-xl text-sm font-bold {{ request()->routeIs('contact') ? 'bg-sanad-primaryLight text-sanad-primary' : 'text-sanad-slate hover:bg-sanad-surface' }}">
                 {{ app()->getLocale() === 'ar' ? 'تواصل معنا' : 'Contact Us' }}
             </a>
-            <a href="{{ route('gift.checkout') }}" onclick="toggleSanadMobileMenu(false)"
+            <a href="{{ route('gifts.index') }}" onclick="toggleSanadMobileMenu(false)"
                class="block px-4 py-2.5 rounded-xl text-sm font-extrabold text-center bg-sanad-gold text-white hover:bg-sanad-goldDark transition mt-2">
-                {{ __('wasanad.nav_gift') }}
+                🎁 {{ app()->getLocale() === 'ar' ? 'أهدِ الآن' : 'Gift Now' }}
             </a>
             @auth
+                <a href="{{ route('cart.index') }}" onclick="toggleSanadMobileMenu(false)"
+                   class="flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-extrabold text-sanad-goldDark bg-sanad-goldLight/70">
+                    <span>🛒 {{ app()->getLocale() === 'ar' ? 'سلة الشراء' : 'Shopping Cart' }}</span>
+                    @if(auth()->user()->unpaidCartCount() > 0)
+                        <span class="px-2 py-0.5 rounded-full bg-sanad-gold text-white text-xs font-black ltr-num">{{ auth()->user()->unpaidCartCount() }}</span>
+                    @endif
+                </a>
                 @if(auth()->user()->isAdmin())
                     <a href="{{ route('admin.dashboard') }}" class="block px-4 py-2.5 rounded-xl text-sm font-bold text-sanad-primary bg-sanad-primaryLight/60">
                         {{ __('wasanad.nav_admin') }}
+                    </a>
+                @elseif(auth()->user()->isCustomer())
+                    <a href="{{ route('customer.orders') }}" class="block px-4 py-2.5 rounded-xl text-sm font-bold text-sanad-primary bg-sanad-primaryLight/60">
+                        {{ app()->getLocale() === 'ar' ? 'مشترياتي' : 'My Purchases' }}
                     </a>
                 @endif
             @endauth

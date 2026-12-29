@@ -20,6 +20,8 @@ class Order extends Model
         'assigned_beneficiary_ids',
         'governorate_id',
         'city_id',
+        'recipient_neighborhood',
+        'recipient_nearest_landmark',
         'pickup_point_id',
         'recipient_name_encrypted',
         'recipient_phone_encrypted',
@@ -101,6 +103,21 @@ class Order extends Model
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);
+    }
+
+    public function fullFormattedRecipientAddress(): string
+    {
+        $parts = array_filter([
+            $this->governorate?->localized('name'),
+            $this->city?->localized('name'),
+            trim((string) ($this->recipient_neighborhood ?? '')),
+            trim((string) ($this->recipient_nearest_landmark ?? '')) !== ''
+                ? ((app()->getLocale() === 'ar' ? 'قرب ' : 'Near ') . trim((string) $this->recipient_nearest_landmark))
+                : '',
+            trim((string) ($this->recipient_address_encrypted ?? '')),
+        ], fn ($v) => $v !== null && $v !== '');
+
+        return implode(' — ', $parts);
     }
 
     public function pickupPoint(): BelongsTo

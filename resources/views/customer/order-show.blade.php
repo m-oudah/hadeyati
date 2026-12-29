@@ -35,7 +35,7 @@
     <nav aria-label="Breadcrumb" class="bg-white rounded-2xl border border-sanad-border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
         <ol class="flex items-center gap-2 text-xs sm:text-sm font-bold">
             <li>
-                <a href="{{ route('customer.dashboard', ['tab' => 'orders']) }}" class="text-slate-500 hover:text-sanad-primary transition">
+                <a href="{{ route('customer.orders') }}" class="text-slate-500 hover:text-sanad-primary transition">
                     {{ $isAr ? 'مشترياتي وتتبع الحالة' : 'My Purchases' }}
                 </a>
             </li>
@@ -230,12 +230,18 @@
             @endif
             <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'المحافظة' : 'Governorate' }}</span><span class="font-bold">{{ $order->governorate?->localized('name') ?? '—' }}</span></div>
             @if($order->city)
-                <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'المدينة / الحي' : 'City' }}</span><span class="font-bold">{{ $order->city->localized('name') }}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'المدينة' : 'City' }}</span><span class="font-bold">{{ $order->city->localized('name') }}</span></div>
+            @endif
+            @if(!$order->isBlindPool() && !empty($order->recipient_neighborhood))
+                <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'الحي' : 'Neighborhood' }}</span><span class="font-bold">{{ $order->recipient_neighborhood }}</span></div>
+            @endif
+            @if(!$order->isBlindPool() && !empty($order->recipient_nearest_landmark))
+                <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'أقرب معلم' : 'Nearest Landmark' }}</span><span class="font-bold">{{ $order->recipient_nearest_landmark }}</span></div>
             @endif
             @if($order->pickupPoint)
                 <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'نقطة الاستلام' : 'Pickup Point' }}</span><span class="font-bold text-sanad-emerald">{{ $order->pickupPoint->localized('name') }}</span></div>
             @elseif(!$order->isBlindPool() && $order->recipient_address_encrypted)
-                <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'العنوان' : 'Address' }}</span><span class="font-semibold text-end">{{ $order->recipient_address_encrypted }}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'وصف العنوان التفصيلي' : 'Detailed Address' }}</span><span class="font-semibold text-end">{{ $order->recipient_address_encrypted }}</span></div>
             @endif
         </div>
     </div>

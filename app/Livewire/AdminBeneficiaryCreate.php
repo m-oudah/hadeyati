@@ -18,6 +18,8 @@ class AdminBeneficiaryCreate extends Component
     public string $phone = '';
     public ?int $governorateId = null;
     public ?int $cityId = null;
+    public string $neighborhood = '';
+    public string $nearestLandmark = '';
     public string $address = '';
     public int $familySize = 5;
     public string $notes = '';
@@ -50,6 +52,8 @@ class AdminBeneficiaryCreate extends Component
             'phone' => 'required|digits:10',
             'governorateId' => 'required|exists:governorates,id',
             'cityId' => 'nullable|exists:cities,id',
+            'neighborhood' => 'required|string|max:120',
+            'nearestLandmark' => 'required|string|max:180',
             'address' => 'required|string|max:300',
             'familySize' => 'required|integer|min:1|max:25',
             'notes' => 'nullable|string|max:500',
@@ -63,6 +67,9 @@ class AdminBeneficiaryCreate extends Component
             'phone.digits' => app()->getLocale() === 'ar'
                 ? 'رقم التواصل يجب أن يتكون من 10 أرقام فقط (مثل 0599123456).'
                 : 'Phone number must be exactly 10 digits.',
+            'neighborhood.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال اسم الحي.' : 'Neighborhood is required.',
+            'nearestLandmark.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال أقرب معلم.' : 'Nearest landmark is required.',
+            'address.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال وصف العنوان التفصيلي.' : 'Detailed address description is required.',
         ]);
 
         if (BeneficiaryPool::existsByNationalId($this->nationalId)) {
@@ -102,6 +109,12 @@ class AdminBeneficiaryCreate extends Component
         ];
         if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'national_id_hash')) {
             $payload['national_id_hash'] = BeneficiaryPool::hashNationalId($this->nationalId);
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'neighborhood')) {
+            $payload['neighborhood'] = trim($this->neighborhood) ?: null;
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'nearest_landmark')) {
+            $payload['nearest_landmark'] = trim($this->nearestLandmark) ?: null;
         }
 
         $ben = BeneficiaryPool::create($payload);

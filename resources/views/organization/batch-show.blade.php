@@ -10,7 +10,7 @@
     <nav aria-label="Breadcrumb" class="bg-white rounded-2xl border border-sanad-border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
         <ol class="flex items-center gap-2 text-xs sm:text-sm font-bold">
             <li>
-                <a href="{{ route('organization.dashboard', ['tab' => 'batches']) }}" class="text-slate-500 hover:text-sanad-primary transition">
+                <a href="{{ route('organization.batches') }}" class="text-slate-500 hover:text-sanad-primary transition">
                     {{ $isAr ? 'إدارة الحملات' : 'Manage Campaigns' }}
                 </a>
             </li>
@@ -31,7 +31,7 @@
                class="px-4 py-2 rounded-xl bg-sanad-primary text-white text-xs font-extrabold hover:bg-sanad-primaryDark transition shadow-sm">
                 ⬇ {{ $isAr ? 'تصدير تقرير الإغلاق CSV' : 'Export Closure CSV' }}
             </a>
-            <a href="{{ route('organization.dashboard', ['tab' => 'batches']) }}"
+            <a href="{{ route('organization.batches') }}"
                class="px-4 py-2 rounded-xl border border-sanad-border bg-sanad-surface text-xs font-extrabold text-sanad-slate hover:border-sanad-primary transition">
                 {{ $isAr ? '← العودة لإدارة الحملات' : '← Back to Campaigns' }}
             </a>

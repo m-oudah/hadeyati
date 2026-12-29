@@ -63,6 +63,20 @@ class User extends Authenticatable
         return $this->hasMany(OrganizationBatch::class, 'organization_id');
     }
 
+    public function cartItems(): HasMany
+    {
+        return $this->hasMany(CartItem::class);
+    }
+
+    public function unpaidCartCount(): int
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('cart_items')) {
+            return 0;
+        }
+
+        return (int) $this->cartItems()->where('status', CartItem::STATUS_UNPAID)->count();
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === self::ROLE_ADMIN;

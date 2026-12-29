@@ -23,7 +23,7 @@ class PackagingType extends Model
     ];
 
     protected $casts = [
-        'price_usd' => 'decimal:2',
+        'price_usd' => 'decimal:4',
         'is_default' => 'boolean',
         'is_active' => 'boolean',
     ];

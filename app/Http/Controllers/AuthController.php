@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
+use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -46,6 +47,7 @@ class AuthController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+        $this->syncGuestCartToUser($user);
 
         ActivityLog::record(
             'auth',
@@ -55,7 +57,7 @@ class AuthController extends Controller
             $user
         );
 
-        return redirect()->route('customer.dashboard')->with('status', app()->getLocale() === 'ar'
+        return redirect()->route('customer.orders')->with('status', app()->getLocale() === 'ar'
             ? 'مرحباً بك! تم إنشاء حسابك بنجاح ويمكنك الآن تتبع جميع مشترياتك والمستفيدين.'
             : 'Welcome! Your account is ready to track all your purchases and recipients.');
     }
@@ -103,6 +105,8 @@ class AuthController extends Controller
             ])->onlyInput('email');
         }
 
+        $this->syncGuestCartToUser($user);
+
         ActivityLog::record(
             'auth',
             'auth.login',
@@ -113,11 +117,50 @@ class AuthController extends Controller
 
         return match ($user->role) {
             User::ROLE_ADMIN => redirect()->route('admin.dashboard'),
-            User::ROLE_ORGANIZATION => redirect()->route('organization.dashboard'),
+            User::ROLE_ORGANIZATION => redirect()->route('organization.batches'),
             User::ROLE_DISTRIBUTOR => redirect()->route('distributor.portal'),
-            User::ROLE_CUSTOMER => redirect()->route('customer.dashboard'),
+            User::ROLE_CUSTOMER => redirect()->route('customer.orders'),
             default => redirect()->route('home'),
         };
+    }
+
+    protected function syncGuestCartToUser(User $user): void
+    {
+        $guestCart = session()->pull('guest_cart_items', []);
+        if (empty($guestCart) || !\Illuminate\Support\Facades\Schema::hasTable('cart_items')) {
+            return;
+        }
+
+        $hasStep = \Illuminate\Support\Facades\Schema::hasColumn('cart_items', 'current_step');
+        $hasState = \Illuminate\Support\Facades\Schema::hasColumn('cart_items', 'checkout_state_json');
+
+        foreach ($guestCart as $draft) {
+            if (empty($draft['item_id'])) {
+                continue;
+            }
+            $payload = [
+                'quantity' => max(1, (int) ($draft['quantity'] ?? 1)),
+                'custom_components_json' => $draft['custom_components_json'] ?? null,
+                'unit_price_usd' => (float) ($draft['unit_price_usd'] ?? 0),
+                'subtotal_usd' => (float) ($draft['subtotal_usd'] ?? 0),
+                'customer_email' => $user->email,
+            ];
+            if ($hasStep) {
+                $payload['current_step'] = (int) ($draft['current_step'] ?? 1);
+            }
+            if ($hasState) {
+                $payload['checkout_state_json'] = $draft['checkout_state_json'] ?? null;
+            }
+
+            CartItem::query()->updateOrCreate(
+                [
+                    'user_id' => $user->id,
+                    'item_id' => (int) $draft['item_id'],
+                    'status' => CartItem::STATUS_UNPAID,
+                ],
+                $payload
+            );
+        }
     }
 
     public function logout(Request $request): RedirectResponse

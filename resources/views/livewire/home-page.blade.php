@@ -1,15 +1,22 @@
 @php $isAr = app()->getLocale() === 'ar'; @endphp
 <div>
-    <!-- Hero Section: Auto-Rotating Button-Free Slider (Individual Gifting <-> Organization Services) -->
+    <!-- Hero Section: Auto-Rotating Slider (Individual Gifting <-> Organization Services) -->
     <section
         x-data="{
             slide: 0,
             timer: null,
-            init() {
+            startTimer() {
                 if (this.timer) clearInterval(this.timer);
                 this.timer = setInterval(() => {
                     this.slide = (this.slide + 1) % 2;
                 }, 6000);
+            },
+            goTo(idx) {
+                this.slide = idx;
+                this.startTimer();
+            },
+            init() {
+                this.startTimer();
             },
             destroy() {
                 if (this.timer) clearInterval(this.timer);
@@ -28,6 +35,37 @@
                     transform: translateY(0);
                 }
             }
+            @keyframes heroTextShimmer {
+                0% { background-position: 200% center; }
+                100% { background-position: -200% center; }
+            }
+            @keyframes heroDiagonalPulse {
+                0%, 100% { stroke-opacity: 0.55; }
+                50% { stroke-opacity: 1; }
+            }
+            @keyframes heroProgressFill {
+                0% { width: 0%; }
+                100% { width: 100%; }
+            }
+            @keyframes btnGlowPulse {
+                0%, 100% { box-shadow: 0 10px 25px -5px rgba(234, 114, 38, 0.35), 0 0 0 0 rgba(234, 114, 38, 0.45); }
+                50% { box-shadow: 0 14px 30px -5px rgba(234, 114, 38, 0.5), 0 0 0 8px rgba(234, 114, 38, 0); }
+            }
+            @keyframes spinUltraSlow {
+                from { transform: rotate(0deg); }
+                to { transform: rotate(360deg); }
+            }
+            .hero-text-shimmer {
+                background: linear-gradient(110deg, #FFB37B 20%, #FFF3E6 48%, #EA7226 70%, #FFB37B 100%);
+                background-size: 240% auto;
+                -webkit-background-clip: text;
+                background-clip: text;
+                color: transparent;
+                animation: heroTextShimmer 4.5s linear infinite;
+            }
+            .hero-diagonal-glow {
+                animation: heroDiagonalPulse 3.2s ease-in-out infinite;
+            }
             .hero-title-float-up {
                 animation: heroTitleFloatUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
                 will-change: opacity, transform;
@@ -35,6 +73,35 @@
             .hero-title-float-up-delay {
                 animation: heroTitleFloatUp 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
                 will-change: opacity, transform;
+            }
+            .hero-sub-float-up {
+                animation: heroTitleFloatUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.24s both;
+                will-change: opacity, transform;
+            }
+            .hero-cta-float-up {
+                animation: heroTitleFloatUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.36s both;
+                will-change: opacity, transform;
+            }
+            .hero-photo-active {
+                opacity: 1;
+                transform: scale(1.06);
+                transition: opacity 1000ms ease-in-out, transform 6500ms ease-out;
+                will-change: opacity, transform;
+            }
+            .hero-photo-inactive {
+                opacity: 0;
+                transform: scale(1);
+                transition: opacity 1000ms ease-in-out, transform 0ms linear 1000ms;
+                will-change: opacity, transform;
+            }
+            .hero-progress-bar {
+                animation: heroProgressFill 6s linear forwards;
+            }
+            .btn-glow-pulse {
+                animation: btnGlowPulse 2.8s ease-in-out infinite;
+            }
+            .animate-spin-ultra-slow {
+                animation: spinUltraSlow 95s linear infinite;
             }
             @media (min-width: 1024px) {
                 .hero-slant-rtl {
@@ -46,9 +113,15 @@
             }
         </style>
 
-        <!-- Warm Orange & Soft Teal Ambient Glows -->
+        <!-- Warm Orange & Soft Teal Ambient Glows + Subtle Geometric Pattern Behind Text -->
         <div aria-hidden="true" class="pointer-events-none absolute -top-28 -start-20 w-[420px] h-[420px] rounded-full bg-sanad-gold/25 blur-3xl animate-blob"></div>
         <div aria-hidden="true" class="pointer-events-none absolute bottom-0 start-1/4 w-80 h-80 rounded-full bg-[#147D70]/35 blur-3xl animate-blob-delayed"></div>
+        <svg aria-hidden="true" class="pointer-events-none absolute -bottom-32 -start-24 w-[460px] h-[460px] text-white opacity-[0.045] animate-spin-ultra-slow" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round">
+            <rect x="34" y="34" width="132" height="132"/>
+            <rect x="34" y="34" width="132" height="132" transform="rotate(45 100 100)"/>
+            <rect x="60" y="60" width="80" height="80"/>
+            <rect x="60" y="60" width="80" height="80" transform="rotate(45 100 100)"/>
+        </svg>
 
         <!-- Text Content Column (Right Half in RTL / Left Half in LTR) -->
         <div class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
@@ -68,23 +141,25 @@
                             <span>🎁 {{ $isAr ? 'منصة العطاء والإهداء الكريم لأهلنا في غزة' : 'Dignified Giving & Gifting for Families in Gaza' }}</span>
                         </div>
 
-                        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.25] tracking-tight text-white">
+                        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.25] tracking-tight text-white animate-float-slow">
                             @if($isAr)
-                                <span class="block" :class="{ 'hero-title-float-up': slide === 0 }">اجعل عطاءك <span class="text-[#FFB37B]">هديةً كريمة</span></span>
+                                <span class="block" :class="{ 'hero-title-float-up': slide === 0 }">اجعل عطاءك <span class="hero-text-shimmer">هديةً كريمة</span></span>
                                 <span class="block mt-1" :class="{ 'hero-title-float-up-delay': slide === 0 }">وسنداً خفيّاً يُسعد القلوب</span>
                             @else
-                                <span class="block" :class="{ 'hero-title-float-up': slide === 0 }">Turn Your Generosity into a <span class="text-[#FFB37B]">Dignified Gift</span></span>
+                                <span class="block" :class="{ 'hero-title-float-up': slide === 0 }">Turn Your Generosity into a <span class="hero-text-shimmer">Dignified Gift</span></span>
                             @endif
                         </h1>
 
-                        <p class="text-base sm:text-lg text-white/90 leading-relaxed font-medium">
+                        <p class="text-base sm:text-lg text-white/90 leading-relaxed font-medium"
+                           :class="{ 'hero-sub-float-up': slide === 0 }">
                             {{ $isAr
                                 ? 'أرسل سلة غذائية مغلفة كهدية، أو طرد رعاية للأطفال، أو أصنافاً أساسية لعائلة تعرفها في غزة — أو تبرّع بها لأسرة موثقة عبر ميزة الصدقة الخفية بخصوصية وكرامة تامة.'
                                 : 'Send a gift-wrapped food basket, infant care pack, or essential staples to a family you know in Gaza — or donate discreetly to a verified family in complete privacy and dignity.' }}
                         </p>
 
                         <!-- Primary Giving CTAs -->
-                        <div class="flex flex-wrap items-center gap-3.5 pt-1">
+                        <div class="flex flex-wrap items-center gap-3.5 pt-1"
+                             :class="{ 'hero-cta-float-up': slide === 0 }">
                             <a href="{{ route('gifts.index', ['type' => 'basket', 'mode' => 'blind_pool']) }}"
                                class="btn-shimmer px-7 py-4 rounded-2xl bg-sanad-gold text-white font-black text-sm hover:bg-sanad-goldDark hover:shadow-xl hover:shadow-sanad-gold/35 hover:-translate-y-0.5 transition duration-300 flex items-center gap-2">
                                 <span>🎁</span>
@@ -109,24 +184,26 @@
                             <span>🏢 {{ $isAr ? 'خدمات المؤسسات والجمعيات والمبادرات الخيرية' : 'For Organizations, Charities & Initiatives' }}</span>
                         </div>
 
-                        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.25] tracking-tight text-white">
+                        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.25] tracking-tight text-white animate-float-slow">
                             @if($isAr)
-                                <span class="block" :class="{ 'hero-title-float-up': slide === 1 }">نفّذ حملات <span class="text-[#FFB37B]">مؤسستك</span></span>
+                                <span class="block" :class="{ 'hero-title-float-up': slide === 1 }">نفّذ حملات <span class="hero-text-shimmer">مؤسستك</span></span>
                                 <span class="block mt-1" :class="{ 'hero-title-float-up-delay': slide === 1 }">لإغاثة أسر غزة بكرامة وشفافية</span>
                             @else
-                                <span class="block" :class="{ 'hero-title-float-up': slide === 1 }">Run Your <span class="text-[#FFB37B]">Organization</span></span>
+                                <span class="block" :class="{ 'hero-title-float-up': slide === 1 }">Run Your <span class="hero-text-shimmer">Organization</span></span>
                                 <span class="block mt-1" :class="{ 'hero-title-float-up-delay': slide === 1 }">Campaigns Across Gaza in Dignity</span>
                             @endif
                         </h2>
 
-                        <p class="text-base sm:text-lg text-white/90 leading-relaxed font-medium">
+                        <p class="text-base sm:text-lg text-white/90 leading-relaxed font-medium"
+                           :class="{ 'hero-sub-float-up': slide === 1 }">
                             {{ $isAr
                                 ? 'أدِر كشوف المستفيدين، استورد قوائم Excel وطابقها تلقائياً لمنع التكرار، وتابع توزيع الطرود عبر متاجرنا المعتمدة في محافظات غزة الخمس مع تقارير إغلاق دقيقة ومتابعة فورية.'
                                 : 'Manage beneficiary lists, import and match Excel sheets automatically, track distribution across our Gaza partner stores, and export accurate closure reports.' }}
                         </p>
 
                         <!-- Organization Service CTAs -->
-                        <div class="flex flex-wrap items-center gap-3.5 pt-1">
+                        <div class="flex flex-wrap items-center gap-3.5 pt-1"
+                             :class="{ 'hero-cta-float-up': slide === 1 }">
                             <a href="{{ route('contact') }}"
                                class="btn-shimmer px-7 py-4 rounded-2xl bg-sanad-gold text-white font-black text-sm hover:bg-sanad-goldDark hover:shadow-xl hover:shadow-sanad-gold/35 hover:-translate-y-0.5 transition duration-300 flex items-center gap-2">
                                 <span>✉</span>
@@ -139,42 +216,71 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Interactive 6-Second Auto-Rotation Progress Indicators -->
+                <div class="flex items-center gap-2.5 pt-2" role="tablist" aria-label="{{ $isAr ? 'شرائح الهيرو' : 'Hero slides' }}">
+                    <button type="button" @click="goTo(0)"
+                            aria-label="{{ $isAr ? 'إهداء الأفراد' : 'Individual Gifting' }}"
+                            class="h-2 rounded-full overflow-hidden transition-all duration-500 bg-white/25 hover:bg-white/40 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sanad-gold/70"
+                            :class="slide === 0 ? 'w-16' : 'w-6'">
+                        <span x-show="slide === 0" class="block h-full bg-sanad-gold rounded-full hero-progress-bar"></span>
+                    </button>
+                    <button type="button" @click="goTo(1)"
+                            aria-label="{{ $isAr ? 'خدمات المؤسسات' : 'Organization Services' }}"
+                            class="h-2 rounded-full overflow-hidden transition-all duration-500 bg-white/25 hover:bg-white/40 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sanad-gold/70"
+                            :class="slide === 1 ? 'w-16' : 'w-6'">
+                        <span x-show="slide === 1" style="display: none;" class="block h-full bg-sanad-gold rounded-full hero-progress-bar"></span>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <!-- Full-Bleed Left-Half Photo (RTL) / Right-Half Photo (LTR) with Crossfade Slider & Slanted Divider -->
+        <!-- Full-Bleed Left-Half Photo (RTL) / Right-Half Photo (LTR) with Crossfade Slider, Ken Burns & Slanted Divider -->
         <div class="relative h-80 sm:h-96 lg:h-auto lg:absolute lg:inset-y-0 lg:end-0 lg:w-[51%] overflow-hidden {{ $isAr ? 'hero-slant-rtl' : 'hero-slant-ltr' }}">
             <!-- Slide 0 Photo: Gaza Delivery Courier -->
             <img src="{{ asset('images/hero-gifting.jpg') }}?v=7"
                  alt="{{ $isAr ? 'عامل توصيل على دراجة كهربائية يسلّم كيس مواد غذائية لطفل عند مدخل بيت في غزة عبر هديتي' : 'Palestinian courier on an electric bike handing a food bag to a child at a Gaza home doorway via Hadeyati' }}"
-                 class="absolute inset-0 w-full h-full object-cover object-center transition-[opacity,transform] duration-1000 ease-in-out"
-                 style="opacity: 1; transform: scale(1);"
-                 :style="slide === 0 ? 'opacity: 1; transform: scale(1);' : 'opacity: 0; transform: scale(1.05);'">
+                 class="absolute inset-0 w-full h-full object-cover object-center"
+                 :class="slide === 0 ? 'hero-photo-active' : 'hero-photo-inactive'">
 
             <!-- Slide 1 Photo: Organization Distribution in Gaza -->
             <img src="{{ asset('images/org-packing-parcels.jpg') }}?v=4"
                  alt="{{ $isAr ? 'منسق مؤسسة في غزة يسلم كرتونة تموينية كبيرة لمستلم من غزة بكرامة' : 'Organization coordinator in Gaza handing a large food carton to a recipient in dignity' }}"
-                 class="absolute inset-0 w-full h-full object-cover object-center transition-[opacity,transform] duration-1000 ease-in-out"
-                 style="opacity: 0; transform: scale(1.05);"
-                 :style="slide === 1 ? 'opacity: 1; transform: scale(1);' : 'opacity: 0; transform: scale(1.05);'">
+                 class="absolute inset-0 w-full h-full object-cover object-center"
+                 :class="slide === 1 ? 'hero-photo-active' : 'hero-photo-inactive'">
 
-            <!-- Soft Edge & Bottom Tint for Blending -->
-            <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#073832]/60 via-transparent to-[#073832]/15 z-10"></div>
+            <!-- Deep Edge & Slanted Seam Vignette for Seamless Blending -->
+            <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#073832]/70 via-transparent to-[#073832]/20 z-10"></div>
+            <div aria-hidden="true" class="hidden lg:block pointer-events-none absolute inset-y-0 start-0 w-28 {{ $isAr ? 'bg-gradient-to-l' : 'bg-gradient-to-r' }} from-[#073832]/55 via-[#073832]/20 to-transparent z-10"></div>
 
-            <!-- Subtle Diagonal Orange Accent Line along the Slanted Divider -->
+            <!-- Glowing Diagonal Orange Accent Line along the Slanted Divider -->
             <svg aria-hidden="true" class="hidden lg:block pointer-events-none absolute inset-0 w-full h-full z-10" viewBox="0 0 100 100" preserveAspectRatio="none">
                 @if($isAr)
-                    <line x1="88" y1="0" x2="100" y2="100" stroke="#EA7226" stroke-width="0.9" stroke-opacity="0.85" />
+                    <line x1="88" y1="0" x2="100" y2="100" stroke="#EA7226" stroke-width="2.2" stroke-opacity="0.25" class="hero-diagonal-glow" />
+                    <line x1="88" y1="0" x2="100" y2="100" stroke="#FFB37B" stroke-width="0.9" stroke-opacity="0.9" class="hero-diagonal-glow" />
                 @else
-                    <line x1="12" y1="0" x2="0" y2="100" stroke="#EA7226" stroke-width="0.9" stroke-opacity="0.85" />
+                    <line x1="12" y1="0" x2="0" y2="100" stroke="#EA7226" stroke-width="2.2" stroke-opacity="0.25" class="hero-diagonal-glow" />
+                    <line x1="12" y1="0" x2="0" y2="100" stroke="#FFB37B" stroke-width="0.9" stroke-opacity="0.9" class="hero-diagonal-glow" />
                 @endif
             </svg>
 
-            <!-- Dynamic Caption Pill on Bottom of Photo -->
-            <div class="absolute bottom-5 start-6 lg:start-14 z-20">
-                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sanad-gold/95 text-white text-xs font-extrabold shadow-lg transition-all duration-500">
-                    <span x-show="slide === 0">{{ $isAr ? 'هدية مغلّفة ببطاقة دعاء ومحبة' : 'Gift-wrapped with a personal prayer card' }}</span>
-                    <span x-show="slide === 1" style="display: none;">{{ $isAr ? 'توزيع مؤسسي منظم يحفظ خصوصية وكرامة الأسر' : 'Organized institutional distribution in dignity' }}</span>
+            <!-- Floating Glassmorphism Trust Card on Bottom of Photo -->
+            <div class="absolute bottom-5 start-6 lg:start-14 z-20 animate-float-slow">
+                <div class="rounded-2xl bg-[#073832]/75 backdrop-blur-md border border-white/25 px-4 py-3 text-white shadow-2xl max-w-xs">
+                    <div x-show="slide === 0" class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-sanad-gold text-white flex items-center justify-center text-base shadow-md shrink-0">🎁</span>
+                        <div class="leading-tight">
+                            <div class="text-xs font-black text-[#FFB37B]">{{ $isAr ? 'هدية مغلّفة ببطاقة دعاء ومحبة' : 'Gift-wrapped with a prayer card' }}</div>
+                            <div class="text-[11px] text-white/85 font-semibold mt-0.5">{{ $isAr ? '✓ تغطية 5 محافظات • خصوصية 100%' : '✓ 5 Gaza Governorates • 100% Privacy' }}</div>
+                        </div>
+                    </div>
+                    <div x-show="slide === 1" style="display: none;" class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-xl bg-sanad-gold text-white flex items-center justify-center text-base shadow-md shrink-0">🏢</span>
+                        <div class="leading-tight">
+                            <div class="text-xs font-black text-[#FFB37B]">{{ $isAr ? 'توزيع مؤسسي منظم بكرامة' : 'Dignified Institutional Campaigns' }}</div>
+                            <div class="text-[11px] text-white/85 font-semibold mt-0.5">{{ $isAr ? '✓ مطابقة Excel • تقارير إغلاق دقيقة' : '✓ Excel Matching • Closure Reports' }}</div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -230,15 +336,16 @@
             </a>
         </div>
 
-        <!-- Strictly 4 Gifts in One Single Row -->
+        <!-- Strictly 4 Gifts in One Single Row (Staggered Reveal + Animated Count-Up) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            @foreach($items as $item)
+            @foreach($items as $idx => $item)
                 @php
                     $status = $item->aggregateAvailability(null);
                     $priceUsd = $item->effectivePriceUsd(null);
                     $showCounter = $globalShowCounter && $item->show_orders_count;
+                    $delayClass = 'reveal-delay-' . (($idx % 4) + 1);
                 @endphp
-                <article class="reveal-up sanad-card bg-white rounded-3xl border border-sanad-border overflow-hidden flex flex-col group">
+                <article class="reveal-up {{ $delayClass }} sanad-card bg-white rounded-3xl border border-sanad-border overflow-hidden flex flex-col group">
                     <div class="relative aspect-[4/3] bg-sanad-surface overflow-hidden">
                         <img src="{{ $item->imageUrl() }}"
                              alt="{{ $item->localized('image_alt') ?? $item->localized('name') }}"
@@ -265,8 +372,31 @@
                         </div>
 
                         @if($showCounter)
-                            <div class="absolute top-3 end-3 px-2.5 py-1 rounded-full bg-white/95 border border-sanad-gold/50 text-[10px] font-extrabold text-sanad-primary shadow-sm flex items-center gap-1">
-                                <span class="ltr-num text-sanad-gold font-black">{{ number_format($item->orders_count) }}</span>
+                            <div x-data="{
+                                    target: {{ (int) $item->orders_count }},
+                                    current: 0,
+                                    started: false,
+                                    init() {
+                                        if (this.target <= 0) { this.current = 0; return; }
+                                        const obs = new IntersectionObserver((entries) => {
+                                            if (entries[0].isIntersecting && !this.started) {
+                                                this.started = true;
+                                                const duration = 900;
+                                                const start = performance.now();
+                                                const tick = (now) => {
+                                                    const p = Math.min(1, (now - start) / duration);
+                                                    this.current = Math.round((1 - Math.pow(1 - p, 3)) * this.target);
+                                                    if (p < 1) requestAnimationFrame(tick);
+                                                };
+                                                requestAnimationFrame(tick);
+                                                obs.disconnect();
+                                            }
+                                        }, { threshold: 0.2 });
+                                        obs.observe(this.$el);
+                                    }
+                                }"
+                                class="absolute top-3 end-3 px-2.5 py-1 rounded-full bg-white/95 border border-sanad-gold/50 text-[10px] font-extrabold text-sanad-primary shadow-sm flex items-center gap-1">
+                                <span class="ltr-num text-sanad-gold font-black" x-text="current.toLocaleString()">{{ number_format($item->orders_count) }}</span>
                                 <span>{{ $isAr ? 'إهداء' : 'gifts' }}</span>
                             </div>
                         @endif
@@ -334,7 +464,7 @@
                 </div>
             </div>
             <a href="{{ route('gifts.index', ['type' => 'basket', 'mode' => 'blind_pool']) }}"
-               class="shrink-0 btn-shimmer px-7 py-4 rounded-2xl bg-sanad-gold text-white font-black text-sm hover:bg-sanad-goldDark hover:shadow-xl hover:shadow-sanad-gold/30 transition">
+               class="shrink-0 btn-shimmer btn-glow-pulse px-7 py-4 rounded-2xl bg-sanad-gold text-white font-black text-sm hover:bg-sanad-goldDark hover:-translate-y-0.5 transition">
                 🎁 {{ $isAr ? 'تبرّع بهدية لأسرة موثقة' : 'Gift a Verified Family' }}
             </a>
         </div>
@@ -372,8 +502,8 @@
         <div aria-hidden="true" class="pointer-events-none absolute -top-24 start-1/4 w-96 h-96 rounded-full bg-sanad-gold/10 blur-3xl"></div>
         <div aria-hidden="true" class="pointer-events-none absolute bottom-0 end-1/4 w-96 h-96 rounded-full bg-sanad-emerald/15 blur-3xl"></div>
 
-        <!-- Subtle Large White Arabic-Islamic Geometric Ornament -->
-        <svg aria-hidden="true" class="pointer-events-none absolute -top-40 -end-36 w-[660px] h-[660px] text-white opacity-[0.07]" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linejoin="round">
+        <!-- Subtle Large White Arabic-Islamic Geometric Ornament (Ultra-Slow Rotation) -->
+        <svg aria-hidden="true" class="pointer-events-none absolute -top-40 -end-36 w-[660px] h-[660px] text-white opacity-[0.07] animate-spin-ultra-slow" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linejoin="round">
             <rect x="34" y="34" width="132" height="132"/>
             <rect x="34" y="34" width="132" height="132" transform="rotate(45 100 100)"/>
             <rect x="60" y="60" width="80" height="80"/>
@@ -398,7 +528,11 @@
                     </p>
                 </div>
 
-                <div class="grid gap-6 md:grid-cols-3">
+                <div class="relative grid gap-6 md:grid-cols-3">
+                    <!-- Animated Dashed Flow Connector Line Between Steps 01 -> 02 -> 03 (Desktop) -->
+                    <svg aria-hidden="true" class="hidden md:block pointer-events-none absolute top-14 inset-x-16 w-[calc(100%-8rem)] h-6 z-0" viewBox="0 0 600 24" preserveAspectRatio="none">
+                        <line x1="0" y1="12" x2="600" y2="12" stroke="#EA7226" stroke-width="2" stroke-opacity="0.45" class="wasanad-route-line" />
+                    </svg>
                     {{-- Step 01: Animated Gift Package --}}
                     <div class="group reveal-up relative rounded-2xl border border-emerald-200/20 bg-[#0c4f47]/60 p-7 transition duration-300 hover:border-[#EA7226]/70 hover:bg-[#0e5a50]/70">
                         <span class="absolute top-5 end-5 font-mono text-xs font-bold text-[#EA7226]" dir="ltr">01</span>
@@ -877,12 +1011,12 @@
                             ✓ {{ $isAr ? 'خدمات الموزعين الميدانيين' : 'Field Distributor Services' }}
                         </div>
                         <h3 class="text-xl font-black text-sanad-primary">
-                            {{ $isAr ? 'توثيق ميداني أعمى (Blind OTP) بتطبيق خفيف' : 'Low-Bandwidth Blind OTP Field PWA' }}
+                            {{ $isAr ? 'توثيق رمز استلام عبر الـ SMS (SMS Code) بتطبيق خفيف' : 'Low-Bandwidth SMS Code Verification Portal' }}
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium">
                             {{ $isAr
-                                ? 'بوابة PWA خفيفة مصممة للعمل مع ضعف الشبكة في محافظات قطاع غزة الخمس، تتيح للموزعين توثيق التسليم الكريم عبر Blind OTP دون تصوير وجوه.'
-                                : 'A lightweight PWA built for weak mobile networks across Gaza, enabling field teams to verify dignified handovers via Blind OTP.' }}
+                                ? 'لوحة تحكم خفيفة للمتاجر والموزعين مصممة للعمل مع ضعف الشبكة في محافظات قطاع غزة الخمس، تتيح توثيق التسليم الكريم عبر توثيق رمز استلام عبر الـ SMS (SMS Code) دون تصوير وجوه.'
+                                : 'A lightweight portal built for partner stores across Gaza, enabling dignified handover verification via SMS Code without face photography.' }}
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-4 pt-2">
@@ -967,6 +1101,12 @@
                             </span>
                         </button>
                         <div x-show="openFaq === {{ $idx }}" x-cloak
+                             x-transition:enter="transition ease-out duration-300"
+                             x-transition:enter-start="opacity-0 -translate-y-1.5"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-200"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 -translate-y-1"
                              class="px-6 pb-5 pt-2 text-xs sm:text-sm text-slate-600 leading-relaxed font-medium border-t border-sanad-border/60">
                             {{ $faq['a'] }}
                         </div>
@@ -975,8 +1115,9 @@
             </div>
 
             <!-- Warm Closing Generosity Call to Action -->
-            <div class="mt-12 rounded-3xl bg-gradient-to-r from-[#083D37] via-[#0F6A5F] to-[#17554C] p-8 sm:p-10 text-center text-white shadow-xl shadow-sanad-primary/15 reveal-up relative overflow-hidden">
-                <div aria-hidden="true" class="pointer-events-none absolute -top-16 -end-16 w-56 h-56 rounded-full bg-sanad-gold/25 blur-3xl"></div>
+            <div class="mt-12 rounded-3xl bg-gradient-to-r from-[#083D37] via-[#0F6A5F] to-[#17554C] p-8 sm:p-10 text-center text-white shadow-xl shadow-sanad-primary/15 reveal-scale relative overflow-hidden">
+                <div aria-hidden="true" class="pointer-events-none absolute -top-16 -end-16 w-60 h-60 rounded-full bg-sanad-gold/25 blur-3xl animate-blob"></div>
+                <div aria-hidden="true" class="pointer-events-none absolute -bottom-20 -start-16 w-64 h-64 rounded-full bg-sanad-emerald/30 blur-3xl animate-blob-delayed"></div>
                 <div class="relative z-10">
                     <span class="inline-block px-3.5 py-1 rounded-full bg-white/10 border border-sanad-gold/50 text-xs font-extrabold text-[#FFB37B] mb-3">
                         🎁 {{ $isAr ? 'العطاء يبدأ بخطوة' : 'Generosity Begins With One Step' }}

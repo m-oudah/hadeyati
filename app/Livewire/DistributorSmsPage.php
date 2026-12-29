@@ -30,8 +30,8 @@ class DistributorSmsPage extends Component
 
         $this->pickupAddress = trim($storeName . ($govName ? " — {$govName}" : ''));
         $this->smsMessage = app()->getLocale() === 'ar'
-            ? "مرحباً، هديتكم الكريمة من منصة هديتي (طلب رقم {order_number}) جاهزة للاستلام الآن من: {pickup_address}. يرجى الحضور لاستلامها مع إحضار رمز الاستلام (OTP) المرسل لكم سابقاً. أهلاً بكم."
-            : "Hello, your gift from Hadeyati (Order #{order_number}) is ready for pickup at: {pickup_address}. Please bring your SMS OTP code. Welcome!";
+            ? "مرحباً، هديتكم الكريمة من منصة هديتي (طلب رقم {order_number}) جاهزة للاستلام الآن من: {pickup_address}. يرجى الحضور لاستلامها مع إحضار رمز الاستلام عبر الـ SMS (SMS Code) المرسل لكم سابقاً. أهلاً بكم."
+            : "Hello, your gift from Hadeyati (Order #{order_number}) is ready for pickup at: {pickup_address}. Please bring your SMS Code sent earlier. Welcome!";
     }
 
     public function toggleSelectAll(): void

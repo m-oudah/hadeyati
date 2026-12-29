@@ -273,12 +273,20 @@
                                                     <div class="text-sm font-black text-sanad-emerald mt-0.5 ltr-num">{{ $fam->phone_encrypted ?: '—' }}</div>
                                                 </div>
                                                 <div>
-                                                    <div class="text-[11px] text-slate-400 font-bold">{{ $isAr ? 'المحافظة والمدينة' : 'Governorate' }}</div>
-                                                    <div class="font-extrabold text-slate-700 mt-0.5">{{ $fam->governorate?->localized('name') ?? '—' }}@if($fam->city?->localized('name')) — {{ $fam->city->localized('name') }}@endif</div>
+                                                    <div class="text-[11px] text-slate-400 font-bold">{{ $isAr ? 'المحافظة / المدينة / الحي' : 'Gov / City / Neighborhood' }}</div>
+                                                    <div class="font-extrabold text-slate-700 mt-0.5">
+                                                        {{ $fam->governorate?->localized('name') ?? '—' }}@if($fam->city?->localized('name')) — {{ $fam->city->localized('name') }}@endif@if(!empty($fam->neighborhood)) — {{ $fam->neighborhood }}@endif
+                                                    </div>
                                                 </div>
                                                 <div>
-                                                    <div class="text-[11px] text-slate-400 font-bold">{{ $isAr ? 'العنوان التفصيلي' : 'Address' }}</div>
-                                                    <div class="font-bold text-slate-700 mt-0.5">{{ $fam->address_encrypted ?: '—' }}</div>
+                                                    <div class="text-[11px] text-slate-400 font-bold">{{ $isAr ? 'أقرب معلم والعنوان التفصيلي' : 'Landmark & Address' }}</div>
+                                                    <div class="font-bold text-slate-700 mt-0.5">
+                                                        @if(!empty($fam->nearest_landmark))
+                                                            <span class="text-sanad-primary">{{ $isAr ? 'قرب:' : 'Near:' }} {{ $fam->nearest_landmark }}</span>
+                                                            @if($fam->address_encrypted) — @endif
+                                                        @endif
+                                                        {{ $fam->address_encrypted ?: (empty($fam->nearest_landmark) ? '—' : '') }}
+                                                    </div>
                                                 </div>
                                             </div>
                                             <button type="button" wire:click="removeAssignedFamily({{ $fam->id }})"
@@ -299,12 +307,24 @@
                                         <div class="font-black text-sanad-emerald mt-1 ltr-num">{{ $recPhone ?: '—' }}</div>
                                     </div>
                                     <div class="bg-sanad-surface rounded-2xl border border-sanad-border p-4">
-                                        <div class="text-[11px] text-slate-400 font-bold">{{ $isAr ? 'المحافظة والمدينة' : 'Governorate & City' }}</div>
-                                        <div class="font-extrabold text-slate-700 mt-1">{{ $recGov ?: '—' }}@if($recCity) — {{ $recCity }}@endif</div>
+                                        <div class="text-[11px] text-slate-400 font-bold">{{ $isAr ? 'المحافظة / المدينة / الحي' : 'Governorate / City / Neighborhood' }}</div>
+                                        <div class="font-extrabold text-slate-700 mt-1">
+                                            {{ $recGov ?: '—' }}@if($recCity) — {{ $recCity }}@endif@if(!empty($order->recipient_neighborhood)) — {{ $order->recipient_neighborhood }}@endif
+                                        </div>
                                     </div>
                                     <div class="bg-sanad-surface rounded-2xl border border-sanad-border p-4">
-                                        <div class="text-[11px] text-slate-400 font-bold">{{ $order->pickupPoint ? ($isAr ? 'نقطة الاستلام' : 'Pickup Point') : ($isAr ? 'العنوان التفصيلي' : 'Detailed Address') }}</div>
-                                        <div class="font-bold text-slate-700 mt-1">{{ $order->pickupPoint?->localized('name') ?? ($recAddress ?: '—') }}</div>
+                                        <div class="text-[11px] text-slate-400 font-bold">{{ $order->pickupPoint ? ($isAr ? 'نقطة الاستلام' : 'Pickup Point') : ($isAr ? 'أقرب معلم ووصف العنوان التفصيلي' : 'Landmark & Detailed Address') }}</div>
+                                        <div class="font-bold text-slate-700 mt-1">
+                                            @if($order->pickupPoint)
+                                                {{ $order->pickupPoint->localized('name') }}
+                                            @else
+                                                @if(!empty($order->recipient_nearest_landmark))
+                                                    <span class="text-sanad-primary">{{ $isAr ? 'قرب:' : 'Near:' }} {{ $order->recipient_nearest_landmark }}</span>
+                                                    @if($recAddress) — @endif
+                                                @endif
+                                                {{ $recAddress ?: (empty($order->recipient_nearest_landmark) ? '—' : '') }}
+                                            @endif
+                                        </div>
                                     </div>
                                 </div>
                             @endif

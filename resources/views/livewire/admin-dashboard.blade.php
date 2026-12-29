@@ -1269,8 +1269,17 @@
                                         @if($ben->city)
                                             <span class="text-slate-400 font-normal">• {{ $ben->city->localized('name') }}</span>
                                         @endif
+                                        @if(!empty($ben->neighborhood))
+                                            <span class="text-slate-500 font-semibold">• {{ $ben->neighborhood }}</span>
+                                        @endif
                                     </div>
-                                    <div class="text-[11px] text-slate-500 mt-0.5 line-clamp-1">{{ $ben->address_encrypted ?: '—' }}</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                                        @if(!empty($ben->nearest_landmark))
+                                            <span class="font-bold text-sanad-primary">{{ $isAr ? 'قرب:' : 'Near:' }} {{ $ben->nearest_landmark }}</span>
+                                            @if($ben->address_encrypted) — @endif
+                                        @endif
+                                        {{ $ben->address_encrypted ?: (empty($ben->nearest_landmark) ? '—' : '') }}
+                                    </div>
                                 </td>
                                 <td class="px-4 py-3 text-center font-bold">
                                     <span class="ltr-num">{{ $ben->family_size }}</span>
@@ -1353,7 +1362,7 @@
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'المحافظة *' : 'Governorate *' }}</label>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? '1. المحافظة *' : '1. Governorate *' }}</label>
                                 <select wire:model.live="editBenGovernorateId"
                                         class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-bold focus:border-sanad-primary focus:outline-none">
                                     @foreach($governorates as $gov)
@@ -1363,20 +1372,35 @@
                                 @error('editBenGovernorateId') <p class="text-red-600 text-[11px] font-bold mt-1">{{ $message }}</p> @enderror
                             </div>
                             <div>
-                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'المدينة / الحي' : 'City / Area' }}</label>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? '2. المدينة' : '2. City' }}</label>
                                 <select wire:model="editBenCityId"
                                         class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-semibold focus:border-sanad-primary focus:outline-none">
-                                    <option value="">{{ $isAr ? '— غير محدد —' : '— None —' }}</option>
+                                    <option value="">{{ $isAr ? '— اختر المدينة —' : '— Select City —' }}</option>
                                     @foreach($editBenCities as $city)
                                         <option value="{{ $city->id }}">{{ $city->localized('name') }}</option>
                                     @endforeach
                                 </select>
                             </div>
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? '3. الحي' : '3. Neighborhood' }}</label>
+                                <input type="text" wire:model="editBenNeighborhood"
+                                       placeholder="{{ $isAr ? 'مثال: حي الرمال / تل الهوى...' : 'e.g. Al-Rimal...' }}"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-semibold focus:border-sanad-primary focus:outline-none">
+                                @error('editBenNeighborhood') <p class="text-red-600 text-[11px] font-bold mt-1">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? '4. أقرب معلم' : '4. Nearest Landmark' }}</label>
+                                <input type="text" wire:model="editBenNearestLandmark"
+                                       placeholder="{{ $isAr ? 'مثال: قرب مسجد / مدرسة / دوار...' : 'e.g. Near mosque, school...' }}"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-semibold focus:border-sanad-primary focus:outline-none">
+                                @error('editBenNearestLandmark') <p class="text-red-600 text-[11px] font-bold mt-1">{{ $message }}</p> @enderror
+                            </div>
                         </div>
 
                         <div>
-                            <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? 'العنوان التفصيلي للأسرة' : 'Detailed Address' }}</label>
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1">{{ $isAr ? '5. وصف العنوان التفصيلي للأسرة' : '5. Detailed Address Description' }}</label>
                             <textarea wire:model="editBenAddress" rows="2"
+                                      placeholder="{{ $isAr ? 'الشارع، رقم العمارة، الطابق، أو أي تفاصيل إضافية...' : 'Street, building, floor...' }}"
                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-medium focus:border-sanad-primary focus:outline-none"></textarea>
                             @error('editBenAddress') <p class="text-red-600 text-[11px] font-bold mt-1">{{ $message }}</p> @enderror
                         </div>

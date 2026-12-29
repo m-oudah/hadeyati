@@ -18,8 +18,8 @@ class AiChatbot extends Component
             [
                 'role' => 'assistant',
                 'text' => $isAr
-                    ? 'السلام عليكم! أنا مساعد هديتي الذكي. اسألني عن السلال والأسعار، ميزة «لا أعرف عائلة معينة»، الدفع عبر Stripe أو جوال بي، أو التوثيق الأعمى (Blind OTP).'
-                    : 'Hello! I am the Hadeyati AI Assistant. Ask me about baskets & prices, Blind Pool, Stripe / Jawwal Pay, or Blind OTP privacy.',
+                    ? 'السلام عليكم! أنا مساعد هديتي الذكي. اسألني عن السلال والأسعار، ميزة «لا أعرف عائلة معينة»، الدفع عبر Stripe أو جوال بي، أو توثيق رمز استلام عبر الـ SMS (SMS Code).'
+                    : 'Hello! I am the Hadeyati AI Assistant. Ask me about baskets & prices, Blind Pool, Stripe / Jawwal Pay, or SMS Code delivery verification.',
                 'time' => now()->format('H:i'),
             ],
         ];

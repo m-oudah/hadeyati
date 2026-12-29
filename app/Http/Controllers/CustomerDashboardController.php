@@ -3,30 +3,48 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
+use App\Models\Governorate;
 use App\Models\Item;
 use App\Models\Order;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 
 class CustomerDashboardController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): RedirectResponse
+    {
+        if ($request->query('tab') === 'beneficiaries') {
+            return redirect()->route('customer.beneficiaries');
+        }
+
+        return redirect()->route('customer.orders', $request->except('tab'));
+    }
+
+    public function orders(Request $request): View
+    {
+        return $this->renderSection($request, 'orders');
+    }
+
+    public function beneficiaries(Request $request): View
+    {
+        return $this->renderSection($request, 'beneficiaries');
+    }
+
+    protected function renderSection(Request $request, string $activeTab): View
     {
         $user = $request->user();
-        $activeTab = in_array($request->query('tab'), ['orders', 'beneficiaries'], true)
-            ? $request->query('tab')
-            : 'orders';
 
         // Orders linked strictly by authenticated donor_id (prevents unverified email takeover)
-        $orders = Order::query()
+        $allOrders = Order::query()
             ->with(['governorate', 'city', 'pickupPoint', 'items', 'packaging', 'beneficiary'])
             ->where('donor_id', $user->id)
             ->latest()
             ->get();
 
         // Group recipients from this customer's purchases (Privacy-safe for Blind Pool!)
-        $beneficiaries = $orders
+        $allBeneficiaries = $allOrders
             ->groupBy(function (Order $order) {
                 if ($order->isBlindPool()) {
                     return 'pool:' . ($order->beneficiary_pool_id ?? $order->id);
@@ -52,13 +70,103 @@ class CustomerDashboardController extends Controller
             ->values();
 
         $kpis = [
-            'total_orders' => $orders->count(),
-            'delivered' => $orders->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])->count(),
-            'in_progress' => $orders->whereIn('delivery_status', ['pending', 'assigned', 'out_for_delivery'])->count(),
-            'beneficiaries_count' => $beneficiaries->count(),
+            'total_orders' => $allOrders->count(),
+            'delivered' => $allOrders->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])->count(),
+            'in_progress' => $allOrders->whereIn('delivery_status', ['pending', 'assigned', 'out_for_delivery'])->count(),
+            'beneficiaries_count' => $allBeneficiaries->count(),
         ];
 
-        return view('customer.dashboard', compact('activeTab', 'orders', 'beneficiaries', 'kpis'));
+        // Filters & Search
+        $search = trim((string) $request->query('q', ''));
+        $filterStatus = (string) $request->query('status', 'all');
+        $filterGovernorate = $request->query('governorate') ? (int) $request->query('governorate') : null;
+        $sortBy = (string) $request->query('sort', 'newest');
+        $perPage = 10;
+
+        // Filter & Paginate Orders
+        $filteredOrders = $allOrders;
+        if ($filterStatus !== 'all' && $filterStatus !== '') {
+            $filteredOrders = $filteredOrders->filter(function (Order $order) use ($filterStatus) {
+                return match ($filterStatus) {
+                    'delivered' => in_array($order->delivery_status, ['delivered_otp', 'delivered_exception'], true),
+                    'in_progress' => in_array($order->delivery_status, ['pending', 'assigned', 'out_for_delivery'], true),
+                    default => $order->delivery_status === $filterStatus,
+                };
+            });
+        }
+        if ($filterGovernorate) {
+            $filteredOrders = $filteredOrders->where('governorate_id', $filterGovernorate);
+        }
+        if ($search !== '') {
+            $needle = mb_strtolower($search);
+            $filteredOrders = $filteredOrders->filter(function (Order $order) use ($needle) {
+                if (str_contains(mb_strtolower((string) $order->order_number), $needle)) {
+                    return true;
+                }
+                if (str_contains(mb_strtolower($order->donorSafeRecipientLabel()), $needle)) {
+                    return true;
+                }
+                foreach ($order->items as $it) {
+                    if (str_contains(mb_strtolower((string) $it->item_name_ar_snapshot . ' ' . (string) $it->item_name_en_snapshot), $needle)) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+        }
+
+        $filteredOrders = match ($sortBy) {
+            'oldest' => $filteredOrders->sortBy('created_at')->values(),
+            'amount_desc' => $filteredOrders->sortByDesc('total_charged')->values(),
+            'amount_asc' => $filteredOrders->sortBy('total_charged')->values(),
+            default => $filteredOrders->sortByDesc('created_at')->values(),
+        };
+
+        $ordersPage = max(1, (int) $request->query('page', 1));
+        $orders = new LengthAwarePaginator(
+            $filteredOrders->forPage($ordersPage, $perPage)->values(),
+            $filteredOrders->count(),
+            $perPage,
+            $ordersPage,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
+
+        // Filter & Paginate Beneficiaries
+        $filteredBeneficiaries = $allBeneficiaries;
+        if ($filterGovernorate) {
+            $filteredBeneficiaries = $filteredBeneficiaries->where('governorate_id', $filterGovernorate);
+        }
+        if ($search !== '') {
+            $needle = mb_strtolower($search);
+            $filteredBeneficiaries = $filteredBeneficiaries->filter(function (array $b) use ($needle) {
+                return str_contains(mb_strtolower((string) $b['label']), $needle)
+                    || str_contains(mb_strtolower((string) ($b['phone'] ?? '')), $needle)
+                    || str_contains(mb_strtolower((string) $b['last_item']), $needle);
+            });
+        }
+        $filteredBeneficiaries = $filteredBeneficiaries->values();
+        $benPage = max(1, (int) $request->query('bpage', 1));
+        $beneficiaries = new LengthAwarePaginator(
+            $filteredBeneficiaries->forPage($benPage, $perPage)->values(),
+            $filteredBeneficiaries->count(),
+            $perPage,
+            $benPage,
+            ['path' => $request->url(), 'pageName' => 'bpage', 'query' => $request->query()]
+        );
+
+        $governorates = Governorate::query()->where('is_active', true)->orderBy('sort_order')->get();
+
+        return view('customer.dashboard', compact(
+            'activeTab',
+            'orders',
+            'beneficiaries',
+            'kpis',
+            'governorates',
+            'search',
+            'filterStatus',
+            'filterGovernorate',
+            'sortBy'
+        ));
     }
 
     public function showOrder(Request $request, Order $order): View

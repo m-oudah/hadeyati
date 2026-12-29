@@ -44,7 +44,7 @@ class WaSanadSeeder extends Seeder
             CurrencyRate::updateOrCreate(['code' => $cur['code']], $cur + ['is_active' => true]);
         }
 
-        // 3. Five Gaza Strip Governorates + Cities + Pickup Points
+        // 3. Five Gaza Strip Governorates + All Cities/Towns/Camps + Pickup Points
         $geo = [
             [
                 'code' => 'north',
@@ -54,8 +54,11 @@ class WaSanadSeeder extends Seeder
                 'sort_order' => 1,
                 'cities' => [
                     ['name_ar' => 'جباليا', 'name_en' => 'Jabalia', 'fee' => null, 'points' => ['مركز جباليا للتسليم الكريم', 'Jabalia Dignified Pickup Hub']],
+                    ['name_ar' => 'مخيم جباليا', 'name_en' => 'Jabalia Camp', 'fee' => null, 'points' => ['نقطة مخيم جباليا', 'Jabalia Camp Point']],
                     ['name_ar' => 'بيت لاهيا', 'name_en' => 'Beit Lahia', 'fee' => 6.00, 'points' => ['نقطة بيت لاهيا المركزية', 'Beit Lahia Central Point']],
                     ['name_ar' => 'بيت حانون', 'name_en' => 'Beit Hanoun', 'fee' => 6.50, 'points' => ['نقطة بيت حانون', 'Beit Hanoun Point']],
+                    ['name_ar' => 'أم النصر (القرية البدوية)', 'name_en' => 'Umm al-Nasser', 'fee' => 6.00, 'points' => ['نقطة أم النصر', 'Umm al-Nasser Point']],
+                    ['name_ar' => 'عزبة بيت حانون', 'name_en' => 'Izbat Beit Hanoun', 'fee' => 6.50, 'points' => ['نقطة عزبة بيت حانون', 'Izbat Beit Hanoun Point']],
                 ],
             ],
             [
@@ -65,9 +68,21 @@ class WaSanadSeeder extends Seeder
                 'base_delivery_fee_usd' => 4.00,
                 'sort_order' => 2,
                 'cities' => [
+                    ['name_ar' => 'مدينة غزة', 'name_en' => 'Gaza City', 'fee' => 3.50, 'points' => ['مركز مدينة غزة', 'Gaza City Hub']],
                     ['name_ar' => 'الرمال', 'name_en' => 'Al-Rimal', 'fee' => 3.50, 'points' => ['مركز الرمال للإهداء', 'Al-Rimal Gifting Center']],
-                    ['name_ar' => 'الشجاعية', 'name_en' => 'Al-Shuja\'iya', 'fee' => 4.50, 'points' => ['نقطة الشجاعية', 'Al-Shuja\'iya Point']],
+                    ['name_ar' => 'مخيم الشاطئ', 'name_en' => 'Al-Shati Camp', 'fee' => 4.00, 'points' => ['نقطة مخيم الشاطئ', 'Al-Shati Camp Point']],
+                    ['name_ar' => 'الشجاعية', 'name_en' => "Al-Shuja'iya", 'fee' => 4.50, 'points' => ['نقطة الشجاعية', "Al-Shuja'iya Point"]],
                     ['name_ar' => 'تل الهوى', 'name_en' => 'Tel Al-Hawa', 'fee' => 4.00, 'points' => ['نقطة تل الهوى', 'Tel Al-Hawa Point']],
+                    ['name_ar' => 'الشيخ رضوان', 'name_en' => 'Sheikh Radwan', 'fee' => 4.00, 'points' => ['نقطة الشيخ رضوان', 'Sheikh Radwan Point']],
+                    ['name_ar' => 'النصر', 'name_en' => 'Al-Nasr', 'fee' => 4.00, 'points' => ['نقطة حي النصر', 'Al-Nasr Point']],
+                    ['name_ar' => 'الصبرة', 'name_en' => 'Al-Sabra', 'fee' => 4.00, 'points' => ['نقطة حي الصبرة', 'Al-Sabra Point']],
+                    ['name_ar' => 'الزيتون', 'name_en' => 'Al-Zeitoun', 'fee' => 4.50, 'points' => ['نقطة حي الزيتون', 'Al-Zeitoun Point']],
+                    ['name_ar' => 'التفاح', 'name_en' => 'Al-Tuffah', 'fee' => 4.50, 'points' => ['نقطة حي التفاح', 'Al-Tuffah Point']],
+                    ['name_ar' => 'الدرج', 'name_en' => 'Al-Daraj', 'fee' => 4.00, 'points' => ['نقطة حي الدرج', 'Al-Daraj Point']],
+                    ['name_ar' => 'الشيخ عجلين', 'name_en' => 'Sheikh Ajleen', 'fee' => 4.50, 'points' => ['نقطة الشيخ عجلين', 'Sheikh Ajleen Point']],
+                    ['name_ar' => 'المغراقة', 'name_en' => 'Al-Mughraqa', 'fee' => 4.50, 'points' => ['نقطة المغراقة', 'Al-Mughraqa Point']],
+                    ['name_ar' => 'مدينة الزهراء', 'name_en' => 'Al-Zahra', 'fee' => 4.50, 'points' => ['نقطة مدينة الزهراء', 'Al-Zahra Point']],
+                    ['name_ar' => 'جحر الديك', 'name_en' => 'Juhor ad-Dik', 'fee' => 5.00, 'points' => ['نقطة جحر الديك', 'Juhor ad-Dik Point']],
                 ],
             ],
             [
@@ -78,8 +93,14 @@ class WaSanadSeeder extends Seeder
                 'sort_order' => 3,
                 'cities' => [
                     ['name_ar' => 'دير البلح', 'name_en' => 'Deir al-Balah', 'fee' => 3.50, 'points' => ['مركز دير البلح للتوزيع', 'Deir al-Balah Distribution Hub']],
+                    ['name_ar' => 'مخيم دير البلح', 'name_en' => 'Deir al-Balah Camp', 'fee' => 3.50, 'points' => ['نقطة مخيم دير البلح', 'Deir al-Balah Camp Point']],
                     ['name_ar' => 'النصيرات', 'name_en' => 'Nuseirat', 'fee' => 4.00, 'points' => ['نقطة النصيرات', 'Nuseirat Point']],
+                    ['name_ar' => 'مخيم النصيرات', 'name_en' => 'Nuseirat Camp', 'fee' => 4.00, 'points' => ['نقطة مخيم النصيرات', 'Nuseirat Camp Point']],
                     ['name_ar' => 'البريج', 'name_en' => 'Bureij', 'fee' => 4.00, 'points' => ['نقطة البريج', 'Bureij Point']],
+                    ['name_ar' => 'مخيم المغازي', 'name_en' => 'Maghazi Camp', 'fee' => 4.00, 'points' => ['نقطة مخيم المغازي', 'Maghazi Camp Point']],
+                    ['name_ar' => 'الزوايدة', 'name_en' => 'Al-Zawayda', 'fee' => 4.00, 'points' => ['نقطة الزوايدة', 'Al-Zawayda Point']],
+                    ['name_ar' => 'المصدر', 'name_en' => 'Al-Musaddar', 'fee' => 4.50, 'points' => ['نقطة المصدر', 'Al-Musaddar Point']],
+                    ['name_ar' => 'وادي السلقا', 'name_en' => 'Wadi al-Salqa', 'fee' => 4.50, 'points' => ['نقطة وادي السلقا', 'Wadi al-Salqa Point']],
                 ],
             ],
             [
@@ -90,8 +111,16 @@ class WaSanadSeeder extends Seeder
                 'sort_order' => 4,
                 'cities' => [
                     ['name_ar' => 'خانيونس المركز', 'name_en' => 'Khan Yunis Central', 'fee' => 4.00, 'points' => ['مركز خانيونس للإهداء', 'Khan Yunis Gifting Hub']],
+                    ['name_ar' => 'مخيم خانيونس', 'name_en' => 'Khan Yunis Camp', 'fee' => 4.00, 'points' => ['نقطة مخيم خانيونس', 'Khan Yunis Camp Point']],
                     ['name_ar' => 'المواصي', 'name_en' => 'Al-Mawasi', 'fee' => 5.00, 'points' => ['نقطة المواصي', 'Al-Mawasi Point']],
                     ['name_ar' => 'بني سهيلا', 'name_en' => 'Bani Suheila', 'fee' => 4.50, 'points' => ['نقطة بني سهيلا', 'Bani Suheila Point']],
+                    ['name_ar' => 'عبسان الكبيرة', 'name_en' => 'Abasan al-Kabira', 'fee' => 5.00, 'points' => ['نقطة عبسان الكبيرة', 'Abasan al-Kabira Point']],
+                    ['name_ar' => 'عبسان الجديدة', 'name_en' => 'Abasan al-Jadida', 'fee' => 5.00, 'points' => ['نقطة عبسان الجديدة', 'Abasan al-Jadida Point']],
+                    ['name_ar' => 'القرارة', 'name_en' => 'Al-Qarara', 'fee' => 4.50, 'points' => ['نقطة القرارة', 'Al-Qarara Point']],
+                    ['name_ar' => 'خزاعة', 'name_en' => "Khuza'a", 'fee' => 5.00, 'points' => ['نقطة خزاعة', "Khuza'a Point"]],
+                    ['name_ar' => 'الفخاري', 'name_en' => 'Al-Fukhari', 'fee' => 5.00, 'points' => ['نقطة الفخاري', 'Al-Fukhari Point']],
+                    ['name_ar' => 'حي الأمل', 'name_en' => 'Al-Amal', 'fee' => 4.00, 'points' => ['نقطة حي الأمل', 'Al-Amal Point']],
+                    ['name_ar' => 'مدينة حمد', 'name_en' => 'Hamad City', 'fee' => 4.50, 'points' => ['نقطة مدينة حمد', 'Hamad City Point']],
                 ],
             ],
             [
@@ -103,6 +132,15 @@ class WaSanadSeeder extends Seeder
                 'cities' => [
                     ['name_ar' => 'رفح المركز', 'name_en' => 'Rafah Central', 'fee' => 4.50, 'points' => ['مركز رفح للتسليم', 'Rafah Pickup Center']],
                     ['name_ar' => 'تل السلطان', 'name_en' => 'Tel al-Sultan', 'fee' => 5.00, 'points' => ['نقطة تل السلطان', 'Tel al-Sultan Point']],
+                    ['name_ar' => 'مخيم الشابورة', 'name_en' => 'Al-Shaboura Camp', 'fee' => 4.50, 'points' => ['نقطة مخيم الشابورة', 'Al-Shaboura Camp Point']],
+                    ['name_ar' => 'مخيم يبنا', 'name_en' => 'Yibna Camp', 'fee' => 4.50, 'points' => ['نقطة مخيم يبنا', 'Yibna Camp Point']],
+                    ['name_ar' => 'الحي السعودي', 'name_en' => 'Al-Saudi Neighborhood', 'fee' => 5.00, 'points' => ['نقطة الحي السعودي', 'Al-Saudi Neighborhood Point']],
+                    ['name_ar' => 'الجنينة', 'name_en' => 'Al-Jeneina', 'fee' => 4.50, 'points' => ['نقطة الجنينة', 'Al-Jeneina Point']],
+                    ['name_ar' => 'خربة العدس', 'name_en' => 'Khirbet al-Adas', 'fee' => 5.00, 'points' => ['نقطة خربة العدس', 'Khirbet al-Adas Point']],
+                    ['name_ar' => 'مصبح', 'name_en' => 'Musbah', 'fee' => 5.00, 'points' => ['نقطة مصبح', 'Musbah Point']],
+                    ['name_ar' => 'النصر (البيوك)', 'name_en' => 'Al-Nasr (Al-Bayuk)', 'fee' => 5.00, 'points' => ['نقطة النصر (البيوك)', 'Al-Nasr Point']],
+                    ['name_ar' => 'الشوكة', 'name_en' => 'Al-Shawka', 'fee' => 5.50, 'points' => ['نقطة الشوكة', 'Al-Shawka Point']],
+                    ['name_ar' => 'موراج', 'name_en' => 'Morag', 'fee' => 5.50, 'points' => ['نقطة موراج', 'Morag Point']],
                 ],
             ],
         ];
@@ -492,37 +530,27 @@ class WaSanadSeeder extends Seeder
             }
         }
 
-        // 7. Packaging Types
+        // 7. Packaging Types (2 Options: Free Dignified Wrap & Custom Bag + Gift Card at 9.90 NIS)
         $packaging = [
             [
                 'code' => 'dignified_standard',
                 'name_ar' => 'تغليف إهداء كريم (مجاني)',
                 'name_en' => 'Dignified Gift Wrap (Free)',
-                'description_ar' => 'صندوق نظيف محكم الإغلاق يحفظ الخصوصية وبطاقة «هدية من هديتي».',
-                'description_en' => 'Clean sealed box preserving dignity with a Hadeyati gift card.',
-                'price_usd' => 0.00,
+                'description_ar' => 'تغليف نظيف ومحكم الإغلاق يحفظ الخصوصية والكرامة.',
+                'description_en' => 'Clean sealed gift wrap preserving dignity and privacy.',
+                'price_usd' => 0.0000,
                 'is_default' => true,
                 'sort_order' => 1,
             ],
             [
                 'code' => 'sand_gold_card',
-                'name_ar' => 'تغليف ذهبي رملي مع بطاقة مطبوعة',
-                'name_en' => 'Sand Gold Wrap & Printed Gift Card',
-                'description_ar' => 'شريط ذهبي رملي أنيق وبطاقة إهداء فاخرة تحمل رسالتك.',
-                'description_en' => 'Warm sand gold ribbon with a printed personal message card.',
-                'price_usd' => 2.50,
+                'name_ar' => 'تغليف بكيس مخصص مع بطاقة إهداء مخصصة',
+                'name_en' => 'Custom Gift Bag & Personalized Gift Card',
+                'description_ar' => 'تغليف أنيق بكيس مخصص مع كتابة بطاقة إهداء تحمل رسالتك الخاصة للمستفيد.',
+                'description_en' => 'Custom gift bag with a personalized gift card carrying your message.',
+                'price_usd' => 2.6757, // 9.90 NIS at 3.70 ILS/USD
                 'is_default' => false,
                 'sort_order' => 2,
-            ],
-            [
-                'code' => 'family_keepsake_box',
-                'name_ar' => 'صندوق إهداء فاخر قابل لإعادة الاستخدام',
-                'name_en' => 'Reusable Keepsake Gift Box',
-                'description_ar' => 'صندوق متين أنيق تستفيد منه الأسرة لاحقاً في التخزين المنزلي.',
-                'description_en' => 'Sturdy reusable box the family can keep for home organization.',
-                'price_usd' => 5.00,
-                'is_default' => false,
-                'sort_order' => 3,
             ],
         ];
         foreach ($packaging as $pkg) {

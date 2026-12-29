@@ -43,11 +43,12 @@
                 </button>
             </div>
         @endif
-        <!-- Main Tabs: Ready Baskets | Single Items | All -->
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <div class="inline-flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-2xl border border-sanad-border shadow-sm">
+        <!-- Unified Top Bar Card: Tabs (Ready Baskets | Single Items | All) + Search Box -->
+        <div class="bg-white rounded-3xl border border-sanad-border p-3.5 sm:p-4 shadow-md shadow-sanad-primary/5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5">
+            <!-- Tabs -->
+            <div class="flex flex-wrap items-center gap-2">
                 <button type="button" wire:click="setTypeTab('basket')"
-                        class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-2 {{ $type === 'basket' ? 'bg-sanad-primary text-white shadow-sm' : 'text-sanad-slate hover:bg-sanad-primaryLight/60 hover:text-sanad-primary' }}">
+                        class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-2 {{ $type === 'basket' ? 'bg-sanad-primary text-white shadow-sm' : 'bg-sanad-surface text-sanad-slate hover:bg-sanad-primaryLight/60 hover:text-sanad-primary' }}">
                     <span>🎁</span>
                     <span>{{ $isAr ? 'سلال جاهزة' : 'Ready Baskets' }}</span>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-black ltr-num {{ $type === 'basket' ? 'bg-white/20 text-white' : 'bg-sanad-primaryLight text-sanad-primary' }}">
@@ -56,7 +57,7 @@
                 </button>
 
                 <button type="button" wire:click="setTypeTab('single_item')"
-                        class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-2 {{ $type === 'single_item' ? 'bg-sanad-gold text-white shadow-sm' : 'text-sanad-slate hover:bg-sanad-goldLight hover:text-sanad-goldDark' }}">
+                        class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-2 {{ $type === 'single_item' ? 'bg-sanad-gold text-white shadow-sm' : 'bg-sanad-surface text-sanad-slate hover:bg-sanad-goldLight hover:text-sanad-goldDark' }}">
                     <span>📦</span>
                     <span>{{ $isAr ? 'أصناف منفردة' : 'Single Items' }}</span>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-black ltr-num {{ $type === 'single_item' ? 'bg-white/20 text-white' : 'bg-sanad-goldLight text-sanad-goldDark' }}">
@@ -65,68 +66,28 @@
                 </button>
 
                 <button type="button" wire:click="setTypeTab('all')"
-                        class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-2 {{ $type === 'all' ? 'bg-sanad-emerald text-white shadow-sm' : 'text-slate-500 hover:bg-sanad-surface hover:text-sanad-primary' }}">
+                        class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-2 {{ $type === 'all' ? 'bg-sanad-emerald text-white shadow-sm' : 'bg-sanad-surface text-slate-600 hover:bg-sanad-primaryLight/40 hover:text-sanad-primary' }}">
                     <span>{{ $isAr ? 'عرض الكل' : 'All' }}</span>
-                    <span class="px-2 py-0.5 rounded-full text-[11px] font-black ltr-num {{ $type === 'all' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' }}">
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-black ltr-num {{ $type === 'all' ? 'bg-white/20 text-white' : 'bg-slate-200/70 text-slate-600' }}">
                         {{ $allItemsCount }}
                     </span>
                 </button>
             </div>
 
-            <div class="text-xs font-bold text-slate-500">
-                {{ $isAr ? 'عرض' : 'Showing' }}
-                <span class="font-black text-sanad-primary ltr-num">{{ $items->firstItem() ?? 0 }}–{{ $items->lastItem() ?? 0 }}</span>
-                {{ $isAr ? 'من أصل' : 'of' }}
-                <span class="font-black text-sanad-primary ltr-num">{{ $items->total() }}</span>
-            </div>
-        </div>
-
-        <!-- Filters Card (Package Type, Price Range, Sort, Search) -->
-        <div class="bg-white rounded-3xl border border-sanad-border p-6 shadow-md shadow-sanad-primary/5">
-            <!-- Package Type + Price Range + Sort + Search -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-center">
-                <div class="lg:col-span-3">
-                    <label class="block text-[11px] font-bold text-slate-500 mb-1">{{ $isAr ? 'نوع الصنف / الباكج' : 'Package Type' }}</label>
-                    <select wire:model.live="type" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2.5 text-xs font-bold text-sanad-slate focus:outline-none focus:border-sanad-primary">
-                        <option value="all">{{ $isAr ? 'كل الأنواع والباكجات' : 'All Types & Packages' }}</option>
-                        <option value="basket">{{ $isAr ? 'سلة غذائية جاهزة' : 'Ready Basket' }}</option>
-                        <option value="single_item">{{ $isAr ? 'صنف أساسي منفرد' : 'Single Essential Item' }}</option>
-                        <option value="custom_basket">{{ $isAr ? 'باكج / سلة مخصصة' : 'Custom Basket' }}</option>
-                    </select>
+            <!-- Inline Search Input + Clear Button -->
+            <div class="flex items-center gap-2.5 flex-1 lg:max-w-md">
+                <div class="relative flex-1">
+                    <span class="pointer-events-none absolute inset-y-0 start-3.5 flex items-center text-slate-400 text-sm">🔍</span>
+                    <input type="text" wire:model.live.debounce.300ms="search"
+                           placeholder="{{ __('wasanad.search_placeholder') }}"
+                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface ps-10 pe-4 py-2.5 text-xs sm:text-sm font-semibold focus:bg-white focus:outline-none focus:border-sanad-primary focus:ring-2 focus:ring-sanad-primary/15 transition">
                 </div>
-
-                <div class="lg:col-span-3">
-                    <label class="block text-[11px] font-bold text-slate-500 mb-1">{{ $isAr ? 'السعر (بالشيكل ₪)' : 'Price Range (ILS)' }}</label>
-                    <select wire:model.live="priceRange" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2.5 text-xs font-bold text-sanad-slate focus:outline-none focus:border-sanad-primary">
-                        <option value="all">{{ $isAr ? 'جميع الأسعار' : 'All Prices' }}</option>
-                        <option value="under_120">{{ $isAr ? 'أقل من 120 ₪' : 'Under ₪120' }}</option>
-                        <option value="120_200">{{ $isAr ? 'من 120 إلى 200 ₪' : '₪120 – ₪200' }}</option>
-                        <option value="over_200">{{ $isAr ? 'أكثر من 200 ₪' : 'Over ₪200' }}</option>
-                    </select>
-                </div>
-
-                <div class="lg:col-span-2">
-                    <label class="block text-[11px] font-bold text-slate-500 mb-1">{{ $isAr ? 'الترتيب' : 'Sort By' }}</label>
-                    <select wire:model.live="sortBy" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2.5 text-xs font-bold text-sanad-slate focus:outline-none focus:border-sanad-primary">
-                        <option value="featured">{{ $isAr ? 'المميزة' : 'Featured' }}</option>
-                        <option value="popular">{{ $isAr ? 'الأكثر إهداءً' : 'Most Gifted' }}</option>
-                        <option value="price_asc">{{ $isAr ? 'الأقل سعراً' : 'Price: Low to High' }}</option>
-                        <option value="price_desc">{{ $isAr ? 'الأعلى سعراً' : 'Price: High to Low' }}</option>
-                    </select>
-                </div>
-
-                <div class="lg:col-span-3">
-                    <label class="block text-[11px] font-bold text-slate-500 mb-1">{{ $isAr ? 'بحث' : 'Search' }}</label>
-                    <input type="text" wire:model.live.debounce.300ms="search" placeholder="{{ __('wasanad.search_placeholder') }}"
-                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-xs font-semibold focus:outline-none focus:border-sanad-primary">
-                </div>
-
-                <div class="lg:col-span-1 pt-4">
-                    <button type="button" wire:click="resetFilters"
-                            class="w-full py-2.5 rounded-xl border border-sanad-border text-xs font-bold text-slate-500 hover:border-sanad-gold hover:text-sanad-gold transition">
-                        {{ $isAr ? 'مسح' : 'Reset' }}
+                @if(trim($search) !== '')
+                    <button type="button" wire:click="$set('search', '')"
+                            class="px-3.5 py-2.5 rounded-xl border border-sanad-border text-xs font-extrabold text-slate-500 hover:border-sanad-gold hover:text-sanad-gold transition shrink-0">
+                        ✕
                     </button>
-                </div>
+                @endif
             </div>
         </div>
 
@@ -243,7 +204,7 @@
         <!-- Pagination (9 items per page) -->
         @if($items->hasPages())
             <div class="pt-4">
-                {{ $items->links() }}
+                {{ $items->links('vendor.livewire.hadeyati-pagination') }}
             </div>
         @endif
     </div>

@@ -95,6 +95,8 @@ class AdminDashboard extends Component
     public string $editBenPhone = '';
     public ?int $editBenGovernorateId = null;
     public ?int $editBenCityId = null;
+    public string $editBenNeighborhood = '';
+    public string $editBenNearestLandmark = '';
     public string $editBenAddress = '';
     public int $editBenFamilySize = 5;
     public int $editBenBenefitsCount = 0;
@@ -976,6 +978,8 @@ class AdminDashboard extends Component
         $this->editBenPhone = (string) ($ben->phone_encrypted ?? '');
         $this->editBenGovernorateId = $ben->governorate_id;
         $this->editBenCityId = $ben->city_id;
+        $this->editBenNeighborhood = (string) ($ben->neighborhood ?? '');
+        $this->editBenNearestLandmark = (string) ($ben->nearest_landmark ?? '');
         $this->editBenAddress = (string) ($ben->address_encrypted ?? '');
         $this->editBenFamilySize = (int) ($ben->family_size ?? 5);
         $this->editBenBenefitsCount = (int) ($ben->benefits_count ?? 0);
@@ -1012,6 +1016,8 @@ class AdminDashboard extends Component
             'editBenPhone' => 'required|digits_between:9,15',
             'editBenGovernorateId' => 'required|exists:governorates,id',
             'editBenCityId' => 'nullable|exists:cities,id',
+            'editBenNeighborhood' => 'nullable|string|max:120',
+            'editBenNearestLandmark' => 'nullable|string|max:180',
             'editBenAddress' => 'nullable|string|max:300',
             'editBenFamilySize' => 'required|integer|min:1|max:25',
             'editBenBenefitsCount' => 'required|integer|min:0|max:500',
@@ -1049,6 +1055,12 @@ class AdminDashboard extends Component
 
         if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'national_id_hash')) {
             $payload['national_id_hash'] = BeneficiaryPool::hashNationalId($this->editBenNationalId);
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'neighborhood')) {
+            $payload['neighborhood'] = trim($this->editBenNeighborhood) !== '' ? trim($this->editBenNeighborhood) : null;
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'nearest_landmark')) {
+            $payload['nearest_landmark'] = trim($this->editBenNearestLandmark) !== '' ? trim($this->editBenNearestLandmark) : null;
         }
         if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'benefits_count')) {
             $payload['benefits_count'] = $this->editBenBenefitsCount;

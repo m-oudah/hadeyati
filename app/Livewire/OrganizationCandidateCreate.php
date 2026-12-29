@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\ActivityLog;
+use App\Models\City;
 use App\Models\Governorate;
 use App\Models\OrganizationCandidate;
 use App\Services\SimpleXlsxService;
@@ -24,6 +25,9 @@ class OrganizationCandidateCreate extends Component
     public int $familySize = 5;
     public string $priority = 'medium'; // high | medium | low
     public ?int $governorateId = null;
+    public ?int $cityId = null;
+    public string $neighborhood = '';
+    public string $nearestLandmark = '';
     public string $address = '';
     public string $notes = '';
 
@@ -34,6 +38,16 @@ class OrganizationCandidateCreate extends Component
     public function mount(): void
     {
         $this->governorateId = Governorate::query()->where('is_active', true)->orderBy('sort_order')->value('id');
+        $this->cityId = $this->governorateId
+            ? City::query()->where('governorate_id', $this->governorateId)->where('is_active', true)->value('id')
+            : null;
+    }
+
+    public function updatedGovernorateId(): void
+    {
+        $this->cityId = $this->governorateId
+            ? City::query()->where('governorate_id', $this->governorateId)->where('is_active', true)->value('id')
+            : null;
     }
 
     public function save()
@@ -48,6 +62,9 @@ class OrganizationCandidateCreate extends Component
             'familySize' => 'required|integer|min:1|max:25',
             'priority' => 'required|in:high,medium,low',
             'governorateId' => 'required|exists:governorates,id',
+            'cityId' => 'nullable|exists:cities,id',
+            'neighborhood' => 'required|string|max:120',
+            'nearestLandmark' => 'required|string|max:180',
             'address' => 'required|string|max:300',
             'notes' => 'nullable|string|max:500',
         ], [
@@ -56,7 +73,9 @@ class OrganizationCandidateCreate extends Component
             'nationalId.digits' => app()->getLocale() === 'ar' ? 'رقم الهوية يجب أن يتكون من 9 أرقام فقط.' : 'National ID must be 9 digits.',
             'phone.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال رقم التواصل.' : 'Contact phone is required.',
             'phone.digits' => app()->getLocale() === 'ar' ? 'رقم التواصل يجب أن يتكون من 10 أرقام فقط.' : 'Phone must be 10 digits.',
-            'address.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال العنوان التفصيلي.' : 'Detailed address is required.',
+            'neighborhood.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال اسم الحي.' : 'Neighborhood is required.',
+            'nearestLandmark.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال أقرب معلم.' : 'Nearest landmark is required.',
+            'address.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال وصف العنوان التفصيلي.' : 'Detailed address is required.',
         ]);
 
         $user = auth()->user();
@@ -88,6 +107,15 @@ class OrganizationCandidateCreate extends Component
             'status' => 'nominated',
         ];
 
+        if (Schema::hasColumn('organization_candidates', 'city_id')) {
+            $payload['city_id'] = $this->cityId ?: null;
+        }
+        if (Schema::hasColumn('organization_candidates', 'neighborhood')) {
+            $payload['neighborhood'] = trim($this->neighborhood) ?: null;
+        }
+        if (Schema::hasColumn('organization_candidates', 'nearest_landmark')) {
+            $payload['nearest_landmark'] = trim($this->nearestLandmark) ?: null;
+        }
         if (Schema::hasColumn('organization_candidates', 'national_id_encrypted')) {
             $payload['national_id_encrypted'] = $this->nationalId;
         }
@@ -112,7 +140,7 @@ class OrganizationCandidateCreate extends Component
             ? "تمت إضافة المرشح ({$this->fullName}) إلى قائمة مرشحي المؤسسة بنجاح."
             : "Candidate ({$this->fullName}) added successfully.");
 
-        return $this->redirect(route('organization.dashboard', ['tab' => 'candidates']));
+        return $this->redirect(route('organization.beneficiaries'));
     }
 
     public function importExcel(SimpleXlsxService $xlsx): void
@@ -249,6 +277,9 @@ class OrganizationCandidateCreate extends Component
     {
         return view('livewire.organization-candidate-create', [
             'governorates' => Governorate::query()->where('is_active', true)->orderBy('sort_order')->get(),
+            'cities' => $this->governorateId
+                ? City::query()->where('governorate_id', $this->governorateId)->where('is_active', true)->get()
+                : collect(),
         ]);
     }
 }

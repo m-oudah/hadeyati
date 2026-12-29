@@ -29,10 +29,24 @@ class OrganizationController extends Controller
 {
     public function dashboard(Request $request): View
     {
+        $rawTab = $request->query('tab', 'batches');
+        $activeTab = in_array($rawTab, ['beneficiaries', 'candidates'], true) ? 'beneficiaries' : 'batches';
+        return $this->renderSection($request, $activeTab);
+    }
+
+    public function batches(Request $request): View
+    {
+        return $this->renderSection($request, 'batches');
+    }
+
+    public function beneficiaries(Request $request): View
+    {
+        return $this->renderSection($request, 'beneficiaries');
+    }
+
+    protected function renderSection(Request $request, string $activeTab): View
+    {
         $user = $request->user();
-        $activeTab = in_array($request->query('tab'), ['batches', 'beneficiaries', 'candidates'], true)
-            ? $request->query('tab')
-            : 'batches';
 
         $batches = OrganizationBatch::query()
             ->with(['governorate', 'city', 'orders.governorate', 'orders.items'])
@@ -40,74 +54,163 @@ class OrganizationController extends Controller
             ->latest()
             ->get();
 
-        $imports = ExcelImport::query()
-            ->with('batch')
-            ->when(!$user->isAdmin(), fn ($q) => $q->where('organization_id', $user->id))
-            ->latest()
-            ->take(10)
-            ->get();
-
-        // Beneficiaries & Previous Benefit History for this Organization
-        $beneficiaryOrders = Order::query()
-            ->with(['governorate', 'items', 'beneficiary', 'batch', 'verification'])
-            ->when(!$user->isAdmin(), fn ($q) => $q->where('donor_id', $user->id))
-            ->latest()
-            ->get();
-
-        $beneficiaryHistory = $beneficiaryOrders
-            ->groupBy(function (Order $order) {
-                if ($order->isBlindPool() && $order->beneficiary_pool_id) {
-                    return 'pool:' . $order->beneficiary_pool_id;
-                }
-                return 'phone:' . ($order->recipient_phone_encrypted ?? $order->id);
-            })
-            ->map(function ($ordersGroup) {
-                /** @var Order $latest */
-                $latest = $ordersGroup->first();
-                return [
-                    'label' => $latest->donorSafeRecipientLabel(),
-                    'phone' => $latest->isBlindPool() ? null : $latest->recipient_phone_encrypted,
-                    'is_blind_pool' => $latest->isBlindPool(),
-                    'governorate' => $latest->governorate?->localized('name') ?? '—',
-                    'benefits_count' => $ordersGroup->count(),
-                    'last_item' => $latest->items->first()?->localizedSnapshotName() ?? '—',
-                    'last_date' => $latest->delivered_at ?? $latest->created_at,
-                    'delivery_status' => $latest->delivery_status,
-                    'batch_code' => $latest->batch?->batch_code ?? '—',
-                    'orders' => $ordersGroup,
-                ];
-            })
-            ->values();
-
-        // Candidates nominated for new benefits
-        $candidates = OrganizationCandidate::query()
-            ->with(['governorate', 'proposedItem'])
-            ->when(!$user->isAdmin(), fn ($q) => $q->where('organization_id', $user->id))
-            ->latest()
-            ->get();
-
-        $items = Item::query()->where('is_active', true)->orderBy('sort_order')->get();
-        $governorates = Governorate::query()->where('is_active', true)->orderBy('sort_order')->get();
+        $unifiedBeneficiaries = $this->buildUnifiedBeneficiaries($user);
 
         $kpis = [
             'batches' => $batches->count(),
             'recipients' => (int) $batches->sum('total_recipients'),
-            'delivered_otp' => (int) $batches->sum('delivered_count'),
-            'exceptions' => (int) $batches->sum('exception_count'),
-            'beneficiaries_unique' => $beneficiaryHistory->count(),
-            'candidates_count' => $candidates->whereIn('status', ['nominated', 'approved'])->count(),
+            'delivered_total' => (int) $batches->sum('delivered_count'),
+            'beneficiaries_total' => $unifiedBeneficiaries->count(),
+            'candidates_count' => $unifiedBeneficiaries->where('is_candidate', true)->count(),
         ];
 
         return view('organization.dashboard', compact(
             'activeTab',
             'batches',
-            'imports',
-            'beneficiaryHistory',
-            'candidates',
-            'items',
-            'governorates',
+            'unifiedBeneficiaries',
             'kpis'
         ));
+    }
+
+    public function printBeneficiaries(Request $request): View
+    {
+        $user = $request->user();
+        $unifiedBeneficiaries = $this->buildUnifiedBeneficiaries($user);
+
+        return view('organization.beneficiaries-print', [
+            'organizationName' => $user->organization_name ?: $user->name,
+            'unifiedBeneficiaries' => $unifiedBeneficiaries,
+        ]);
+    }
+
+    /**
+     * Build a single unified list of ALL organization beneficiaries:
+     * nominated candidates + previously served recipients, with computed benefits_count.
+     */
+    protected function buildUnifiedBeneficiaries($user): \Illuminate\Support\Collection
+    {
+        $orders = Order::query()
+            ->with(['governorate', 'city', 'items', 'beneficiary', 'batch'])
+            ->where('delivery_status', '!=', 'cancelled')
+            ->when(!$user->isAdmin(), fn ($q) => $q->where('donor_id', $user->id))
+            ->latest()
+            ->get();
+
+        // Index served counts & last benefit by phone hash
+        $benefitsByPhoneHash = [];
+        $orderOnlyEntries = [];
+
+        foreach ($orders as $order) {
+            if ($order->isBlindPool() && $order->beneficiary_pool_id) {
+                $key = 'pool:' . $order->beneficiary_pool_id;
+                if (!isset($orderOnlyEntries[$key])) {
+                    $orderOnlyEntries[$key] = [
+                        'key' => $key,
+                        'candidate_id' => null,
+                        'is_candidate' => false,
+                        'name' => $order->donorSafeRecipientLabel(),
+                        'national_id' => '—',
+                        'phone' => null,
+                        'family_size' => $order->beneficiary?->family_size ?? null,
+                        'priority' => null,
+                        'governorate' => $order->governorate?->localized('name') ?? '—',
+                        'address' => '—',
+                        'notes' => '',
+                        'benefits_count' => 0,
+                        'last_item' => $order->items->first()?->localizedSnapshotName() ?? '—',
+                        'last_date' => $order->delivered_at ?? $order->created_at,
+                        'status' => 'served',
+                    ];
+                }
+                $orderOnlyEntries[$key]['benefits_count']++;
+                continue;
+            }
+
+            $rawPhone = (string) ($order->recipient_phone_encrypted ?? '');
+            $norm = SmsService::normalizePalestinianPhone($rawPhone) ?? trim($rawPhone);
+            $hash = $norm !== '' ? BeneficiaryPool::hashPhone($norm) : ('order:' . $order->id);
+
+            if (!isset($benefitsByPhoneHash[$hash])) {
+                $benefitsByPhoneHash[$hash] = [
+                    'count' => 0,
+                    'last_item' => $order->items->first()?->localizedSnapshotName() ?? '—',
+                    'last_date' => $order->delivered_at ?? $order->created_at,
+                    'name' => $order->donorSafeRecipientLabel(),
+                    'phone' => $rawPhone,
+                    'governorate' => $order->governorate?->localized('name') ?? '—',
+                    'address' => $order->fullFormattedRecipientAddress() ?: ($order->recipient_address_encrypted ?? '—'),
+                ];
+            }
+            $benefitsByPhoneHash[$hash]['count']++;
+        }
+
+        $candidates = OrganizationCandidate::query()
+            ->with(['governorate', 'city'])
+            ->when(!$user->isAdmin(), fn ($q) => $q->where('organization_id', $user->id))
+            ->latest()
+            ->get();
+
+        $matchedHashes = [];
+        $rows = collect();
+
+        foreach ($candidates as $c) {
+            $phoneRaw = (string) ($c->phone_encrypted ?? '');
+            $norm = SmsService::normalizePalestinianPhone($phoneRaw) ?? trim($phoneRaw);
+            $hash = $c->phone_hash ?: ($norm !== '' ? BeneficiaryPool::hashPhone($norm) : null);
+
+            $served = ($hash && isset($benefitsByPhoneHash[$hash])) ? $benefitsByPhoneHash[$hash] : null;
+            if ($hash && $served) {
+                $matchedHashes[$hash] = true;
+            }
+
+            $rows->push([
+                'key' => 'cand:' . $c->id,
+                'candidate_id' => $c->id,
+                'is_candidate' => true,
+                'name' => $c->full_name_encrypted ?? '—',
+                'national_id' => $c->national_id_encrypted ?? '—',
+                'phone' => $phoneRaw ?: null,
+                'family_size' => (int) ($c->family_size ?? 0),
+                'priority' => $c->priority ?? 'medium',
+                'governorate' => $c->governorate?->localized('name') ?? '—',
+                'address' => $c->fullFormattedAddress() ?: ($c->address_encrypted ?? '—'),
+                'notes' => $c->vulnerability_note ?? '',
+                'benefits_count' => (int) ($served['count'] ?? 0),
+                'last_item' => $served['last_item'] ?? '—',
+                'last_date' => $served['last_date'] ?? $c->created_at,
+                'status' => $c->status ?? 'nominated',
+            ]);
+        }
+
+        // Append previously served recipients not already in candidates table
+        foreach ($benefitsByPhoneHash as $hash => $info) {
+            if (isset($matchedHashes[$hash])) {
+                continue;
+            }
+            $rows->push([
+                'key' => 'srv:' . $hash,
+                'candidate_id' => null,
+                'is_candidate' => false,
+                'name' => $info['name'],
+                'national_id' => '—',
+                'phone' => $info['phone'] ?: null,
+                'family_size' => null,
+                'priority' => null,
+                'governorate' => $info['governorate'],
+                'address' => $info['address'] ?: '—',
+                'notes' => '',
+                'benefits_count' => (int) $info['count'],
+                'last_item' => $info['last_item'],
+                'last_date' => $info['last_date'],
+                'status' => 'served',
+            ]);
+        }
+
+        foreach ($orderOnlyEntries as $entry) {
+            $rows->push($entry);
+        }
+
+        return $rows->values();
     }
 
     public function showBatch(
@@ -181,15 +284,11 @@ class OrganizationController extends Controller
         $user = $request->user();
         $isAr = app()->getLocale() === 'ar';
 
-        $candidates = OrganizationCandidate::query()
-            ->with('governorate')
-            ->when(!$user->isAdmin(), fn ($q) => $q->where('organization_id', $user->id))
-            ->latest()
-            ->get();
+        $unified = $this->buildUnifiedBeneficiaries($user);
 
         $headers = $isAr
-            ? ['اسم رب الأسرة', 'رقم الهوية', 'رقم التواصل', 'عدد الأفراد', 'الأولوية', 'المحافظة', 'العنوان التفصيلي', 'ملاحظات', 'الحالة']
-            : ['Head Name', 'National ID', 'Phone', 'Family Size', 'Priority', 'Governorate', 'Detailed Address', 'Notes', 'Status'];
+            ? ['اسم رب الأسرة', 'رقم الهوية', 'رقم التواصل', 'عدد الأفراد', 'الأولوية', 'المحافظة', 'العنوان التفصيلي', 'عدد مرات الاستفادة', 'الحالة', 'ملاحظات']
+            : ['Head Name', 'National ID', 'Phone', 'Family Size', 'Priority', 'Governorate', 'Detailed Address', 'Benefits Count', 'Status', 'Notes'];
 
         $priorityLabels = [
             'high' => $isAr ? 'عالية / عاجلة' : 'High',
@@ -198,32 +297,33 @@ class OrganizationController extends Controller
         ];
 
         $rows = [];
-        foreach ($candidates as $c) {
+        foreach ($unified as $b) {
             $rows[] = [
-                $c->full_name_encrypted ?? '',
-                $c->national_id_encrypted ?? '',
-                $c->phone_encrypted ?? '',
-                (int) $c->family_size,
-                $priorityLabels[$c->priority ?? 'medium'] ?? ($isAr ? 'متوسطة' : 'Medium'),
-                $c->governorate?->localized('name') ?? '',
-                $c->address_encrypted ?? '',
-                $c->vulnerability_note ?? '',
-                $c->status ?? 'nominated',
+                $b['name'] ?? '',
+                $b['national_id'] ?? '',
+                $b['phone'] ?? '',
+                $b['family_size'] ?? '',
+                $b['priority'] ? ($priorityLabels[$b['priority']] ?? $b['priority']) : '—',
+                $b['governorate'] ?? '',
+                $b['address'] ?? '',
+                (int) ($b['benefits_count'] ?? 0),
+                $b['status'] ?? 'nominated',
+                $b['notes'] ?? '',
             ];
         }
 
         $date = now()->format('Y-m-d');
-        $binary = $xlsx->buildXlsxBinary($headers, $rows, $isAr ? 'مرشحو المؤسسة' : 'Org Candidates', $isAr);
+        $binary = $xlsx->buildXlsxBinary($headers, $rows, $isAr ? 'سجل المستفيدين' : 'Beneficiaries', $isAr);
         if ($binary !== null) {
             return response($binary, 200, [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'Content-Disposition' => "attachment; filename=\"hadeyati-org-candidates-{$date}.xlsx\"",
+                'Content-Disposition' => "attachment; filename=\"hadeyati-org-beneficiaries-{$date}.xlsx\"",
             ]);
         }
 
         return response($xlsx->buildCsvString($headers, $rows), 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"hadeyati-org-candidates-{$date}.csv\"",
+            'Content-Disposition' => "attachment; filename=\"hadeyati-org-beneficiaries-{$date}.csv\"",
         ]);
     }
 
@@ -480,7 +580,7 @@ class OrganizationController extends Controller
 
         $normalized = SmsService::normalizePalestinianPhone($data['phone']);
         if (!$normalized) {
-            return redirect()->route('organization.dashboard', ['tab' => 'candidates'])
+            return redirect()->route('organization.beneficiaries')
                 ->withErrors(['phone' => app()->getLocale() === 'ar'
                     ? 'يرجى إدخال رقم جوال فلسطيني صحيح (مثل 0599123456).'
                     : 'Please enter a valid Palestinian mobile number.']);
@@ -498,7 +598,7 @@ class OrganizationController extends Controller
             'status' => 'nominated',
         ]);
 
-        return redirect()->route('organization.dashboard', ['tab' => 'candidates'])
+        return redirect()->route('organization.beneficiaries')
             ->with('status', app()->getLocale() === 'ar'
                 ? 'تمت إضافة المرشح الجديد بنجاح مع تشفير بياناته.'
                 : 'New candidate added with encrypted PII.');
@@ -572,7 +672,7 @@ class OrganizationController extends Controller
                 $candidate->update(['status' => 'converted_to_order', 'reviewed_at' => now()]);
             });
 
-            return redirect()->route('organization.dashboard', ['tab' => 'batches'])
+            return redirect()->route('organization.batches')
                 ->with('status', app()->getLocale() === 'ar'
                     ? 'تم تحويل المرشح إلى طلب إهداء جديد داخل قائمة الدفعات بنجاح.'
                     : 'Candidate converted into a new gift order in Batches.');
@@ -583,7 +683,7 @@ class OrganizationController extends Controller
             'reviewed_at' => now(),
         ]);
 
-        return redirect()->route('organization.dashboard', ['tab' => 'candidates'])
+        return redirect()->route('organization.beneficiaries')
             ->with('status', app()->getLocale() === 'ar'
                 ? 'تم تحديث حالة المرشح بنجاح.'
                 : 'Candidate status updated.');

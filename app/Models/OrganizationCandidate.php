@@ -11,6 +11,8 @@ class OrganizationCandidate extends Model
         'organization_id',
         'governorate_id',
         'city_id',
+        'neighborhood',
+        'nearest_landmark',
         'full_name_encrypted',
         'national_id_encrypted',
         'national_id_hash',
@@ -56,6 +58,21 @@ class OrganizationCandidate extends Model
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);
+    }
+
+    public function fullFormattedAddress(): string
+    {
+        $parts = array_filter([
+            $this->governorate?->localized('name'),
+            $this->city?->localized('name'),
+            trim((string) ($this->neighborhood ?? '')),
+            trim((string) ($this->nearest_landmark ?? '')) !== ''
+                ? ((app()->getLocale() === 'ar' ? 'قرب ' : 'Near ') . trim((string) $this->nearest_landmark))
+                : '',
+            trim((string) ($this->address_encrypted ?? '')),
+        ], fn ($v) => $v !== null && $v !== '');
+
+        return implode(' — ', $parts);
     }
 
     public function proposedItem(): BelongsTo

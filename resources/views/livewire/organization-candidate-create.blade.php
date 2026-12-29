@@ -5,8 +5,8 @@
     <nav aria-label="Breadcrumb" class="bg-white rounded-2xl border border-sanad-border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
         <ol class="flex items-center gap-2 text-xs sm:text-sm font-bold">
             <li>
-                <a href="{{ route('organization.dashboard', ['tab' => 'candidates']) }}" class="text-slate-500 hover:text-sanad-primary transition">
-                    {{ $isAr ? 'المرشحون للاستفادة' : 'Candidates' }}
+                <a href="{{ route('organization.beneficiaries') }}" class="text-slate-500 hover:text-sanad-primary transition">
+                    {{ $isAr ? 'إدارة المستفيدين' : 'Beneficiaries Management' }}
                 </a>
             </li>
             <li class="text-slate-300">/</li>
@@ -18,9 +18,9 @@
                class="px-4 py-2 rounded-xl bg-sanad-emeraldLight text-sanad-emerald border border-sanad-emerald/30 text-xs font-extrabold hover:bg-sanad-emerald hover:text-white transition">
                 ⬇ {{ $isAr ? 'تصدير بيانات المستفيدين (Excel)' : 'Export Excel' }}
             </a>
-            <a href="{{ route('organization.dashboard', ['tab' => 'candidates']) }}"
+            <a href="{{ route('organization.beneficiaries') }}"
                class="px-4 py-2 rounded-xl border border-sanad-border bg-sanad-surface text-xs font-extrabold text-sanad-slate hover:border-sanad-primary transition">
-                {{ $isAr ? '← العودة لقائمة المرشحين' : '← Back to Candidates' }}
+                {{ $isAr ? '← العودة لإدارة المستفيدين' : '← Back to Beneficiaries' }}
             </a>
         </div>
     </nav>
@@ -85,22 +85,53 @@
                         @error('priority') <p class="text-red-600 text-xs font-bold mt-1">{{ $message }}</p> @enderror
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-extrabold text-slate-600 mb-1.5">{{ $isAr ? 'العنوان (المحافظة) *' : 'Address (Governorate) *' }}</label>
-                        <select wire:model="governorateId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-bold focus:border-sanad-primary focus:outline-none">
-                            @foreach($governorates as $gov)
-                                <option value="{{ $gov->id }}">{{ $gov->localized('name') }}</option>
-                            @endforeach
-                        </select>
-                        @error('governorateId') <p class="text-red-600 text-xs font-bold mt-1">{{ $message }}</p> @enderror
-                    </div>
+                    <div class="sm:col-span-2 pt-2 border-t border-sanad-border">
+                        <div class="text-xs font-black text-sanad-primary mb-3">📍 {{ $isAr ? 'بيانات العنوان (مقسّمة)' : 'Structured Address Details' }}</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1.5">{{ $isAr ? '1. المحافظة *' : '1. Governorate *' }}</label>
+                                <select wire:model.live="governorateId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-bold focus:border-sanad-primary focus:outline-none">
+                                    @foreach($governorates as $gov)
+                                        <option value="{{ $gov->id }}">{{ $gov->localized('name') }}</option>
+                                    @endforeach
+                                </select>
+                                @error('governorateId') <p class="text-red-600 text-xs font-bold mt-1">{{ $message }}</p> @enderror
+                            </div>
 
-                    <div class="sm:col-span-2">
-                        <label class="block text-xs font-extrabold text-slate-600 mb-1.5">{{ $isAr ? 'العنوان التفصيلي *' : 'Detailed Address *' }}</label>
-                        <textarea wire:model="address" rows="2" required
-                                  placeholder="{{ $isAr ? 'الحي، الشارع، أقرب معلم معروف، تفاصيل الوصول...' : 'Neighborhood, street, nearest landmark...' }}"
-                                  class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-medium focus:border-sanad-primary focus:outline-none"></textarea>
-                        @error('address') <p class="text-red-600 text-xs font-bold mt-1">{{ $message }}</p> @enderror
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1.5">{{ $isAr ? '2. المدينة' : '2. City' }}</label>
+                                <select wire:model="cityId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-semibold focus:border-sanad-primary focus:outline-none">
+                                    <option value="">{{ $isAr ? '— اختر المدينة —' : '— Select City —' }}</option>
+                                    @foreach($cities as $city)
+                                        <option value="{{ $city->id }}">{{ $city->localized('name') }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1.5">{{ $isAr ? '3. الحي *' : '3. Neighborhood *' }}</label>
+                                <input type="text" wire:model="neighborhood" required
+                                       placeholder="{{ $isAr ? 'مثال: حي الرمال / تل الهوى / المعسكر...' : 'e.g. Al-Rimal / Tel Al-Hawa...' }}"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-semibold focus:border-sanad-primary focus:outline-none">
+                                @error('neighborhood') <p class="text-red-600 text-xs font-bold mt-1">{{ $message }}</p> @enderror
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1.5">{{ $isAr ? '4. أقرب معلم *' : '4. Nearest Landmark *' }}</label>
+                                <input type="text" wire:model="nearestLandmark" required
+                                       placeholder="{{ $isAr ? 'مثال: قرب مسجد / مدرسة / دوار معروف...' : 'e.g. Near mosque, school, roundabout...' }}"
+                                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-semibold focus:border-sanad-primary focus:outline-none">
+                                @error('nearestLandmark') <p class="text-red-600 text-xs font-bold mt-1">{{ $message }}</p> @enderror
+                            </div>
+
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1.5">{{ $isAr ? '5. وصف العنوان التفصيلي *' : '5. Detailed Address Description *' }}</label>
+                                <textarea wire:model="address" rows="2" required
+                                          placeholder="{{ $isAr ? 'الشارع، رقم العمارة، الطابق، أو أي تفاصيل إضافية للوصول...' : 'Street, building, floor, delivery details...' }}"
+                                          class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-medium focus:border-sanad-primary focus:outline-none"></textarea>
+                                @error('address') <p class="text-red-600 text-xs font-bold mt-1">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
                     </div>
 
                     <div class="sm:col-span-2">
@@ -112,7 +143,7 @@
                 </div>
 
                 <div class="flex items-center justify-end gap-3 pt-4 border-t border-sanad-border">
-                    <a href="{{ route('organization.dashboard', ['tab' => 'candidates']) }}"
+                    <a href="{{ route('organization.beneficiaries') }}"
                        class="px-5 py-2.5 rounded-xl border border-sanad-border bg-white text-xs sm:text-sm font-extrabold text-slate-600">
                         {{ $isAr ? 'إلغاء' : 'Cancel' }}
                     </a>

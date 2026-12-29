@@ -61,8 +61,8 @@
             <div class="px-3.5 py-2 bg-white border-t border-sanad-border/70 flex flex-wrap gap-1.5">
                 @php
                     $chips = $isAr
-                        ? ['ما هي السلال المتوفرة؟', 'ميزة لا أعرف عائلة معينة', 'طرق الدفع', 'كيف يعمل Blind OTP؟']
-                        : ['Available baskets?', 'Blind Pool feature', 'Payment methods', 'How does Blind OTP work?'];
+                        ? ['ما هي السلال المتوفرة؟', 'ميزة لا أعرف عائلة معينة', 'طرق الدفع', 'توثيق رمز استلام عبر الـ SMS']
+                        : ['Available baskets?', 'Blind Pool feature', 'Payment methods', 'How does SMS Code work?'];
                 @endphp
                 @foreach($chips as $chip)
                     <button type="button" wire:click="askQuick('{{ $chip }}')"

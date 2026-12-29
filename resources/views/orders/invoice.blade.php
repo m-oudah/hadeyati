@@ -175,7 +175,7 @@
 
         <div class="footer">
             <span>{{ $isAr ? 'منصة هديتي (Hadeyati.com) — الإهداء الكريم والخصوصية أولاً' : 'Hadeyati (Hadeyati.com) — Dignified Gifting, Privacy First' }}</span>
-            <span>Blind OTP Verification • Price Snapshot Locked</span>
+            <span>{{ $isAr ? 'توثيق رمز استلام عبر الـ SMS (SMS Code) • سعر مثبّت' : 'SMS Code Verification • Price Snapshot Locked' }}</span>
         </div>
     </div>
 </body>

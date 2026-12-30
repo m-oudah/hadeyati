@@ -7,6 +7,7 @@ use App\Models\Governorate;
 use App\Models\Item;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\OrderVerification;
 use App\Models\OrganizationBatch;
 use App\Models\OrganizationCandidate;
 use App\Models\User;
@@ -15,6 +16,7 @@ use App\Services\DeliveryPricingService;
 use App\Services\SimpleXlsxService;
 use App\Services\SmsService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -24,8 +26,9 @@ class OrganizationCampaignCreate extends Component
 {
     use WithFileUploads;
 
-    // 4-Step Wizard State
-    public int $currentStep = 1; // 1: Title & Items | 2: Address & Governorates | 3: Beneficiaries (Registry / Excel) | 4: Field Distributor & SMS
+    // 5-Step Wizard State + Auto-Saved Draft Campaign
+    public ?int $draftBatchId = null;
+    public int $currentStep = 1; // 1: Title & Items | 2: Address & Governorates | 3: Beneficiaries | 4: Delivery | 5: Final Approval
 
     // Step 1: Campaign Title & Items (supports 1 or multiple items/baskets)
     public string $campaignTitle = '';
@@ -47,9 +50,19 @@ class OrganizationCampaignCreate extends Component
     /** @var array<int, string> */
     public array $selectedKeys = [];
 
-    // Excel Matching Sub-State inside Step 3
+    // Excel Matching Sub-State inside Step 3 (Adaptive Column Mapping)
     public $excelFile = null;
-    public int $excelStage = 1; // 1: upload, 2: compare & match
+    public int $excelStage = 1; // 1: upload, 2: map columns, 3: compare & match
+    public bool $excelHasHeaderRow = true;
+    /** @var array<int, string> */
+    public array $excelHeaders = [];
+    /** @var array<int, array<int, string>> */
+    public array $excelRawRows = [];
+    public $mapNameCol = '';
+    public $mapPhoneCol = '';
+    public $mapNationalIdCol = '';
+    public $mapGovernorateCol = '';
+    public $mapAddressCol = '';
     public array $comparedRows = [];
     public array $wizardSelectedIndices = [];
     public array $importedEntries = [];
@@ -74,9 +87,150 @@ class OrganizationCampaignCreate extends Component
 
         $user = auth()->user();
         $this->sendSms = $user ? $user->hasPermission('org.sms_service') : false;
-        $this->smsMessage = app()->getLocale() === 'ar'
-            ? 'السلام عليكم، تم تخصيص طرد إغاثي لكم ضمن حملة المؤسسة عبر منصة هديتي. سيتواصل معكم الموزع الميداني للتسليم.'
-            : 'Hello, a relief parcel has been assigned to you via Hadeyati. Our field distributor will contact you for handover.';
+        $this->smsMessage = $this->buildDefaultSmsTemplate();
+
+        if (!$user) {
+            return;
+        }
+
+        // Resume an existing draft campaign if ?draft={id} is provided
+        $requestedDraftId = request('draft') ? (int) request('draft') : null;
+        if ($requestedDraftId) {
+            $draft = OrganizationBatch::query()
+                ->whereKey($requestedDraftId)
+                ->when(!$user->isAdmin(), fn ($q) => $q->where('organization_id', $user->id))
+                ->where('status', 'draft')
+                ->first();
+
+            if ($draft) {
+                $this->draftBatchId = $draft->id;
+                $this->restoreDraftState($draft);
+                return;
+            }
+        }
+
+        // Immediately create a new draft campaign upon opening "Create New Campaign"
+        $rate = app(CurrencyService::class)->getRate('ILS');
+        $payload = [
+            'organization_id' => $user->id,
+            'batch_code' => 'DRAFT-' . now()->format('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4)),
+            'title' => app()->getLocale() === 'ar' ? 'مسودة حملة جديدة' : 'New Campaign Draft',
+            'governorate_id' => $firstGov ?: null,
+            'total_recipients' => 0,
+            'currency' => $rate->code,
+            'fx_rate_snapshot' => $rate->rate_from_usd,
+            'payment_status' => 'pending',
+            'status' => 'draft',
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('organization_batches', 'current_step')) {
+            $payload['current_step'] = 1;
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('organization_batches', 'draft_state_json')) {
+            $payload['draft_state_json'] = $this->captureDraftState();
+        }
+
+        $draft = OrganizationBatch::query()->create($payload);
+        $this->draftBatchId = $draft->id;
+    }
+
+    protected function captureDraftState(): array
+    {
+        return [
+            'campaignTitle' => $this->campaignTitle,
+            'selectedItemIds' => array_values(array_unique(array_map('intval', $this->selectedItemIds))),
+            'selectedGovernorateIds' => array_values(array_unique(array_map('intval', $this->selectedGovernorateIds))),
+            'distributionAddress' => $this->distributionAddress,
+            'selectedKeys' => array_values(array_unique($this->selectedKeys)),
+            'importedEntries' => $this->importedEntries,
+            'distributorId' => $this->distributorId,
+            'sendSms' => $this->sendSms,
+            'smsMessage' => $this->smsMessage,
+        ];
+    }
+
+    protected function restoreDraftState(OrganizationBatch $draft): void
+    {
+        $state = is_array($draft->draft_state_json) ? $draft->draft_state_json : [];
+
+        if (!empty($state['campaignTitle'])) {
+            $this->campaignTitle = (string) $state['campaignTitle'];
+        } elseif ($draft->title && !in_array($draft->title, ['مسودة حملة جديدة', 'New Campaign Draft'], true)) {
+            $this->campaignTitle = (string) $draft->title;
+        }
+        if (isset($state['selectedItemIds']) && is_array($state['selectedItemIds'])) {
+            $this->selectedItemIds = array_values(array_map('intval', $state['selectedItemIds']));
+        }
+        if (isset($state['selectedGovernorateIds']) && is_array($state['selectedGovernorateIds']) && !empty($state['selectedGovernorateIds'])) {
+            $this->selectedGovernorateIds = array_values(array_map('intval', $state['selectedGovernorateIds']));
+        }
+        if (isset($state['distributionAddress'])) {
+            $this->distributionAddress = (string) $state['distributionAddress'];
+        }
+        if (isset($state['importedEntries']) && is_array($state['importedEntries'])) {
+            $this->importedEntries = $state['importedEntries'];
+        }
+        if (isset($state['selectedKeys']) && is_array($state['selectedKeys'])) {
+            $this->selectedKeys = array_values($state['selectedKeys']);
+        }
+        if (array_key_exists('distributorId', $state)) {
+            $this->distributorId = $state['distributorId'] ? (int) $state['distributorId'] : null;
+        }
+        if (array_key_exists('sendSms', $state)) {
+            $this->sendSms = (bool) $state['sendSms'];
+        }
+        if (!empty($state['smsMessage'])) {
+            $savedSms = trim((string) $state['smsMessage']);
+            $isOldDefault = str_starts_with($savedSms, 'السلام عليكم، تم تخصيص طرد إغاثي لكم ضمن حملة المؤسسة')
+                || str_starts_with($savedSms, 'Hello, a relief parcel has been assigned to you via Hadeyati.');
+
+            if ($isOldDefault) {
+                $dist = $this->distributorId
+                    ? User::query()->with('governorate')->find((int) $this->distributorId)
+                    : null;
+                $this->smsMessage = $this->buildDefaultSmsTemplate($dist);
+            } else {
+                $this->smsMessage = $savedSms;
+            }
+        } else {
+            $dist = $this->distributorId
+                ? User::query()->with('governorate')->find((int) $this->distributorId)
+                : null;
+            $this->smsMessage = $this->buildDefaultSmsTemplate($dist);
+        }
+
+        $step = (int) ($draft->current_step ?? 1);
+        $this->currentStep = ($step >= 1 && $step <= 5) ? $step : 1;
+    }
+
+    protected function saveDraftProgress(): void
+    {
+        if (!$this->draftBatchId || !auth()->check()) {
+            return;
+        }
+
+        $user = auth()->user();
+        $firstGovId = !empty($this->selectedGovernorateIds) ? (int) $this->selectedGovernorateIds[0] : null;
+        $title = trim($this->campaignTitle) !== ''
+            ? trim($this->campaignTitle)
+            : (app()->getLocale() === 'ar' ? 'مسودة حملة جديدة' : 'New Campaign Draft');
+
+        $update = [
+            'title' => $title,
+            'governorate_id' => $firstGovId,
+            'total_recipients' => count($this->selectedKeys),
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('organization_batches', 'current_step')) {
+            $update['current_step'] = $this->currentStep;
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('organization_batches', 'draft_state_json')) {
+            $update['draft_state_json'] = $this->captureDraftState();
+        }
+
+        OrganizationBatch::query()
+            ->whereKey($this->draftBatchId)
+            ->when(!$user->isAdmin(), fn ($q) => $q->where('organization_id', $user->id))
+            ->where('status', 'draft')
+            ->update($update);
     }
 
     public function resetItemFilters(): void
@@ -89,6 +243,28 @@ class OrganizationCampaignCreate extends Component
     public function clearSelectedItems(): void
     {
         $this->selectedItemIds = [];
+    }
+
+    public function updatedDistributorId(): void
+    {
+        $dist = $this->distributorId
+            ? User::query()->with('governorate')->find((int) $this->distributorId)
+            : null;
+        $this->smsMessage = $this->buildDefaultSmsTemplate($dist);
+    }
+
+    protected function buildDefaultSmsTemplate(?User $distributor = null): string
+    {
+        $user = auth()->user();
+        $orgName = trim((string) ($user?->organization_name ?: ($user?->name ?? 'المؤسسة')));
+        $distName = $distributor
+            ? trim((string) ($distributor->organization_name ?: $distributor->name))
+            : '[اسم الموزع]';
+        $distAddress = $distributor?->governorate?->name_ar
+            ? trim((string) $distributor->governorate->name_ar)
+            : '[عنوان الموزع]';
+
+        return "توجه لاستلام طرد إغاثي مقدم من {$orgName} من {$distName} - {$distAddress} ، كود الاستلام [كود الاستلام] - مع تحيات منصة هديتي.";
     }
 
     public function nextStep(): void
@@ -106,6 +282,7 @@ class OrganizationCampaignCreate extends Component
                 'selectedItemIds.min' => app()->getLocale() === 'ar' ? 'يرجى تحديد صنف أو سلة واحدة على الأقل.' : 'Please select at least one item or basket.',
             ]);
             $this->currentStep = 2;
+            $this->saveDraftProgress();
         } elseif ($this->currentStep === 2) {
             $this->validate([
                 'selectedGovernorateIds' => 'required|array|min:1',
@@ -115,6 +292,7 @@ class OrganizationCampaignCreate extends Component
                 'selectedGovernorateIds.min' => app()->getLocale() === 'ar' ? 'يرجى اختيار محافظة واحدة على الأقل للتوزيع.' : 'Please select at least one target governorate.',
             ]);
             $this->currentStep = 3;
+            $this->saveDraftProgress();
         } elseif ($this->currentStep === 3) {
             if (empty($this->selectedKeys)) {
                 $this->addError('selectedKeys', app()->getLocale() === 'ar'
@@ -123,6 +301,7 @@ class OrganizationCampaignCreate extends Component
                 return;
             }
             $this->currentStep = 4;
+            $this->saveDraftProgress();
         } elseif ($this->currentStep === 4) {
             $this->validate([
                 'distributorId' => 'required|exists:users,id',
@@ -132,6 +311,7 @@ class OrganizationCampaignCreate extends Component
                     : 'Please select a field distributor before proceeding to final approval.',
             ]);
             $this->currentStep = 5;
+            $this->saveDraftProgress();
         }
     }
 
@@ -140,6 +320,7 @@ class OrganizationCampaignCreate extends Component
         $this->notice = null;
         if ($this->currentStep > 1) {
             $this->currentStep--;
+            $this->saveDraftProgress();
         }
     }
 
@@ -147,12 +328,14 @@ class OrganizationCampaignCreate extends Component
     {
         if ($step >= 1 && $step < $this->currentStep) {
             $this->currentStep = $step;
+            $this->saveDraftProgress();
         }
     }
 
     /**
-     * Step 3 (Excel Mode): Parse .xlsx or .csv and compare every row against
-     * existing Organization Candidates and Previous Beneficiaries.
+     * Step 3 — Excel Stage 1 -> Stage 2:
+     * Parse uploaded .xlsx/.csv, inspect its actual columns, and auto-detect the best column mapping
+     * so the user can adaptively choose which column maps to Name, Phone, National ID, Governorate, and Address.
      */
     public function analyzeUploadedFile(SimpleXlsxService $xlsx): void
     {
@@ -167,25 +350,165 @@ class OrganizationCampaignCreate extends Component
         $ext = strtolower($this->excelFile->getClientOriginalExtension() ?: 'csv');
         $rows = $xlsx->parseUploadedFile($this->excelFile->getRealPath(), $ext);
 
+        // Filter out completely empty rows
+        $rows = array_values(array_filter($rows, function ($r) {
+            if (!is_array($r)) {
+                return false;
+            }
+            foreach ($r as $cell) {
+                if (trim((string) $cell) !== '') {
+                    return true;
+                }
+            }
+            return false;
+        }));
+
         if (empty($rows)) {
             $this->wizardError = app()->getLocale() === 'ar' ? 'الملف فارغ أو تعذر قراءة محتواه.' : 'File is empty or could not be read.';
             return;
         }
 
-        // Skip header row if detected
-        $firstCell = mb_strtolower(trim((string) ($rows[0][0] ?? '')));
-        if (str_contains($firstCell, 'اسم') || str_contains($firstCell, 'name') || str_contains($firstCell, 'رمز')) {
+        // Determine maximum number of columns across first 10 rows
+        $colCount = 0;
+        foreach (array_slice($rows, 0, 10) as $r) {
+            $colCount = max($colCount, count($r));
+        }
+        $colCount = max(1, min(30, $colCount));
+
+        // Normalize rows to consistent length
+        $normalizedRows = [];
+        foreach ($rows as $r) {
+            $line = [];
+            for ($c = 0; $c < $colCount; $c++) {
+                $line[$c] = trim((string) ($r[$c] ?? ''));
+            }
+            $normalizedRows[] = $line;
+        }
+
+        // Detect whether row 0 looks like a header row
+        $firstRow = $normalizedRows[0];
+        $headerKeywords = ['اسم', 'الاسم', 'رب الأسرة', 'جوال', 'موبايل', 'هاتف', 'تواصل', 'هوية', 'محافظة', 'عنوان', 'حي', 'name', 'phone', 'mobile', 'id', 'gov', 'address'];
+        $looksLikeHeader = false;
+        foreach ($firstRow as $cell) {
+            $low = mb_strtolower($cell);
+            foreach ($headerKeywords as $kw) {
+                if ($low !== '' && str_contains($low, $kw)) {
+                    $looksLikeHeader = true;
+                    break 2;
+                }
+            }
+        }
+
+        $this->excelHasHeaderRow = $looksLikeHeader;
+        $this->excelRawRows = $normalizedRows;
+
+        $headers = [];
+        for ($c = 0; $c < $colCount; $c++) {
+            $letter = $this->columnIndexToLetter($c);
+            $label = $looksLikeHeader && $firstRow[$c] !== ''
+                ? $firstRow[$c]
+                : ((app()->getLocale() === 'ar' ? 'عمود ' : 'Column ') . $letter);
+            $headers[$c] = "{$letter} — {$label}";
+        }
+        $this->excelHeaders = $headers;
+
+        // Auto-detect best columns from header names or sample row data
+        $this->mapNameCol = '';
+        $this->mapPhoneCol = '';
+        $this->mapNationalIdCol = '';
+        $this->mapGovernorateCol = '';
+        $this->mapAddressCol = '';
+
+        $sampleRow = $looksLikeHeader ? ($normalizedRows[1] ?? $firstRow) : $firstRow;
+
+        for ($c = 0; $c < $colCount; $c++) {
+            $h = mb_strtolower($looksLikeHeader ? $firstRow[$c] : '');
+            $s = trim((string) ($sampleRow[$c] ?? ''));
+
+            if ($this->mapNameCol === '' && ($this->matchesAny($h, ['اسم', 'name', 'مستفيد', 'عائلة', 'رب الأسرة']) || (!$looksLikeHeader && $c === 0))) {
+                $this->mapNameCol = (string) $c;
+                continue;
+            }
+            if ($this->mapPhoneCol === '' && ($this->matchesAny($h, ['جوال', 'موبايل', 'هاتف', 'تواصل', 'رقم الهاتف', 'phone', 'mobile', 'tel']) || SmsService::normalizePalestinianPhone($s) !== null)) {
+                $this->mapPhoneCol = (string) $c;
+                continue;
+            }
+            if ($this->mapNationalIdCol === '' && ($this->matchesAny($h, ['هوية', 'الهوية', 'national', 'id_number', 'رقم الهوية']) || (!$looksLikeHeader && preg_match('/^\d{9}$/', preg_replace('/\D+/', '', $s))))) {
+                $this->mapNationalIdCol = (string) $c;
+                continue;
+            }
+            if ($this->mapGovernorateCol === '' && $this->matchesAny($h, ['محافظة', 'المحافظة', 'منطقة', 'governorate', 'gov', 'region'])) {
+                $this->mapGovernorateCol = (string) $c;
+                continue;
+            }
+            if ($this->mapAddressCol === '' && $this->matchesAny($h, ['عنوان', 'العنوان', 'حي', 'الحي', 'شارع', 'address', 'neighborhood'])) {
+                $this->mapAddressCol = (string) $c;
+                continue;
+            }
+        }
+
+        // Sensible fallbacks if columns had unrecognized headers
+        if ($this->mapNameCol === '' && $colCount >= 1) {
+            $this->mapNameCol = '0';
+        }
+        if ($this->mapPhoneCol === '' && $colCount >= 2) {
+            $this->mapPhoneCol = $this->mapNameCol === '1' ? '0' : '1';
+        }
+
+        $this->excelStage = 2;
+    }
+
+    /**
+     * Step 3 — Excel Stage 2 -> Stage 3:
+     * Apply the user's selected column mapping and compare every row against
+     * existing Organization Candidates and Previous Beneficiaries.
+     */
+    public function applyColumnMappingAndCompare(): void
+    {
+        $this->wizardError = null;
+
+        if ($this->mapNameCol === '' || $this->mapNameCol === null || $this->mapPhoneCol === '' || $this->mapPhoneCol === null) {
+            $this->wizardError = app()->getLocale() === 'ar'
+                ? 'يرجى تحديد عمود «اسم المستفيد» وعمود «رقم الجوال» على الأقل للمتابعة.'
+                : 'Please map both "Recipient Name" and "Mobile Number" columns to continue.';
+            return;
+        }
+
+        if ((string) $this->mapNameCol === (string) $this->mapPhoneCol) {
+            $this->wizardError = app()->getLocale() === 'ar'
+                ? 'لا يمكن تعيين نفس العمود لكلٍ من الاسم ورقم الجوال.'
+                : 'Name and Phone cannot be mapped to the same column.';
+            return;
+        }
+
+        $rows = $this->excelRawRows;
+        if ($this->excelHasHeaderRow && !empty($rows)) {
             array_shift($rows);
         }
+
+        if (empty($rows)) {
+            $this->wizardError = app()->getLocale() === 'ar'
+                ? 'لا توجد صفوف بيانات بعد صف العناوين.'
+                : 'No data rows found after the header row.';
+            return;
+        }
+
+        $nameIdx = (int) $this->mapNameCol;
+        $phoneIdx = (int) $this->mapPhoneCol;
+        $nidIdx = ($this->mapNationalIdCol !== '' && $this->mapNationalIdCol !== null) ? (int) $this->mapNationalIdCol : null;
+        $govIdx = ($this->mapGovernorateCol !== '' && $this->mapGovernorateCol !== null) ? (int) $this->mapGovernorateCol : null;
+        $addrIdx = ($this->mapAddressCol !== '' && $this->mapAddressCol !== null) ? (int) $this->mapAddressCol : null;
 
         $user = auth()->user();
         $governorates = Governorate::query()->orderBy('sort_order')->get();
         $defaultGov = $governorates->firstWhere('id', (int) ($this->selectedGovernorateIds[0] ?? 0)) ?? $governorates->first();
 
-        $existingCandidatesByHash = OrganizationCandidate::query()
+        $existingCandidates = OrganizationCandidate::query()
             ->when(!$user->isAdmin(), fn ($q) => $q->where('organization_id', $user->id))
-            ->get()
-            ->keyBy('phone_hash');
+            ->get();
+
+        $existingCandidatesByHash = $existingCandidates->keyBy('phone_hash');
+        $existingCandidatesByNidHash = $existingCandidates->filter(fn ($c) => !empty($c->national_id_hash))->keyBy('national_id_hash');
 
         $previousOrders = Order::query()
             ->when(!$user->isAdmin(), fn ($q) => $q->where('donor_id', $user->id))
@@ -211,12 +534,15 @@ class OrganizationCampaignCreate extends Component
 
         $results = [];
         $seenPhones = [];
+        $seenNids = [];
         $autoSelected = [];
 
-        foreach ($rows as $idx => $row) {
-            $name = trim((string) ($row[0] ?? ''));
-            $rawPhone = trim((string) ($row[1] ?? ''));
-            $govInput = trim((string) ($row[2] ?? ''));
+        foreach ($rows as $row) {
+            $name = trim((string) ($row[$nameIdx] ?? ''));
+            $rawPhone = trim((string) ($row[$phoneIdx] ?? ''));
+            $rawNid = $nidIdx !== null ? preg_replace('/\D+/', '', trim((string) ($row[$nidIdx] ?? ''))) : '';
+            $govInput = $govIdx !== null ? trim((string) ($row[$govIdx] ?? '')) : '';
+            $addrInput = $addrIdx !== null ? trim((string) ($row[$addrIdx] ?? '')) : '';
 
             if ($name === '' && $rawPhone === '') {
                 continue;
@@ -230,7 +556,8 @@ class OrganizationCampaignCreate extends Component
                     return mb_strtolower($g->code) === $needle
                         || mb_strtolower($g->name_ar) === $needle
                         || mb_strtolower($g->name_en) === $needle
-                        || str_contains(mb_strtolower($g->name_ar), $needle);
+                        || str_contains(mb_strtolower($g->name_ar), $needle)
+                        || str_contains($needle, mb_strtolower($g->name_ar));
                 });
                 if ($foundGov) {
                     $matchedGov = $foundGov;
@@ -244,12 +571,16 @@ class OrganizationCampaignCreate extends Component
             if ($name === '' || !$normalized) {
                 $status = 'invalid';
                 $note = app()->getLocale() === 'ar' ? 'الاسم مفقود أو رقم الجوال غير صالح' : 'Missing name or invalid phone';
-            } elseif (isset($seenPhones[$normalized])) {
+            } elseif (isset($seenPhones[$normalized]) || ($rawNid !== '' && isset($seenNids[$rawNid]))) {
                 $status = 'duplicate_in_file';
                 $note = app()->getLocale() === 'ar' ? 'مكرر داخل نفس الملف' : 'Duplicate inside uploaded file';
             } else {
                 $seenPhones[$normalized] = true;
+                if ($rawNid !== '') {
+                    $seenNids[$rawNid] = true;
+                }
                 $hash = OrganizationCandidate::hashPhone($normalized);
+                $nidHash = $rawNid !== '' ? OrganizationCandidate::hashNationalId($rawNid) : null;
 
                 if (isset($previousByPhone[$normalized])) {
                     $status = 'previous_beneficiary';
@@ -258,7 +589,7 @@ class OrganizationCampaignCreate extends Component
                     $note = app()->getLocale() === 'ar'
                         ? "مستفيد سابق ({$prevCount} مرة — آخرها {$lastDate})"
                         : "Previous beneficiary ({$prevCount}x — last {$lastDate})";
-                } elseif (isset($existingCandidatesByHash[$hash])) {
+                } elseif (isset($existingCandidatesByHash[$hash]) || ($nidHash && isset($existingCandidatesByNidHash[$nidHash]))) {
                     $status = 'existing_candidate';
                     $note = app()->getLocale() === 'ar'
                         ? 'موجود مسبقاً في سجل مرشحي المؤسسة'
@@ -270,6 +601,8 @@ class OrganizationCampaignCreate extends Component
             $results[] = [
                 'name' => $name,
                 'phone' => $normalized ?: $rawPhone,
+                'national_id' => $rawNid,
+                'address' => $addrInput,
                 'governorate_id' => $matchedGov?->id,
                 'governorate_name' => $matchedGov?->localized('name') ?? '—',
                 'match_status' => $status,
@@ -289,7 +622,32 @@ class OrganizationCampaignCreate extends Component
 
         $this->comparedRows = $results;
         $this->wizardSelectedIndices = $autoSelected;
-        $this->excelStage = 2;
+        $this->excelStage = 3;
+    }
+
+    protected function matchesAny(string $haystack, array $needles): bool
+    {
+        if ($haystack === '') {
+            return false;
+        }
+        foreach ($needles as $n) {
+            if (str_contains($haystack, mb_strtolower($n))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    protected function columnIndexToLetter(int $index): string
+    {
+        $letter = '';
+        $n = $index + 1;
+        while ($n > 0) {
+            $rem = ($n - 1) % 26;
+            $letter = chr(65 + $rem) . $letter;
+            $n = intdiv($n - 1, 26);
+        }
+        return $letter;
     }
 
     public function wizardSelectOnlyNew(): void
@@ -414,7 +772,7 @@ class OrganizationCampaignCreate extends Component
             &$smsCount
         ) {
             $firstGovId = (int) ($this->selectedGovernorateIds[0] ?? $chosen->first()['governorate_id']);
-            $batch = OrganizationBatch::create([
+            $finalBatchData = [
                 'organization_id' => $user->id,
                 'batch_code' => 'BATCH-' . now()->format('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4)),
                 'title' => trim($this->campaignTitle),
@@ -424,7 +782,27 @@ class OrganizationCampaignCreate extends Component
                 'fx_rate_snapshot' => $rate->rate_from_usd,
                 'payment_status' => 'pending',
                 'status' => 'ready_for_distribution',
-            ]);
+            ];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('organization_batches', 'current_step')) {
+                $finalBatchData['current_step'] = 5;
+            }
+            if (\Illuminate\Support\Facades\Schema::hasColumn('organization_batches', 'draft_state_json')) {
+                $finalBatchData['draft_state_json'] = null;
+            }
+
+            $batch = null;
+            if ($this->draftBatchId) {
+                $batch = OrganizationBatch::query()
+                    ->whereKey($this->draftBatchId)
+                    ->when(!$user->isAdmin(), fn ($q) => $q->where('organization_id', $user->id))
+                    ->where('status', 'draft')
+                    ->first();
+            }
+            if ($batch) {
+                $batch->update($finalBatchData);
+            } else {
+                $batch = OrganizationBatch::create($finalBatchData);
+            }
 
             $batchTotalUsd = 0.0;
 
@@ -437,10 +815,19 @@ class OrganizationCampaignCreate extends Component
                 $deliveryUsd = $deliveryPricingService->resolveDeliveryFeeUsd($govId);
                 $orderTotalUsd = round($itemsSubtotalUsd + $deliveryUsd, 2);
 
+                $linkedBeneficiary = \App\Models\BeneficiaryPool::findOrRegisterFromRecipient(
+                    (string) ($entry['name'] ?? ''),
+                    $entry['phone'] ?? null,
+                    $govId,
+                    $entry['national_id'] ?? null,
+                    trim((string) ($entry['address'] ?? '')) !== '' ? trim((string) $entry['address']) : (trim($this->distributionAddress) !== '' ? trim($this->distributionAddress) : null)
+                );
+
                 $order = Order::create([
                     'order_number' => Order::generateOrderNumber(),
                     'donor_id' => $user->id,
                     'organization_batch_id' => $batch->id,
+                    'beneficiary_pool_id' => $linkedBeneficiary?->id,
                     'distributor_id' => $this->distributorId,
                     'order_type' => 'organization_child',
                     'fulfillment_mode' => 'specific_recipient',
@@ -479,9 +866,36 @@ class OrganizationCampaignCreate extends Component
                 }
 
                 if ($canSendSms && !empty($entry['phone'])) {
-                    $msgBody = trim($this->smsMessage) !== ''
+                    $rawOtp = (string) random_int(100000, 999999);
+                    OrderVerification::query()->updateOrCreate(
+                        ['order_id' => $order->id],
+                        [
+                            'otp_hash' => Hash::make($rawOtp),
+                            'otp_sent_at' => now(),
+                            'otp_expires_at' => now()->addHours(72),
+                            'attempts_count' => 0,
+                            'locked_until' => null,
+                            'verification_method' => 'pending',
+                        ]
+                    );
+
+                    $distModel = $this->distributorId
+                        ? User::query()->with('governorate')->find((int) $this->distributorId)
+                        : null;
+                    $template = trim($this->smsMessage) !== ''
                         ? trim($this->smsMessage)
-                        : "حملة {$this->campaignTitle}: تم تخصيص طرد لكم عبر منصة هديتي.";
+                        : $this->buildDefaultSmsTemplate($distModel);
+
+                    $orgName = trim((string) ($user->organization_name ?: $user->name));
+                    $distName = $distModel ? trim((string) ($distModel->organization_name ?: $distModel->name)) : 'الموزع المعتمد';
+                    $distAddress = $distModel?->governorate?->name_ar ?: ($order->governorate?->name_ar ?? 'غزة');
+
+                    $msgBody = str_replace(
+                        ['[اسم المؤسسة]', '[اسم الموزع]', '[عنوان الموزع]', '[كود الاستلام]'],
+                        [$orgName, $distName, $distAddress, $rawOtp],
+                        $template
+                    );
+
                     try {
                         $smsService->send($entry['phone'], $msgBody);
                         $smsCount++;
@@ -511,7 +925,7 @@ class OrganizationCampaignCreate extends Component
             ? "تم إنشاء الحملة «{$this->campaignTitle}» بنجاح لعدد ({$chosen->count()}) مستفيد وإسنادها للموزع الميداني" . ($canSendSms ? " مع إرسال ({$smsCount}) رسالة SMS." : '.')
             : "Campaign '{$this->campaignTitle}' created for {$chosen->count()} recipients.");
 
-        return $this->redirect(route('organization.dashboard', ['tab' => 'batches']));
+        return $this->redirect(route('organization.batches'));
     }
 
     protected function buildFullPool(): array

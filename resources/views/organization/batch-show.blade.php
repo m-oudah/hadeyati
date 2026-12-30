@@ -20,12 +20,9 @@
 
         <div class="flex flex-wrap items-center gap-2">
             @if($batch->payment_status !== 'paid' && $batch->total_recipients > 0)
-                <form method="POST" action="{{ route('organization.batches.pay', $batch) }}" class="inline">
-                    @csrf
-                    <button class="px-4 py-2 rounded-xl bg-sanad-emerald text-white text-xs font-extrabold hover:bg-sanad-emeraldDark transition shadow-sm">
-                        ✓ {{ $isAr ? 'اعتماد الدفع وتفعيل الحملة' : 'Confirm Payment & Activate' }}
-                    </button>
-                </form>
+                <span class="px-3.5 py-2 rounded-xl bg-sanad-goldLight border border-sanad-gold/40 text-sanad-goldDark text-xs font-extrabold">
+                    ⏳ {{ $isAr ? 'بانتظار اعتماد الدفع من إدارة المنصة' : 'Awaiting Admin Payment Approval' }}
+                </span>
             @endif
             <a href="{{ route('organization.batches.export', $batch) }}"
                class="px-4 py-2 rounded-xl bg-sanad-primary text-white text-xs font-extrabold hover:bg-sanad-primaryDark transition shadow-sm">

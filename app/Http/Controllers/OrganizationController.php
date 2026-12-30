@@ -49,7 +49,7 @@ class OrganizationController extends Controller
         $user = $request->user();
 
         $batches = OrganizationBatch::query()
-            ->with(['governorate', 'city', 'orders.governorate', 'orders.items'])
+            ->with(['governorate', 'city', 'orders.governorate', 'orders.items.item.basketItems'])
             ->when(!$user->isAdmin(), fn ($q) => $q->where('organization_id', $user->id))
             ->latest()
             ->get();
@@ -497,7 +497,8 @@ class OrganizationController extends Controller
         BlindOtpService $blindOtpService
     ): RedirectResponse {
         $user = $request->user();
-        abort_unless($user->isAdmin() || (int) $batch->organization_id === (int) $user->id, 403);
+        // Payment confirmation is strictly restricted to platform admins
+        abort_unless($user && $user->isAdmin(), 403);
 
         $batch->update([
             'payment_status' => 'paid',

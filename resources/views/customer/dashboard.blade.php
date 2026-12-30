@@ -3,8 +3,20 @@
 @section('content')
 @php $isAr = app()->getLocale() === 'ar'; @endphp
 <div class="space-y-6">
-    <!-- Customer KPIs -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <!-- Customer KPIs (Including Available Wallet Balance Card) -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-gradient-to-br from-sanad-primary to-sanad-emerald text-white rounded-2xl border border-sanad-primary p-5 shadow-sm col-span-2 lg:col-span-1">
+            <div class="text-xs font-bold text-white/85 flex items-center gap-1.5">
+                <span>💰</span>
+                <span>{{ $isAr ? 'الرصيد المتاح' : 'Available Balance' }}</span>
+            </div>
+            <div class="text-3xl font-black text-white mt-1 ltr-num">₪{{ number_format((float) ($kpis['wallet_balance_nis'] ?? 0), 2) }}</div>
+            <div class="text-[11px] font-semibold text-white/80 mt-1">
+                {{ ($kpis['wallet_balance_nis'] ?? 0) > 0
+                    ? ($isAr ? 'متاح للشراء به مجدداً' : 'Ready to use at checkout')
+                    : ($isAr ? 'رصيد الطلبات الملغاة يعود هنا' : 'Cancelled order refunds appear here') }}
+            </div>
+        </div>
         <div class="bg-white rounded-2xl border border-sanad-border p-5">
             <div class="text-xs font-bold text-slate-500">{{ $isAr ? 'إجمالي مشترياتي' : 'Total Purchases' }}</div>
             <div class="text-3xl font-black text-sanad-primary mt-1 ltr-num">{{ $kpis['total_orders'] }}</div>

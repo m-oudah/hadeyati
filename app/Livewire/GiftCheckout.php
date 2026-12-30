@@ -709,7 +709,7 @@ class GiftCheckout extends Component
             'donorName' => 'nullable|string|max:120',
             'donorEmail' => 'nullable|email|max:150',
             'currency' => 'required|in:USD,EUR,JOD,ILS',
-            'paymentGateway' => 'required|in:stripe,jawwal_pay',
+            'paymentGateway' => 'required|in:stripe,jawwal_pay,wallet',
         ];
 
         if ($this->paymentGateway === 'stripe') {
@@ -762,6 +762,15 @@ class GiftCheckout extends Component
             }
         }
 
+        if ($this->paymentGateway === 'wallet') {
+            if (!auth()->check()) {
+                $this->errorMessage = app()->getLocale() === 'ar'
+                    ? 'يرجى تسجيل الدخول لاستخدام الرصيد المتاح.'
+                    : 'Please sign in to pay using your wallet balance.';
+                return;
+            }
+        }
+
         $normalizedPhone = $this->fulfillmentMode === 'specific_recipient'
             ? SmsService::normalizePalestinianPhone($this->recipientPhone)
             : null;
@@ -799,6 +808,26 @@ class GiftCheckout extends Component
                 $normalizedPhone,
                 $blindPoolService
             ) {
+                // If paying via customer wallet balance, atomically lock & deduct from users.wallet_balance_usd
+                $walletUsedUsd = 0.0;
+                if ($this->paymentGateway === 'wallet') {
+                    if (!\Illuminate\Support\Facades\Schema::hasColumn('users', 'wallet_balance_usd')) {
+                        throw new \RuntimeException(app()->getLocale() === 'ar'
+                            ? 'خدمة الرصيد غير مفعلة بعد في قاعدة البيانات.'
+                            : 'Wallet balance is not enabled yet.');
+                    }
+                    $payer = \App\Models\User::query()->whereKey(auth()->id())->lockForUpdate()->first();
+                    $availableUsd = $payer ? (float) $payer->wallet_balance_usd : 0.0;
+                    if (($availableUsd + 0.01) < $totalUsd) {
+                        throw new \RuntimeException(app()->getLocale() === 'ar'
+                            ? 'الرصيد المتاح في حسابك غير كافٍ لتغطية إجمالي هذا الطلب. يرجى اختيار البطاقة البنكية أو جوال بي.'
+                            : 'Your available wallet balance is insufficient for this order total.');
+                    }
+                    $payer->wallet_balance_usd = round(max(0.0, $availableUsd - $totalUsd), 4);
+                    $payer->save();
+                    $walletUsedUsd = $totalUsd;
+                }
+
                 // For "I don't know a specific family" (blind_pool), do NOT auto-assign a family.
                 $beneficiaryId = null;
 
@@ -835,6 +864,9 @@ class GiftCheckout extends Component
                     'payment_status' => 'pending',
                     'delivery_status' => 'pending',
                 ];
+                if (\Illuminate\Support\Facades\Schema::hasColumn('orders', 'wallet_used_usd') && $walletUsedUsd > 0) {
+                    $orderPayload['wallet_used_usd'] = $walletUsedUsd;
+                }
                 if (\Illuminate\Support\Facades\Schema::hasColumn('orders', 'recipient_neighborhood')) {
                     $orderPayload['recipient_neighborhood'] = ($this->fulfillmentMode === 'specific_recipient' && $this->deliveryOption === 'direct')
                         ? (trim($this->recipientNeighborhood) ?: null)
@@ -876,7 +908,11 @@ class GiftCheckout extends Component
             return;
         }
 
-        $prefix = $this->paymentGateway === 'jawwal_pay' ? 'JPAY' : 'STRIPE';
+        $prefix = match ($this->paymentGateway) {
+            'jawwal_pay' => 'JPAY',
+            'wallet' => 'WALLET',
+            default => 'STRIPE',
+        };
         $paymentRef = $prefix . '-' . strtoupper(substr(bin2hex(random_bytes(5)), 0, 10));
         $paidOrder = $ordersCounterService->markOrderPaidAndIncrementCounters($order, $this->paymentGateway, $paymentRef);
         if (!$paidOrder->isBlindPool() || $paidOrder->beneficiary_pool_id !== null) {
@@ -960,6 +996,8 @@ class GiftCheckout extends Component
         $deliveryFeeUsd = $this->deliveryOption === 'pickup' ? 0.0 : $directDeliveryFeeUsd;
         $totalUsd = round($subtotalUsd + $packagingFeeUsd + $deliveryFeeUsd, 2);
 
+        $walletBalanceUsd = auth()->check() ? auth()->user()->walletBalanceUsd() : 0.0;
+
         return view('livewire.gift-checkout', [
             'items' => $items,
             'selectedItem' => $selectedItem,
@@ -975,6 +1013,7 @@ class GiftCheckout extends Component
             'directDeliveryFeeUsd' => $directDeliveryFeeUsd,
             'deliveryFeeUsd' => $deliveryFeeUsd,
             'totalUsd' => $totalUsd,
+            'walletBalanceUsd' => $walletBalanceUsd,
             'currencyService' => $currencyService,
         ]);
     }

@@ -413,14 +413,17 @@
                         <div class="text-[11px] font-extrabold text-sanad-gold mb-1">
                             {{ $item->category?->localized('name') }}
                         </div>
-                        <h3 class="text-base font-extrabold text-sanad-primary leading-snug group-hover:text-sanad-goldDark transition">
-                            {{ $item->localized('name') }}
+                        <h3 class="text-base font-extrabold text-sanad-primary leading-snug">
+                            <button type="button" wire:click="showDetails({{ $item->id }})"
+                                    class="text-start hover:text-sanad-goldDark hover:underline transition cursor-pointer">
+                                {{ $item->localized('name') }}
+                            </button>
                         </h3>
                         <p class="text-xs text-slate-600 mt-1.5 leading-relaxed line-clamp-2">
                             {{ $item->localized('short_desc') }}
                         </p>
 
-                        <div class="mt-auto pt-4 space-y-3 border-t border-sanad-border/60 mt-4">
+                        <div class="mt-auto pt-4 border-t border-sanad-border/60 mt-4">
                             <div class="flex items-center justify-between gap-2">
                                 <div>
                                     <div class="text-lg font-black text-sanad-slate ltr-num">
@@ -434,11 +437,6 @@
                                     🎁 {{ $isAr ? 'أهدِ الآن' : 'Gift Now' }}
                                 </a>
                             </div>
-
-                            <button type="button" wire:click="showDetails({{ $item->id }})"
-                                    class="w-full py-2 rounded-xl border border-sanad-primary/30 bg-sanad-primaryLight/40 text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
-                                {{ $isAr ? 'عرض تفاصيل السلة والمحتويات' : 'View Basket Details' }}
-                            </button>
                         </div>
                     </div>
                 </article>

@@ -2,9 +2,11 @@
 
 namespace App\Livewire;
 
+use App\Mail\AbandonedCartReminderMail;
 use App\Models\ActivityLog;
 use App\Models\BasketItem;
 use App\Models\BeneficiaryPool;
+use App\Models\CartItem;
 use App\Models\Category;
 use App\Models\City;
 use App\Models\ContactMessage;
@@ -24,6 +26,7 @@ use App\Services\SimpleXlsxService;
 use App\Services\SmsService;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -65,6 +68,8 @@ class AdminDashboard extends Component
     public ?int $editingItemId = null;
     public string $itemSearch = '';
     public ?int $itemFilterCategoryId = null;
+    /** @var array<int, int|string> */
+    public array $itemFilterCategoryIds = [];
     public string $itemFilterStatus = 'all'; // all | available | hidden
     public string $itemNameAr = '';
     public string $itemNameEn = '';
@@ -106,6 +111,7 @@ class AdminDashboard extends Component
     // Import Nominated Families from Excel Modal
     public bool $showImportBeneficiaryModal = false;
     public $benImportFile = null;
+    public ?int $historyBeneficiaryId = null;
 
     // Legacy Beneficiary Pool Form fields (kept for compatibility)
     public string $benName = '';
@@ -126,6 +132,19 @@ class AdminDashboard extends Component
     public array $selectedOrderIds = [];
     public string $bulkOrderStatus = '';
     public ?int $bulkDistributorId = null;
+
+    // Incomplete Orders (Abandoned Carts)
+    public string $incSearch = '';
+    public ?int $viewingIncompleteId = null;
+
+    // Organization Campaigns Management
+    public string $campSearch = '';
+    public string $campFilterStatus = 'all'; // all | draft | pending_payment | in_progress | completed
+
+    // Campaign Beneficiaries Tab
+    public string $campBenSearch = '';
+    public $campBenFilterBatchId = '';
+    public string $campBenFilterStatus = 'all'; // all | delivered | pending
 
     // SMS Template Edit
     public array $smsBodiesAr = [];
@@ -171,11 +190,14 @@ class AdminDashboard extends Component
         if ($section === 'blind-orders') {
             $section = 'orders';
         }
-        $allowed = ['overview', 'baskets', 'catalog', 'categories', 'pricing', 'beneficiaries', 'orders', 'users', 'sms-settings', 'contacts', 'backups', 'activity-logs'];
+        $allowed = ['overview', 'baskets', 'catalog', 'categories', 'pricing', 'beneficiaries', 'orders', 'incomplete-orders', 'campaigns', 'campaign-beneficiaries', 'users', 'sms-settings', 'contacts', 'backups', 'activity-logs'];
         $this->activeTab = in_array($section, $allowed, true) ? $section : 'overview';
 
         $sectionPermissionMap = [
             'orders' => 'admin.orders',
+            'incomplete-orders' => 'admin.orders',
+            'campaigns' => 'admin.orders',
+            'campaign-beneficiaries' => 'admin.orders',
             'blind-orders' => 'admin.blind_orders',
             'beneficiaries' => 'admin.beneficiaries',
             'baskets' => 'admin.baskets',
@@ -465,11 +487,35 @@ class AdminDashboard extends Component
         $this->itemImageUpload = null;
     }
 
+    public function updatedItemSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedItemFilterCategoryIds(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedItemFilterStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function clearItemFilterCategories(): void
+    {
+        $this->itemFilterCategoryIds = [];
+        $this->itemFilterCategoryId = null;
+        $this->resetPage();
+    }
+
     public function resetItemFilters(): void
     {
         $this->itemSearch = '';
         $this->itemFilterCategoryId = null;
+        $this->itemFilterCategoryIds = [];
         $this->itemFilterStatus = 'all';
+        $this->resetPage();
     }
 
     public function resetSingleItemForm(): void
@@ -822,6 +868,158 @@ class AdminDashboard extends Component
     public function closeOrderDetails(): void
     {
         $this->viewingOrderId = null;
+    }
+
+    public function openBeneficiaryHistory(int $beneficiaryId): void
+    {
+        $this->historyBeneficiaryId = $beneficiaryId;
+    }
+
+    public function closeBeneficiaryHistory(): void
+    {
+        $this->historyBeneficiaryId = null;
+    }
+
+    public function updatedIncSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedCampSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedCampFilterStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function resetCampaignFilters(): void
+    {
+        $this->campSearch = '';
+        $this->campFilterStatus = 'all';
+        $this->resetPage();
+    }
+
+    public function updatedCampBenSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedCampBenFilterBatchId(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedCampBenFilterStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function resetCampaignBeneficiaryFilters(): void
+    {
+        $this->campBenSearch = '';
+        $this->campBenFilterBatchId = '';
+        $this->campBenFilterStatus = 'all';
+        $this->resetPage();
+    }
+
+    public function confirmCampaignPayment(int $batchId): void
+    {
+        abort_unless(auth()->user()?->hasPermission('admin.orders'), 403);
+
+        $batch = OrganizationBatch::query()->find($batchId);
+        if (!$batch || $batch->status === 'draft' || $batch->payment_status === 'paid') {
+            return;
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($batch) {
+            $batch->update([
+                'payment_status' => 'paid',
+                'paid_at' => now(),
+                'status' => 'in_progress',
+            ]);
+
+            $batch->orders()->where('delivery_status', '!=', 'cancelled')->update([
+                'payment_status' => 'paid',
+                'paid_at' => now(),
+                'delivery_status' => 'out_for_delivery',
+            ]);
+        });
+
+        ActivityLog::record(
+            'orders',
+            'organization.batch_paid_by_admin',
+            "اعتماد دفع حملة المؤسسة ({$batch->title} — {$batch->batch_code}) وتفعيل التوزيع",
+            "Admin confirmed payment for organization campaign ({$batch->batch_code})",
+            $batch
+        );
+
+        $this->notice = app()->getLocale() === 'ar'
+            ? "✓ تم اعتماد الدفع لحملة ({$batch->title}) وتحويل طلباتها للتوزيع بنجاح."
+            : "✓ Payment confirmed for campaign ({$batch->title}).";
+    }
+
+    public function viewIncompleteOrder(int $cartItemId): void
+    {
+        $this->viewingIncompleteId = $cartItemId;
+    }
+
+    public function closeIncompleteModal(): void
+    {
+        $this->viewingIncompleteId = null;
+    }
+
+    public function sendIncompleteReminder(int $cartItemId): void
+    {
+        abort_unless(auth()->user()?->hasPermission('admin.orders'), 403);
+
+        if (!\Illuminate\Support\Facades\Schema::hasTable('cart_items')) {
+            return;
+        }
+
+        $cartItem = CartItem::query()->with(['user', 'item'])->find($cartItemId);
+        if (!$cartItem || $cartItem->status !== CartItem::STATUS_UNPAID) {
+            return;
+        }
+
+        $email = trim((string) ($cartItem->customer_email ?: ($cartItem->user?->email ?? '')));
+        if ($email === '') {
+            $this->notice = app()->getLocale() === 'ar'
+                ? 'لا يوجد بريد إلكتروني مسجّل لهذا الزبون.'
+                : 'No email address found for this customer.';
+            return;
+        }
+
+        try {
+            Mail::to($email)->send(new AbandonedCartReminderMail($cartItem));
+            $cartItem->update([
+                'reminder_sent_at' => now(),
+                'reminder_count' => ((int) $cartItem->reminder_count) + 1,
+            ]);
+
+            ActivityLog::record(
+                'orders',
+                'cart.reminder_sent',
+                "إرسال بريد تذكير باستكمال الشراء إلى {$email} (صنف: " . ($cartItem->item?->name_ar ?? '—') . ')',
+                "Sent incomplete order reminder email to {$email}",
+                $cartItem
+            );
+
+            $this->notice = app()->getLocale() === 'ar'
+                ? "✓ تم إرسال بريد التذكير الترغيبي بنجاح إلى ({$email})."
+                : "✓ Reminder email sent successfully to ({$email}).";
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Failed sending incomplete order reminder', [
+                'cart_item_id' => $cartItem->id,
+                'email' => $email,
+                'error' => $e->getMessage(),
+            ]);
+            $this->notice = app()->getLocale() === 'ar'
+                ? 'تعذّر إرسال البريد الإلكتروني حالياً. يرجى مراجعة إعدادات البريد.'
+                : 'Failed to send reminder email. Please check mail settings.';
+        }
     }
 
     public function saveSmsAndSettings(): void
@@ -1727,7 +1925,10 @@ class AdminDashboard extends Component
             ->where('type', 'single_item')
             ->orderByDesc('id');
 
-        if ($this->itemFilterCategoryId) {
+        $selectedCatIds = array_values(array_unique(array_filter(array_map('intval', $this->itemFilterCategoryIds))));
+        if (!empty($selectedCatIds)) {
+            $singleItemsQuery->whereIn('category_id', $selectedCatIds);
+        } elseif ($this->itemFilterCategoryId) {
             $singleItemsQuery->where('category_id', $this->itemFilterCategoryId);
         }
         if ($this->itemFilterStatus === 'available') {
@@ -1755,8 +1956,13 @@ class AdminDashboard extends Component
             : null;
 
         $undeliveredOrdersCount = Order::query()
+            ->whereNull('organization_batch_id')
             ->where('payment_status', 'paid')
             ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
+            ->count();
+
+        $pendingOrgCampaignsCount = OrganizationBatch::query()
+            ->whereNotIn('status', ['completed', 'draft'])
             ->count();
 
         $undeliveredBlindOrdersCount = Order::query()
@@ -1810,7 +2016,10 @@ class AdminDashboard extends Component
             ->orderBy('governorate_id')
             ->get();
 
-        $ordersQuery = Order::query()->with(['governorate', 'distributor', 'verification', 'items.item']);
+        // Individual orders only (Organization campaign orders are managed inside /admin/campaigns)
+        $ordersQuery = Order::query()
+            ->with(['governorate', 'distributor', 'verification', 'items.item'])
+            ->whereNull('organization_batch_id');
         if ($this->activeTab === 'orders') {
             if (trim($this->orderSearch) !== '') {
                 $term = '%' . trim($this->orderSearch) . '%';
@@ -1976,13 +2185,132 @@ class AdminDashboard extends Component
             ->orderBy('sort_order')
             ->get();
 
+        $paginatedIncompleteOrders = null;
+        $viewingIncompleteOrder = null;
+        if ($this->activeTab === 'incomplete-orders' && \Illuminate\Support\Facades\Schema::hasTable('cart_items')) {
+            $incQuery = CartItem::query()
+                ->with(['user', 'item'])
+                ->where('status', CartItem::STATUS_UNPAID)
+                ->latest('updated_at');
+
+            if (trim($this->incSearch) !== '') {
+                $term = '%' . trim($this->incSearch) . '%';
+                $incQuery->where(function ($q) use ($term) {
+                    $q->where('customer_email', 'like', $term)
+                      ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $term)->orWhere('email', 'like', $term)->orWhere('phone', 'like', $term))
+                      ->orWhereHas('item', fn ($i) => $i->where('name_ar', 'like', $term)->orWhere('name_en', 'like', $term));
+                });
+            }
+
+            $paginatedIncompleteOrders = $incQuery->paginate(15);
+
+            if ($this->viewingIncompleteId) {
+                $viewingIncompleteOrder = CartItem::query()
+                    ->with(['user', 'item'])
+                    ->find($this->viewingIncompleteId);
+            }
+        }
+
+        $paginatedCampaigns = null;
+        if ($this->activeTab === 'campaigns') {
+            $campQuery = OrganizationBatch::query()
+                ->with(['organization', 'governorate', 'orders.items', 'orders.governorate'])
+                ->latest();
+
+            if ($this->campFilterStatus === 'draft') {
+                $campQuery->where('status', 'draft');
+            } elseif ($this->campFilterStatus === 'pending_payment') {
+                $campQuery->where('status', '!=', 'draft')->where('payment_status', '!=', 'paid');
+            } elseif ($this->campFilterStatus === 'in_progress') {
+                $campQuery->whereIn('status', ['ready_for_distribution', 'in_progress'])->where('payment_status', 'paid');
+            } elseif ($this->campFilterStatus === 'completed') {
+                $campQuery->where('status', 'completed');
+            }
+
+            if (trim($this->campSearch) !== '') {
+                $term = '%' . trim($this->campSearch) . '%';
+                $campQuery->where(function ($q) use ($term) {
+                    $q->where('title', 'like', $term)
+                      ->orWhere('batch_code', 'like', $term)
+                      ->orWhereHas('organization', fn ($oq) => $oq->where('name', 'like', $term)->orWhere('organization_name', 'like', $term));
+                });
+            }
+
+            $paginatedCampaigns = $campQuery->paginate(12);
+        }
+
+        $paginatedCampaignBeneficiaries = null;
+        $allCampaignsForFilter = collect();
+        if ($this->activeTab === 'campaign-beneficiaries') {
+            $allCampaignsForFilter = OrganizationBatch::query()
+                ->where('status', '!=', 'draft')
+                ->latest()
+                ->get(['id', 'title', 'batch_code']);
+
+            $cbQuery = Order::query()
+                ->with(['batch.organization', 'governorate', 'distributor', 'beneficiary', 'items.item'])
+                ->whereNotNull('organization_batch_id')
+                ->where('delivery_status', '!=', 'cancelled')
+                ->latest();
+
+            if ($this->campBenFilterBatchId !== '' && $this->campBenFilterBatchId !== null) {
+                $cbQuery->where('organization_batch_id', (int) $this->campBenFilterBatchId);
+            }
+
+            if ($this->campBenFilterStatus === 'delivered') {
+                $cbQuery->whereIn('delivery_status', ['delivered_otp', 'delivered_exception']);
+            } elseif ($this->campBenFilterStatus === 'pending') {
+                $cbQuery->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled']);
+            }
+
+            if (trim($this->campBenSearch) !== '') {
+                $needle = mb_strtolower(trim($this->campBenSearch));
+                $filtered = $cbQuery->get()->filter(function (Order $ord) use ($needle) {
+                    $haystack = mb_strtolower(implode(' ', array_filter([
+                        $ord->order_number,
+                        $ord->recipient_name_encrypted,
+                        $ord->recipient_phone_encrypted,
+                        $ord->beneficiary?->code,
+                        $ord->batch?->title,
+                        $ord->batch?->batch_code,
+                        $ord->batch?->organization?->organization_name,
+                        $ord->batch?->organization?->name,
+                    ])));
+                    return str_contains($haystack, $needle);
+                })->values();
+
+                $perPage = 15;
+                $page = \Illuminate\Pagination\Paginator::resolveCurrentPage('page');
+                $paginatedCampaignBeneficiaries = new \Illuminate\Pagination\LengthAwarePaginator(
+                    $filtered->forPage($page, $perPage)->values(),
+                    $filtered->count(),
+                    $perPage,
+                    $page,
+                    ['path' => request()->url(), 'query' => request()->query()]
+                );
+            } else {
+                $paginatedCampaignBeneficiaries = $cbQuery->paginate(15);
+            }
+        }
+
+        $historyBeneficiary = null;
+        $historyOrders = collect();
+        if ($this->historyBeneficiaryId) {
+            $historyBeneficiary = BeneficiaryPool::query()->with(['governorate', 'city'])->find($this->historyBeneficiaryId);
+            if ($historyBeneficiary) {
+                $historyOrders = $historyBeneficiary->benefitHistoryOrders();
+            }
+        }
+
         return view('livewire.admin-dashboard', [
             'nisRate' => $nisRate,
+            'historyBeneficiary' => $historyBeneficiary,
+            'historyOrders' => $historyOrders,
             'categories' => Category::query()->orderBy('sort_order')->get(),
             'singleItemCategories' => $singleItemCategories,
             'basketCategories' => $basketCategories,
             'managedCategories' => $managedCategories,
-            'singleItemsList' => $singleItemsQuery->get(),
+            'singleItemsList' => $this->activeTab === 'catalog' ? $singleItemsQuery->paginate(10) : collect(),
             'basketsList' => $basketsList,
             'presetItems' => Item::query()->where('is_active', true)->orderBy('sort_order')->get(),
             'governorates' => Governorate::query()->with('cities')->orderBy('sort_order')->get(),
@@ -1997,6 +2325,12 @@ class AdminDashboard extends Component
             'recentOrders' => $this->activeTab === 'orders' ? collect() : $ordersQuery->take(10)->get(),
             'paginatedOrders' => $paginatedOrders,
             'paginatedBlindOrders' => $paginatedBlindOrders,
+            'paginatedIncompleteOrders' => $paginatedIncompleteOrders,
+            'viewingIncompleteOrder' => $viewingIncompleteOrder,
+            'paginatedCampaigns' => $paginatedCampaigns,
+            'paginatedCampaignBeneficiaries' => $paginatedCampaignBeneficiaries,
+            'allCampaignsForFilter' => $allCampaignsForFilter,
+            'pendingOrgCampaignsCount' => $pendingOrgCampaignsCount,
             'activityLogs' => $activityLogs,
             'blindPoolOrders' => $blindPoolOrders,
             'undeliveredOrdersCount' => $undeliveredOrdersCount,

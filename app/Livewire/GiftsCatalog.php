@@ -139,7 +139,7 @@ class GiftsCatalog extends Component
         $items = $query->paginate(9);
 
         $modalItem = $this->selectedItemId
-            ? Item::query()->with(['category', 'basketItems', 'governorateStocks.governorate'])->find($this->selectedItemId)
+            ? Item::query()->with(['category', 'basketItems.componentItem'])->find($this->selectedItemId)
             : null;
 
         return view('livewire.gifts-catalog', [

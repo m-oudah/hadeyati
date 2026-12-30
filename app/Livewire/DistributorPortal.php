@@ -5,17 +5,45 @@ namespace App\Livewire;
 use App\Models\ActivityLog;
 use App\Models\Order;
 use App\Services\BlindOtpService;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Layout('layouts.dashboard')]
 class DistributorPortal extends Component
 {
+    use WithPagination;
+
     public array $otpInputs = [];
     public array $otpErrors = [];
     public ?string $search = '';
+    public ?int $viewingOrderId = null;
     public ?string $feedbackMessage = null;
     public bool $feedbackSuccess = false;
+
+    public function updatedSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function viewOrder(int $orderId): void
+    {
+        // Strictly scope to this distributor's orders (IDOR protection)
+        $exists = Order::query()
+            ->whereKey($orderId)
+            ->where('distributor_id', auth()->id())
+            ->exists();
+
+        if ($exists) {
+            $this->viewingOrderId = $orderId;
+        }
+    }
+
+    public function closeOrderModal(): void
+    {
+        $this->viewingOrderId = null;
+    }
 
     public function verifyDelivery(int $orderId, BlindOtpService $blindOtpService): void
     {
@@ -49,7 +77,9 @@ class DistributorPortal extends Component
         $result = $blindOtpService->verifyOtp($order, $cleanOtp, auth()->user());
 
         if ($result['success']) {
-            $order->fresh()->recordBeneficiaryBenefitIfBlind();
+            // BlindOtpService::verifyOtp already updates delivery_status='delivered_otp', delivered_at,
+            // increments Blind Pool benefits_count, and updates OrganizationBatch delivered_count,
+            // which automatically reflects in AdminOrderShow (/admin/orders/{id}).
             unset($this->otpInputs[$orderId], $this->otpErrors[$orderId]);
             $this->feedbackSuccess = true;
             $this->feedbackMessage = app()->getLocale() === 'ar'
@@ -59,8 +89,8 @@ class DistributorPortal extends Component
             ActivityLog::record(
                 'orders',
                 'order.distributor_otp_delivered',
-                "تأكيد تسليم الطلب #{$order->order_number} عبر نقطة التوزيع (" . auth()->user()->name . ") بتوثيق OTP",
-                "Order #{$order->order_number} delivered by distribution point (" . auth()->user()->name . ") via OTP",
+                "تأكيد تسليم الطلب #{$order->order_number} عبر نقطة التوزيع (" . auth()->user()->name . ") بتوثيق رمز الاستلام SMS Code",
+                "Order #{$order->order_number} delivered by distribution point (" . auth()->user()->name . ") via SMS Code",
                 $order
             );
             return;
@@ -86,8 +116,9 @@ class DistributorPortal extends Component
     {
         $user = auth()->user();
 
-        $orders = Order::query()
+        $allOrders = Order::query()
             ->with(['governorate', 'city', 'pickupPoint', 'items.item', 'beneficiary', 'verification'])
+            ->whereNull('organization_batch_id')
             ->where('payment_status', 'paid')
             ->where('distributor_id', $user->id)
             ->whereIn('delivery_status', ['out_for_delivery', 'delivered_otp', 'delivered_exception'])
@@ -99,29 +130,50 @@ class DistributorPortal extends Component
             })
             ->orderByRaw("CASE WHEN delivery_status IN ('delivered_otp', 'delivered_exception') THEN 1 ELSE 0 END ASC")
             ->latest()
-            ->take(60)
             ->get();
 
+        $pendingCount = $allOrders->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception'])->count();
+        $completedCount = $allOrders->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])->count();
+
+        $filtered = $allOrders;
         $searchTerm = mb_strtolower(trim((string) $this->search));
         if ($searchTerm !== '') {
-            $orders = $orders->filter(function (Order $o) use ($searchTerm) {
+            $filtered = $filtered->filter(function (Order $o) use ($searchTerm) {
+                $itemNames = $o->items->map(fn ($i) => $i->item_name_ar_snapshot . ' ' . $i->item_name_en_snapshot)->implode(' ');
                 $haystack = mb_strtolower(implode(' ', [
                     (string) $o->order_number,
                     (string) $o->resolveRecipientPhoneForSms(),
                     (string) ($o->governorate?->name_ar ?? ''),
                     (string) ($o->governorate?->name_en ?? ''),
+                    $itemNames,
                 ]));
                 return str_contains($haystack, $searchTerm);
             })->values();
         }
 
-        $pendingCount = $orders->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception'])->count();
-        $completedCount = $orders->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])->count();
+        $perPage = 10;
+        $page = max(1, (int) $this->getPage());
+        $orders = new LengthAwarePaginator(
+            $filtered->forPage($page, $perPage)->values(),
+            $filtered->count(),
+            $perPage,
+            $page,
+            ['path' => request()->url(), 'pageName' => 'page']
+        );
+
+        $viewingOrder = null;
+        if ($this->viewingOrderId) {
+            $viewingOrder = Order::query()
+                ->with(['governorate', 'city', 'pickupPoint', 'items.item.basketItems', 'packaging', 'beneficiary', 'verification'])
+                ->where('distributor_id', $user->id)
+                ->find($this->viewingOrderId);
+        }
 
         return view('livewire.distributor-portal', [
             'orders' => $orders,
             'pendingCount' => $pendingCount,
             'completedCount' => $completedCount,
+            'viewingOrder' => $viewingOrder,
         ]);
     }
 }

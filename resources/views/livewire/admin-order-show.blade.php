@@ -532,19 +532,43 @@
                                 @endif
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <button type="button" wire:click="$set('hasDeliveryPhoto', false)"
-                                        class="p-4 rounded-2xl border text-start transition {{ !$hasDeliveryPhoto ? 'bg-white border-sanad-primary ring-2 ring-sanad-primary/15 shadow-xs' : 'bg-sanad-surface/60 border-sanad-border' }}">
-                                    <div class="font-extrabold text-xs sm:text-sm text-sanad-primary">{{ !$hasDeliveryPhoto ? '●' : '○' }} {{ $isAr ? 'بدون صورة تسليم' : 'No Delivery Photo' }}</div>
-                                </button>
-                                <button type="button" wire:click="$set('hasDeliveryPhoto', true)"
-                                        class="p-4 rounded-2xl border text-start transition {{ $hasDeliveryPhoto ? 'bg-white border-sanad-emerald ring-2 ring-sanad-emerald/15 shadow-xs' : 'bg-sanad-surface/60 border-sanad-border' }}">
-                                    <div class="font-extrabold text-xs sm:text-sm text-sanad-emerald">{{ $hasDeliveryPhoto ? '●' : '○' }} {{ $isAr ? '📷 إرفاق صورة أو دليل للتسليم (اختياري)' : '📷 Attach Proof Photo (Optional)' }}</div>
-                                </button>
+                            <!-- Delivery Confirmation Options: Proof Photo | OTP Code | No Verification -->
+                            <div>
+                                <div class="text-xs font-extrabold text-slate-600 mb-2">
+                                    {{ $isAr ? 'اختر طريقة تأكيد التسليم:' : 'Select Delivery Confirmation Method:' }}
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <button type="button" wire:click="$set('deliveryConfirmationType', 'proof_photo')"
+                                            class="p-4 rounded-2xl border-2 text-start transition {{ $deliveryConfirmationType === 'proof_photo' ? 'bg-white border-sanad-emerald ring-2 ring-sanad-emerald/15 shadow-xs' : 'bg-sanad-surface/60 border-sanad-border hover:border-sanad-emerald/50' }}">
+                                        <div class="font-extrabold text-xs sm:text-sm text-sanad-emerald">
+                                            {{ $deliveryConfirmationType === 'proof_photo' ? '●' : '○' }} 📷 {{ $isAr ? 'إرفاق صورة تسليم' : 'Attach Delivery Photo' }}
+                                        </div>
+                                        <p class="text-[11px] text-slate-500 mt-1">{{ $isAr ? 'رفع صورة إثبات تسليم الطرد' : 'Upload handover proof photo' }}</p>
+                                    </button>
+
+                                    <button type="button" wire:click="$set('deliveryConfirmationType', 'otp_code')"
+                                            class="p-4 rounded-2xl border-2 text-start transition {{ $deliveryConfirmationType === 'otp_code' ? 'bg-white border-sanad-gold ring-2 ring-sanad-gold/15 shadow-xs' : 'bg-sanad-surface/60 border-sanad-border hover:border-sanad-gold/50' }}">
+                                        <div class="font-extrabold text-xs sm:text-sm text-sanad-goldDark">
+                                            {{ $deliveryConfirmationType === 'otp_code' ? '●' : '○' }} 🔐 {{ $isAr ? 'كود تحقق OTP' : 'OTP Verification Code' }}
+                                        </div>
+                                        <p class="text-[11px] text-slate-500 mt-1">{{ $isAr ? 'إدخال رمز SMS المرسل للمستفيد' : 'Verify recipient SMS code' }}</p>
+                                    </button>
+
+                                    <button type="button" wire:click="$set('deliveryConfirmationType', 'no_verification')"
+                                            class="p-4 rounded-2xl border-2 text-start transition {{ $deliveryConfirmationType === 'no_verification' ? 'bg-white border-sanad-primary ring-2 ring-sanad-primary/15 shadow-xs' : 'bg-sanad-surface/60 border-sanad-border hover:border-sanad-primary/50' }}">
+                                        <div class="font-extrabold text-xs sm:text-sm text-sanad-primary">
+                                            {{ $deliveryConfirmationType === 'no_verification' ? '●' : '○' }} ✓ {{ $isAr ? 'بدون تحقق' : 'Without Verification' }}
+                                        </div>
+                                        <p class="text-[11px] text-slate-500 mt-1">{{ $isAr ? 'تأكيد التسليم مباشرة بدون صورة أو كود' : 'Confirm directly without photo/OTP' }}</p>
+                                    </button>
+                                </div>
                             </div>
 
-                            @if($hasDeliveryPhoto)
+                            @if($deliveryConfirmationType === 'proof_photo')
                                 <div class="rounded-2xl bg-sanad-surface border border-dashed border-sanad-emerald/60 p-4 space-y-2.5">
+                                    <label class="block text-xs font-extrabold text-sanad-emerald">
+                                        📷 {{ $isAr ? 'إرفاق صورة التسليم (JPG / PNG / WebP) *' : 'Attach Delivery Photo *' }}
+                                    </label>
                                     <input type="file" wire:model="deliveryProofPhoto" accept="image/*"
                                            class="block w-full text-xs text-slate-600 file:me-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-sanad-emeraldLight file:text-sanad-emerald hover:file:bg-sanad-emerald hover:file:text-white transition">
                                     @error('deliveryProofPhoto') <p class="text-xs text-red-600 font-bold">{{ $message }}</p> @enderror
@@ -552,11 +576,27 @@
                                         <img src="{{ $deliveryProofPhoto->temporaryUrl() }}" alt="Preview" class="max-h-48 rounded-2xl border border-sanad-border object-cover">
                                     @endif
                                 </div>
+                            @elseif($deliveryConfirmationType === 'otp_code')
+                                <div class="rounded-2xl bg-sanad-goldLight/40 border border-sanad-gold/50 p-4 space-y-2.5">
+                                    <label class="block text-xs font-extrabold text-sanad-goldDark">
+                                        🔐 {{ $isAr ? 'أدخل كود التحقق OTP المكون من 6 أرقام *' : 'Enter 6-digit OTP Verification Code *' }}
+                                    </label>
+                                    <input type="text" wire:model="deliveryOtpCode" dir="ltr" maxlength="6" inputmode="numeric"
+                                           oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
+                                           placeholder="••••••"
+                                           class="w-full sm:w-56 rounded-xl border-2 border-sanad-gold/60 bg-white px-4 py-2.5 text-center text-base font-black tracking-[0.35em] focus:border-sanad-primary focus:outline-none">
+                                    @error('deliveryOtpCode') <p class="text-xs text-red-600 font-bold">{{ $message }}</p> @enderror
+                                </div>
                             @endif
 
-                            <input type="text" wire:model="deliveryProofNote"
-                                   placeholder="{{ $isAr ? 'ملاحظات حول التسليم (اختياري)...' : 'Delivery note (optional)...' }}"
-                                   class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-xs sm:text-sm font-semibold focus:border-sanad-primary focus:outline-none">
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-600 mb-1.5">
+                                    📝 {{ $isAr ? 'ملاحظات التسليم (اختياري)' : 'Delivery Notes (Optional)' }}
+                                </label>
+                                <textarea wire:model="deliveryProofNote" rows="2"
+                                          placeholder="{{ $isAr ? 'اكتب أي ملاحظات حول التسليم أو المستفيد...' : 'Add any delivery notes...' }}"
+                                          class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-xs sm:text-sm font-semibold focus:border-sanad-primary focus:outline-none"></textarea>
+                            </div>
 
                             <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                                 <button type="button" wire:click="goBackToStep(4)"
@@ -574,7 +614,14 @@
                     @else
                         <div class="rounded-2xl bg-sanad-emeraldLight/60 border border-sanad-emerald/35 p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
                             <div class="space-y-1.5">
-                                <div class="text-base font-black text-sanad-emeraldDark">✓ {{ $isAr ? 'تم تسليم الطلب للمستفيد وإغلاقه بنجاح' : 'Order Delivered & Closed Successfully' }}</div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <div class="text-base font-black text-sanad-emeraldDark">✓ {{ $isAr ? 'تم تسليم الطلب للمستفيد وإغلاقه بنجاح' : 'Order Delivered & Closed Successfully' }}</div>
+                                    @if($order->verification?->verification_method === 'blind_otp')
+                                        <span class="px-2.5 py-0.5 rounded-full bg-sanad-emerald text-white text-[11px] font-extrabold">
+                                            🔐 {{ $isAr ? 'موثّق برمز SMS Code (OTP)' : 'Verified via SMS Code (OTP)' }}
+                                        </span>
+                                    @endif
+                                </div>
                                 <div class="text-xs text-slate-600 font-bold flex flex-wrap gap-x-4 gap-y-1">
                                     <span>{{ $deliveryMethodLabel }}</span>
                                     @if($order->distributor)<span>🏪 {{ $order->distributor->name }}</span>@endif

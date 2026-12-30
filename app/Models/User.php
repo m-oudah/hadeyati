@@ -29,6 +29,7 @@ class User extends Authenticatable
         'governorate_id',
         'locale',
         'is_active',
+        'wallet_balance_usd',
     ];
 
     protected $hidden = [
@@ -41,6 +42,7 @@ class User extends Authenticatable
         'password' => 'hashed',
         'is_active' => 'boolean',
         'permissions' => 'array',
+        'wallet_balance_usd' => 'decimal:4',
     ];
 
     public function governorate(): BelongsTo
@@ -75,6 +77,21 @@ class User extends Authenticatable
         }
 
         return (int) $this->cartItems()->where('status', CartItem::STATUS_UNPAID)->count();
+    }
+
+    public function walletBalanceUsd(): float
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasColumn('users', 'wallet_balance_usd')) {
+            return 0.0;
+        }
+
+        return round(max(0.0, (float) ($this->wallet_balance_usd ?? 0)), 4);
+    }
+
+    public function walletBalanceNis(?float $nisRate = null): float
+    {
+        $rate = $nisRate ?? max(0.01, (float) app(\App\Services\CurrencyService::class)->getRate('ILS')->rate_from_usd);
+        return round($this->walletBalanceUsd() * $rate, 2);
     }
 
     public function isAdmin(): bool

@@ -47,7 +47,9 @@ class AdminOrderShow extends Component
     public $deliveryDriverPhone = '';
     public $deliveryCourierName = '';
 
-    // Step 5: Final Delivery Proof Photo & Note (Optional)
+    // Step 5: Final Delivery Confirmation Options (proof_photo | otp_code | no_verification) + Notes
+    public $deliveryConfirmationType = 'no_verification'; // proof_photo | otp_code | no_verification
+    public $deliveryOtpCode = '';
     public bool $hasDeliveryPhoto = false;
     public $deliveryProofPhoto = null;
     public $deliveryProofNote = '';
@@ -328,9 +330,13 @@ class AdminOrderShow extends Component
     }
 
     /**
-     * Step 5 -> Completed: Confirm Final Delivery + Optional Photo/Note.
+     * Step 5 -> Completed: Confirm Final Delivery via selected method:
+     * - proof_photo: Attach delivery photo
+     * - otp_code: Verify 6-digit SMS OTP code
+     * - no_verification: Confirm directly without photo/OTP
+     * + optional delivery notes for all options.
      */
-    public function markDelivered(): void
+    public function markDelivered(BlindOtpService $blindOtpService): void
     {
         $this->notice = null;
         $this->errorNotice = null;
@@ -346,23 +352,71 @@ class AdminOrderShow extends Component
             return;
         }
 
+        $mode = in_array((string) $this->deliveryConfirmationType, ['proof_photo', 'otp_code', 'no_verification'], true)
+            ? (string) $this->deliveryConfirmationType
+            : 'no_verification';
+
         $rules = [
             'deliveryProofNote' => 'nullable|string|max:500',
         ];
-        if ($this->hasDeliveryPhoto && $this->deliveryProofPhoto) {
-            $rules['deliveryProofPhoto'] = 'image|mimes:jpg,jpeg,png,webp|max:5120';
+        if ($mode === 'proof_photo') {
+            $rules['deliveryProofPhoto'] = 'required|image|mimes:jpg,jpeg,png,webp|max:5120';
+        } elseif ($mode === 'otp_code') {
+            $this->deliveryOtpCode = substr(preg_replace('/\D+/', '', (string) $this->deliveryOtpCode), 0, 6);
+            $rules['deliveryOtpCode'] = 'required|digits:6';
         }
+
         $this->validate($rules, [
+            'deliveryProofPhoto.required' => app()->getLocale() === 'ar'
+                ? 'يرجى إرفاق صورة التسليم عند اختيار «إرفاق صورة تسليم».'
+                : 'Please attach a delivery proof photo.',
             'deliveryProofPhoto.image' => app()->getLocale() === 'ar'
                 ? 'يجب أن يكون الملف المرفق صورة صالحة (JPG / PNG / WebP).'
                 : 'The attachment must be a valid image.',
             'deliveryProofPhoto.max' => app()->getLocale() === 'ar'
                 ? 'حجم الصورة يجب ألا يتجاوز 5 ميجابايت.'
                 : 'Image size must not exceed 5MB.',
+            'deliveryOtpCode.required' => app()->getLocale() === 'ar'
+                ? 'يرجى إدخال كود التحقق OTP المكون من 6 أرقام.'
+                : 'Please enter the 6-digit OTP code.',
+            'deliveryOtpCode.digits' => app()->getLocale() === 'ar'
+                ? 'كود التحقق OTP يجب أن يتكون من 6 أرقام.'
+                : 'OTP code must be 6 digits.',
         ]);
 
+        // Option 1: Verify via SMS OTP Code
+        if ($mode === 'otp_code') {
+            $result = $blindOtpService->verifyOtp($this->order, (string) $this->deliveryOtpCode, auth()->user());
+            if (!$result['success']) {
+                $this->addError('deliveryOtpCode', $result['message'] ?? (app()->getLocale() === 'ar' ? 'كود التحقق غير صحيح يرجى التأكد منه.' : 'Invalid OTP code.'));
+                return;
+            }
+
+            if (Schema::hasColumn('orders', 'delivery_proof_note') && trim((string) $this->deliveryProofNote) !== '') {
+                $this->order->update(['delivery_proof_note' => trim((string) $this->deliveryProofNote)]);
+            }
+
+            $this->deliveryOtpCode = '';
+            $this->refreshOrder();
+            $this->activeStep = 6;
+
+            ActivityLog::record(
+                'orders',
+                'order.delivered',
+                "تأكيد تسليم الطلب #{$this->order->order_number} للمستفيد عبر كود تحقق OTP",
+                "Marked order #{$this->order->order_number} as delivered via OTP code",
+                $this->order
+            );
+
+            $this->notice = app()->getLocale() === 'ar'
+                ? 'تم التحقق من كود OTP وتأكيد تسليم الطلب وإغلاقه بنجاح.'
+                : 'OTP verified and order marked as delivered.';
+            return;
+        }
+
+        // Option 2 (proof_photo) or Option 3 (no_verification)
         $photoPath = null;
-        if ($this->hasDeliveryPhoto && $this->deliveryProofPhoto) {
+        if ($mode === 'proof_photo' && $this->deliveryProofPhoto) {
             $dir = public_path('uploads/delivery-proofs');
             if (!File::isDirectory($dir)) {
                 File::makeDirectory($dir, 0755, true);
@@ -405,11 +459,12 @@ class AdminOrderShow extends Component
         $this->refreshOrder();
         $this->activeStep = 6;
 
+        $modeDescAr = $mode === 'proof_photo' ? 'مع إرفاق صورة تسليم' : 'بدون تحقق';
         ActivityLog::record(
             'orders',
             'order.delivered',
-            "تأكيد تسليم الطلب #{$this->order->order_number} للمستفيد بنجاح" . ($photoPath ? ' (مع صورة/دليل التسليم)' : ''),
-            "Marked order #{$this->order->order_number} as delivered" . ($photoPath ? ' (with delivery proof)' : ''),
+            "تأكيد تسليم الطلب #{$this->order->order_number} للمستفيد بنجاح ({$modeDescAr})",
+            "Marked order #{$this->order->order_number} as delivered ({$mode})",
             $this->order
         );
 
@@ -602,20 +657,28 @@ class AdminOrderShow extends Component
             $this->order->update(['orders_counted_at' => null]);
         }
 
+        $refundedUsd = $this->order->refundToDonorWalletIfEligible();
+        $nisRate = max(0.01, (float) app(CurrencyService::class)->getRate('ILS')->rate_from_usd);
+        $refundedNis = round($refundedUsd * $nisRate, 2);
+
         $this->refreshOrder();
         $this->activeStep = 0;
 
         ActivityLog::record(
             'orders',
             'order.cancelled',
-            "إلغاء الطلب رقم {$this->order->order_number} وتحويل حالته إلى (ملغي)",
+            "إلغاء الطلب رقم {$this->order->order_number} وتحويل حالته إلى (ملغي)" . ($refundedNis > 0 ? " وإعادة مبلغ ₪{$refundedNis} إلى رصيد المشتري" : ''),
             "Cancelled order #{$this->order->order_number}",
             $this->order
         );
 
-        $this->notice = app()->getLocale() === 'ar'
-            ? "تم إلغاء الطلب (#{$this->order->order_number}) وتحويل حالته إلى: ملغي."
-            : "Order #{$this->order->order_number} has been cancelled.";
+        $this->notice = $refundedNis > 0
+            ? (app()->getLocale() === 'ar'
+                ? "تم إلغاء الطلب (#{$this->order->order_number}) وإعادة مبلغ ₪" . number_format($refundedNis, 2) . ' إلى رصيد حساب المشتري بنجاح.'
+                : "Order #{$this->order->order_number} cancelled and ₪" . number_format($refundedNis, 2) . ' refunded to customer balance.')
+            : (app()->getLocale() === 'ar'
+                ? "تم إلغاء الطلب (#{$this->order->order_number}) وتحويل حالته إلى: ملغي."
+                : "Order #{$this->order->order_number} has been cancelled.");
     }
 
     protected function isPendingPreparation(): bool

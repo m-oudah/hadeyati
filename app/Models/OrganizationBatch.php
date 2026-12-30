@@ -23,6 +23,8 @@ class OrganizationBatch extends Model
         'total_amount_charged',
         'payment_status',
         'status',
+        'current_step',
+        'draft_state_json',
         'paid_at',
     ];
 
@@ -30,8 +32,15 @@ class OrganizationBatch extends Model
         'fx_rate_snapshot' => 'decimal:6',
         'total_amount_usd' => 'decimal:2',
         'total_amount_charged' => 'decimal:2',
+        'current_step' => 'integer',
+        'draft_state_json' => 'array',
         'paid_at' => 'datetime',
     ];
+
+    public function isDraft(): bool
+    {
+        return $this->status === 'draft';
+    }
 
     public function organization(): BelongsTo
     {

@@ -8,6 +8,9 @@
         'pricing' => $isAr ? 'تسعيرة المحافظات' : 'Delivery Pricing',
         'beneficiaries' => $isAr ? 'الأسر المرشحة' : 'Nominated Families',
         'orders' => $isAr ? 'الطلبات' : 'Orders',
+        'incomplete-orders' => $isAr ? 'طلبات غير مكتملة' : 'Incomplete Orders',
+        'campaigns' => $isAr ? 'حملات المؤسسات' : 'Organization Campaigns',
+        'campaign-beneficiaries' => $isAr ? 'المستفيدين من الحملات' : 'Campaign Beneficiaries',
         'blind-orders' => $isAr ? 'طلبات لا أعرف عائلة' : 'Blind Pool Orders',
         'users' => $isAr ? 'حسابات وصلاحيات المستخدمين' : 'Users & Permissions',
         'sms-settings' => $isAr ? 'قوالب SMS والإعدادات' : 'SMS & Settings',
@@ -21,6 +24,7 @@
         : now()->format('l, F j, Y');
 @endphp
 <div class="space-y-6">
+    @if($activeTab !== 'overview')
     <!-- Top Breadcrumb Navigation -->
     <nav aria-label="Breadcrumb" class="bg-white rounded-2xl border border-sanad-border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
         <ol class="flex items-center gap-2 text-xs sm:text-sm font-bold">
@@ -29,13 +33,8 @@
                     {{ $isAr ? 'لوحة مدير النظام' : 'Admin Dashboard' }}
                 </a>
             </li>
-            @if($activeTab !== 'overview')
-                <li class="text-slate-300">/</li>
-                <li class="text-sanad-primary font-black">{{ $currentTitle }}</li>
-            @else
-                <li class="text-slate-300">/</li>
-                <li class="text-sanad-primary font-black">{{ $sectionTitles['overview'] }}</li>
-            @endif
+            <li class="text-slate-300">/</li>
+            <li class="text-sanad-primary font-black">{{ $currentTitle }}</li>
         </ol>
 
         @if($activeTab === 'baskets')
@@ -85,6 +84,7 @@
             </span>
         @endif
     </nav>
+    @endif
 
     @if($notice)
         <div class="rounded-2xl bg-sanad-emeraldLight border border-sanad-emerald/35 text-sanad-emeraldDark px-4 py-3 text-sm font-bold">
@@ -108,7 +108,23 @@
                     'status_alert' => $undeliveredOrdersCount > 0,
                     'quick' => [
                         ['label' => $isAr ? 'الطلبات' : 'Orders', 'href' => route('admin.section', ['section' => 'orders'])],
+                        ['label' => $isAr ? 'طلبات غير مكتملة' : 'Incomplete', 'href' => route('admin.section', ['section' => 'incomplete-orders'])],
                         ['label' => $isAr ? 'الأسر المرشحة' : 'Nominated Families', 'href' => route('admin.section', ['section' => 'beneficiaries'])],
+                    ],
+                ],
+                [
+                    'key' => 'campaigns',
+                    'title' => $isAr ? 'حملات المؤسسات' : 'Organization Campaigns',
+                    'desc' => $isAr ? 'متابعة كافة حملات المؤسسات من المسودة حتى اعتماد الدفع وإدارة تسليم الطرود.' : 'Track all organization campaigns from draft through payment approval and delivery.',
+                    'href' => route('admin.section', ['section' => 'campaigns']),
+                    'badge' => (int) ($pendingOrgCampaignsCount ?? 0),
+                    'status_text' => ((int) ($pendingOrgCampaignsCount ?? 0)) > 0
+                        ? ($isAr ? "{$pendingOrgCampaignsCount} حملة بانتظار المتابعة" : "{$pendingOrgCampaignsCount} active campaigns")
+                        : ($isAr ? 'نشط بالكامل' : 'Fully Active'),
+                    'status_alert' => ((int) ($pendingOrgCampaignsCount ?? 0)) > 0,
+                    'quick' => [
+                        ['label' => $isAr ? 'حملات المؤسسات' : 'Campaigns', 'href' => route('admin.section', ['section' => 'campaigns'])],
+                        ['label' => $isAr ? 'المستفيدين' : 'Beneficiaries', 'href' => route('admin.section', ['section' => 'campaign-beneficiaries'])],
                     ],
                 ],
                 [
@@ -198,6 +214,10 @@
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                                     </svg>
+                                @elseif($card['key'] === 'campaigns')
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4M9 9h1m-1 4h1m-1 4h1"/>
+                                    </svg>
                                 @elseif($card['key'] === 'catalog')
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
@@ -265,71 +285,6 @@
                     class="px-5 py-2.5 rounded-xl text-xs font-extrabold transition {{ $showCounterGlobally ? 'bg-sanad-emerald text-white' : 'bg-slate-200 text-slate-700' }}">
                 {{ $showCounterGlobally ? ($isAr ? 'العداد مفعّل (ON)' : 'Counter ON') : ($isAr ? 'العداد مخفي (OFF)' : 'Counter OFF') }}
             </button>
-        </div>
-
-        <!-- Latest 10 Orders Card -->
-        <div class="bg-white rounded-2xl border border-sanad-border overflow-hidden shadow-sm">
-            <div class="px-5 py-3.5 border-b border-sanad-border flex flex-wrap items-center justify-between gap-2">
-                <span class="font-extrabold text-sanad-primary text-sm">
-                    📋 {{ $isAr ? 'آخر 10 طلبات' : 'Latest 10 Orders' }}
-                </span>
-                <a href="{{ route('admin.section', ['section' => 'orders']) }}"
-                   class="text-xs font-extrabold text-sanad-gold hover:text-sanad-goldDark transition">
-                    {{ $isAr ? 'عرض كافة الطلبات ←' : 'View All Orders →' }}
-                </a>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-xs sm:text-sm">
-                    <thead class="bg-sanad-surface text-xs text-slate-500">
-                        <tr>
-                            <th class="px-4 py-3 text-start">{{ $isAr ? 'رقم الطلب' : 'Order #' }}</th>
-                            <th class="px-4 py-3 text-start">{{ $isAr ? 'المانح' : 'Donor' }}</th>
-                            <th class="px-4 py-3 text-start">{{ $isAr ? 'المحافظة' : 'Governorate' }}</th>
-                            <th class="px-4 py-3 text-center">{{ $isAr ? 'الإجمالي (NIS ₪)' : 'Total (NIS ₪)' }}</th>
-                            <th class="px-4 py-3 text-center">{{ $isAr ? 'الدفع / التسليم' : 'Status' }}</th>
-                            <th class="px-4 py-3 text-center">{{ $isAr ? 'التاريخ' : 'Date' }}</th>
-                            <th class="px-4 py-3 text-end">{{ $isAr ? 'التفاصيل' : 'Details' }}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-sanad-border">
-                        @forelse($recentOrders->take(10) as $order)
-                            <tr class="hover:bg-sanad-surface/50 transition">
-                                <td class="px-4 py-3 text-start">
-                                    <a href="{{ route('admin.orders.show', $order) }}"
-                                       class="font-extrabold text-sanad-primary hover:text-sanad-gold hover:underline">
-                                        <span class="ltr-num">{{ $order->order_number }}</span>
-                                    </a>
-                                </td>
-                                <td class="px-4 py-3 text-start font-semibold text-slate-700">{{ $order->donor_name ?? '—' }}</td>
-                                <td class="px-4 py-3 text-start">{{ $order->governorate?->localized('name') ?? '—' }}</td>
-                                <td class="px-4 py-3 text-center font-black text-sanad-primary">
-                                    <span class="ltr-num">₪{{ number_format(round((float) $order->total_usd * $nisRate, 2), 2) }}</span>
-                                </td>
-                                <td class="px-4 py-3 text-center text-xs font-bold">
-                                    <span class="px-2 py-0.5 rounded-full {{ $order->payment_status === 'paid' ? 'bg-sanad-emeraldLight text-sanad-emerald' : 'bg-slate-100 text-slate-600' }}">{{ $order->payment_status }}</span>
-                                    <span class="text-slate-300 mx-0.5">/</span>
-                                    <span class="px-2 py-0.5 rounded-full bg-sanad-primaryLight text-sanad-primary">{{ $order->delivery_status }}</span>
-                                </td>
-                                <td class="px-4 py-3 text-center text-xs text-slate-500">
-                                    <span class="ltr-num">{{ $order->created_at?->format('Y-m-d H:i') }}</span>
-                                </td>
-                                <td class="px-4 py-3 text-end">
-                                    <a href="{{ route('admin.orders.show', $order) }}"
-                                       class="inline-block px-3 py-1 rounded-lg bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
-                                        👁 {{ $isAr ? 'التفاصيل' : 'Details' }}
-                                    </a>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="7" class="px-4 py-8 text-center text-slate-400 text-xs">
-                                    {{ $isAr ? 'لا توجد طلبات مسجلة بعد.' : 'No orders recorded yet.' }}
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
         </div>
 
     {{-- ==================== MANAGE BASKETS (FILTERS + TABLE + POPUP MODAL) ==================== --}}
@@ -656,16 +611,63 @@
                 <div class="sm:col-span-5">
                     <input type="text" wire:model.live.debounce.250ms="itemSearch"
                            placeholder="🔍 {{ $isAr ? 'ابحث باسم الصنف، التصنيف أو الحجم (مثال: بقوليات، جبنة، طحين)...' : 'Search by item, category or size...' }}"
-                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-xs font-semibold">
+                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-xs font-semibold focus:border-sanad-primary focus:outline-none">
                 </div>
-                <div class="sm:col-span-3">
-                    <select wire:model.live="itemFilterCategoryId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2.5 text-xs font-bold">
-                        <option value="">{{ $isAr ? 'كل تصنيفات الأصناف' : 'All Item Categories' }}</option>
-                        @foreach($singleItemCategories as $cat)
-                            <option value="{{ $cat->id }}">{{ $cat->icon ? ($cat->icon . ' ') : '' }}{{ $cat->localized('name') }} ({{ $cat->items_count }})</option>
-                        @endforeach
-                    </select>
+
+                <!-- Multi-Select Categories Dropdown -->
+                <div class="sm:col-span-3 relative" x-data="{ openCatFilter: false }" @click.outside="openCatFilter = false">
+                    @php $selectedCatsCount = count(array_filter($itemFilterCategoryIds)); @endphp
+                    <button type="button"
+                            @click="openCatFilter = !openCatFilter"
+                            class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-xs font-bold flex items-center justify-between gap-2 text-start hover:border-sanad-primary transition">
+                        <span class="truncate {{ $selectedCatsCount > 0 ? 'text-sanad-primary font-extrabold' : 'text-slate-700' }}">
+                            @if($selectedCatsCount > 0)
+                                {{ $isAr ? "التصنيفات المحددة ({$selectedCatsCount})" : "Selected Categories ({$selectedCatsCount})" }}
+                            @else
+                                {{ $isAr ? 'كل تصنيفات الأصناف (اختيار متعدد)' : 'All Categories (Multi-select)' }}
+                            @endif
+                        </span>
+                        <span class="text-slate-400 text-[10px] shrink-0 transition-transform" :class="openCatFilter ? 'rotate-180' : ''">▾</span>
+                    </button>
+
+                    <div x-show="openCatFilter"
+                         x-cloak
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                         x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                         class="absolute top-full mt-1.5 inset-x-0 z-40 rounded-2xl border border-sanad-border bg-white shadow-xl overflow-hidden">
+                        <div class="px-3.5 py-2.5 border-b border-sanad-border bg-sanad-surface flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-extrabold text-sanad-primary">
+                                {{ $isAr ? 'اختر تصنيفاً أو أكثر' : 'Select one or more' }}
+                            </span>
+                            @if($selectedCatsCount > 0)
+                                <button type="button" wire:click="clearItemFilterCategories"
+                                        class="text-[11px] font-extrabold text-red-600 hover:underline">
+                                    {{ $isAr ? 'مسح الكل' : 'Clear' }}
+                                </button>
+                            @endif
+                        </div>
+                        <div class="max-h-60 overflow-y-auto divide-y divide-sanad-border/60 p-1.5">
+                            @foreach($singleItemCategories as $cat)
+                                <label class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl hover:bg-sanad-surface cursor-pointer transition text-xs">
+                                    <span class="flex items-center gap-2 min-w-0">
+                                        <input type="checkbox"
+                                               wire:model.live="itemFilterCategoryIds"
+                                               value="{{ $cat->id }}"
+                                               class="w-4 h-4 rounded border-slate-300 text-sanad-primary focus:ring-sanad-primary shrink-0">
+                                        <span class="font-bold text-sanad-slate truncate">
+                                            {{ $cat->icon ? ($cat->icon . ' ') : '' }}{{ $cat->localized('name') }}
+                                        </span>
+                                    </span>
+                                    <span class="px-1.5 py-0.5 rounded-full bg-sanad-surface border border-sanad-border text-[10px] font-extrabold text-slate-500 ltr-num shrink-0">
+                                        {{ $cat->items_count }}
+                                    </span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
                 </div>
+
                 <div class="sm:col-span-2">
                     <select wire:model.live="itemFilterStatus" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2.5 text-xs font-bold">
                         <option value="all">{{ $isAr ? 'كل الحالات' : 'All Statuses' }}</option>
@@ -680,22 +682,6 @@
                     </button>
                 </div>
             </div>
-
-            <!-- Quick Category Filter Chips -->
-            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-sanad-border/70">
-                <button type="button" wire:click="$set('itemFilterCategoryId', null)"
-                        class="px-3 py-1.5 rounded-full text-[11px] font-extrabold transition {{ !$itemFilterCategoryId ? 'bg-sanad-primary text-white shadow-sm' : 'bg-sanad-surface text-slate-600 border border-sanad-border hover:border-sanad-primary' }}">
-                    {{ $isAr ? 'الكل' : 'All' }}
-                </button>
-                @foreach($singleItemCategories as $cat)
-                    <button type="button" wire:click="$set('itemFilterCategoryId', {{ $cat->id }})"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-extrabold transition {{ (int) $itemFilterCategoryId === (int) $cat->id ? 'bg-sanad-gold text-white shadow-sm' : 'bg-sanad-surface text-slate-700 border border-sanad-border hover:border-sanad-gold' }}">
-                        @if($cat->icon)<span>{{ $cat->icon }}</span>@endif
-                        <span>{{ $cat->localized('name') }}</span>
-                        <span class="px-1.5 py-0.2 rounded-full text-[10px] ltr-num {{ (int) $itemFilterCategoryId === (int) $cat->id ? 'bg-white/25 text-white' : 'bg-white text-slate-500' }}">{{ $cat->items_count }}</span>
-                    </button>
-                @endforeach
-            </div>
         </div>
 
         <!-- Individual Products Table -->
@@ -703,7 +689,7 @@
             <div class="px-5 py-3.5 border-b border-sanad-border flex items-center justify-between">
                 <span class="font-extrabold text-sanad-primary text-sm">
                     {{ $isAr ? 'قائمة الأصناف الفردية' : 'Individual Products List' }}
-                    <span class="text-xs text-slate-400 font-bold ltr-num">({{ $singleItemsList->count() }})</span>
+                    <span class="text-xs text-slate-400 font-bold ltr-num">({{ method_exists($singleItemsList, 'total') ? $singleItemsList->total() : $singleItemsList->count() }})</span>
                 </span>
             </div>
             <div class="overflow-x-auto">
@@ -775,6 +761,12 @@
                     </tbody>
                 </table>
             </div>
+
+            @if(method_exists($singleItemsList, 'hasPages') && $singleItemsList->hasPages())
+                <div class="px-5 py-4 border-t border-sanad-border bg-sanad-surface/50">
+                    {{ $singleItemsList->links('vendor.livewire.hadeyati-pagination') }}
+                </div>
+            @endif
         </div>
 
         {{-- Add / Edit Individual Product Popup Modal --}}
@@ -1285,9 +1277,12 @@
                                     <span class="ltr-num">{{ $ben->family_size }}</span>
                                 </td>
                                 <td class="px-4 py-3 text-center">
-                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-black ltr-num {{ $bCount === 0 ? 'bg-sanad-emeraldLight text-sanad-emerald' : 'bg-sanad-goldLight text-sanad-goldDark' }}">
-                                        {{ $bCount }}
-                                    </span>
+                                    <button type="button" wire:click="openBeneficiaryHistory({{ $ben->id }})"
+                                            title="{{ $isAr ? 'عرض سجل الحملات والسلال التي استفاد منها' : 'View campaigns & baskets history' }}"
+                                            class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black ltr-num transition hover:ring-2 hover:ring-sanad-primary/30 {{ $bCount === 0 ? 'bg-sanad-emeraldLight text-sanad-emerald' : 'bg-sanad-goldLight text-sanad-goldDark' }}">
+                                        <span>{{ $bCount }}</span>
+                                        <span class="text-[10px]">📋</span>
+                                    </button>
                                 </td>
                                 <td class="px-4 py-3 text-center">
                                     <button wire:click="toggleBeneficiaryActive({{ $ben->id }})" class="px-3 py-1 rounded-lg text-xs font-bold {{ $ben->is_active ? 'bg-sanad-emeraldLight text-sanad-emerald' : 'bg-slate-100 text-slate-500' }}">
@@ -1295,10 +1290,16 @@
                                     </button>
                                 </td>
                                 <td class="px-4 py-3 text-end">
-                                    <button type="button" wire:click="openEditBeneficiaryModal({{ $ben->id }})"
-                                            class="px-3 py-1.5 rounded-xl bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
-                                        ✏ {{ $isAr ? 'تعديل' : 'Edit' }}
-                                    </button>
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <button type="button" wire:click="openBeneficiaryHistory({{ $ben->id }})"
+                                                class="px-2.5 py-1.5 rounded-xl bg-sanad-surface border border-sanad-border text-sanad-primary text-xs font-extrabold hover:border-sanad-primary transition">
+                                            📋 {{ $isAr ? 'السجل' : 'History' }}
+                                        </button>
+                                        <button type="button" wire:click="openEditBeneficiaryModal({{ $ben->id }})"
+                                                class="px-3 py-1.5 rounded-xl bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
+                                            ✏ {{ $isAr ? 'تعديل' : 'Edit' }}
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
@@ -1642,14 +1643,23 @@
                         @forelse($paginatedOrders ?? [] as $order)
                             @php
                                 $isSelected = in_array($order->id, array_map('intval', $selectedOrderIds), true);
+                                $isDeliveredRow = in_array($order->delivery_status, ['delivered_otp', 'delivered_exception'], true);
+                                $isCancelledRow = $order->delivery_status === 'cancelled';
+                                $rowTone = $isSelected
+                                    ? 'bg-sanad-goldLight/60 border-s-4 border-s-sanad-primary'
+                                    : ($isDeliveredRow
+                                        ? 'bg-emerald-50/75 hover:bg-emerald-50 border-s-4 border-s-sanad-emerald'
+                                        : ($isCancelledRow
+                                            ? 'bg-red-50/60 hover:bg-red-50 border-s-4 border-s-red-500'
+                                            : 'bg-orange-50/75 hover:bg-orange-50 border-s-4 border-s-sanad-gold'));
                                 $ordStatus = match($order->delivery_status) {
-                                    'delivered_otp', 'delivered_exception' => ['bg-sanad-emeraldLight text-sanad-emerald', $isAr ? '✓ تم التسليم' : '✓ Delivered'],
-                                    'out_for_delivery', 'assigned' => ['bg-sanad-goldLight text-sanad-goldDark', $isAr ? '📦 تم التسليم للموزع' : '📦 With Distributor'],
-                                    'cancelled' => ['bg-red-50 text-red-600', $isAr ? 'ملغى' : 'Cancelled'],
-                                    default => ['bg-sanad-primaryLight text-sanad-primary', $isAr ? 'طلب جديد / قيد التجهيز' : 'Pending'],
+                                    'delivered_otp', 'delivered_exception' => ['bg-sanad-emerald text-white', $isAr ? '✓ تم التسليم' : '✓ Delivered'],
+                                    'out_for_delivery', 'assigned' => ['bg-sanad-gold text-white', $isAr ? '📦 تم التسليم للموزع' : '📦 With Distributor'],
+                                    'cancelled' => ['bg-red-600 text-white', $isAr ? '✕ ملغى' : '✕ Cancelled'],
+                                    default => ['bg-sanad-primary text-white', $isAr ? 'طلب جديد / قيد التجهيز' : 'Pending'],
                                 };
                             @endphp
-                            <tr class="hover:bg-sanad-surface/50 transition {{ $isSelected ? 'bg-sanad-goldLight/40' : '' }}">
+                            <tr class="transition {{ $rowTone }}">
                                 <td class="px-4 py-3 text-center">
                                     <input type="checkbox"
                                            wire:model.live="selectedOrderIds"
@@ -1690,9 +1700,10 @@
                                     <span class="ltr-num">{{ $order->created_at?->format('Y-m-d H:i') }}</span>
                                 </td>
                                 <td class="px-4 py-3 text-center">
-                                    <span class="px-2.5 py-1 rounded-full text-xs font-extrabold {{ $ordStatus[0] }}">
+                                    <a href="{{ route('admin.orders.show', $order) }}"
+                                       class="inline-block px-2.5 py-1 rounded-full text-xs font-extrabold hover:opacity-85 transition shadow-2xs {{ $ordStatus[0] }}">
                                         {{ $ordStatus[1] }}
-                                    </span>
+                                    </a>
                                 </td>
                             </tr>
                         @empty
@@ -1703,8 +1714,520 @@
             </div>
 
             @if($paginatedOrders && $paginatedOrders->hasPages())
-                <div class="px-5 py-4 border-t border-sanad-border bg-sanad-surface/50" dir="ltr">
-                    {{ $paginatedOrders->links() }}
+                <div class="px-5 py-4 border-t border-sanad-border bg-sanad-surface/50">
+                    {{ $paginatedOrders->links('vendor.livewire.hadeyati-pagination') }}
+                </div>
+            @endif
+        </div>
+
+    {{-- ==================== INCOMPLETE ORDERS TAB ("طلبات غير مكتملة") ==================== --}}
+    @elseif($activeTab === 'incomplete-orders')
+        <!-- Search & Export Bar -->
+        <div class="bg-white rounded-2xl border border-sanad-border p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex-1 min-w-[240px] max-w-md">
+                <input type="text" wire:model.live.debounce.300ms="incSearch"
+                       placeholder="🔍 {{ $isAr ? 'ابحث باسم الزبون، البريد الإلكتروني، الجوال أو اسم الصنف...' : 'Search customer, email, phone or item...' }}"
+                       class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-xs font-semibold focus:border-sanad-primary focus:outline-none">
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('admin.incomplete_orders.export') }}"
+                   class="px-4 py-2.5 rounded-xl bg-sanad-emerald text-white text-xs font-extrabold hover:bg-sanad-emeraldDark transition shadow-sm">
+                    ⬇ {{ $isAr ? 'تصدير إلى Excel' : 'Export Excel' }}
+                </a>
+            </div>
+        </div>
+
+        <!-- Incomplete Orders Table -->
+        <div class="bg-white rounded-2xl border border-sanad-border overflow-hidden shadow-sm">
+            <div class="px-5 py-3.5 border-b border-sanad-border flex flex-wrap items-center justify-between gap-3">
+                <span class="font-extrabold text-sanad-primary text-sm">
+                    🛒 {{ $isAr ? 'طلبات غير مكتملة (أُضيفت لسلة المشتريات ولم يُستكمل دفعها)' : 'Incomplete Orders (Unpaid Shopping Carts)' }}
+                    <span class="text-xs text-slate-400 font-bold ltr-num">({{ $paginatedIncompleteOrders?->total() ?? 0 }})</span>
+                </span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm">
+                    <thead class="bg-sanad-surface text-xs text-slate-500">
+                        <tr>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'الزبون والبريد الإلكتروني' : 'Customer & Email' }}</th>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'الصنف / السلة' : 'Item / Basket' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'القيمة (NIS ₪)' : 'Amount (NIS ₪)' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'الخطوة المتوقف عندها' : 'Stopped At' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'تاريخ الإضافة' : 'Date' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'تذكير البريد' : 'Reminder' }}</th>
+                            <th class="px-4 py-3 text-end">{{ $isAr ? 'إجراءات' : 'Actions' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-sanad-border">
+                        @forelse($paginatedIncompleteOrders ?? [] as $inc)
+                            @php
+                                $incEmail = $inc->customer_email ?: ($inc->user?->email ?? '—');
+                                $incImg = $inc->item?->imageUrl() ?? asset('images/fallback-basket.svg');
+                                $incStep = max(1, min(5, (int) ($inc->current_step ?? 1)));
+                                $incStepLabel = match($incStep) {
+                                    1 => $isAr ? '1: تخصيص السلة' : '1: Customize',
+                                    2 => $isAr ? '2: بيانات المستفيد' : '2: Recipient',
+                                    3 => $isAr ? '3: عنوان التسليم' : '3: Address',
+                                    4 => $isAr ? '4: طريقة التغليف' : '4: Packaging',
+                                    5 => $isAr ? '5: الدفع والتأكيد' : '5: Payment',
+                                    default => "#{$incStep}",
+                                };
+                            @endphp
+                            <tr wire:key="inc-order-{{ $inc->id }}" class="hover:bg-sanad-surface/50 transition">
+                                <td class="px-4 py-3 text-start">
+                                    <div class="font-extrabold text-sanad-primary">{{ $inc->user?->name ?? '—' }}</div>
+                                    <div class="text-[11px] text-slate-500 ltr-num">{{ $incEmail }}</div>
+                                    @if($inc->user?->phone)
+                                        <div class="text-[11px] text-slate-400 ltr-num">{{ $inc->user->phone }}</div>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 text-start">
+                                    <div class="flex items-center gap-2.5">
+                                        <img src="{{ $incImg }}" alt="" onerror="this.src='{{ asset('images/fallback-basket.svg') }}'"
+                                             class="w-10 h-10 rounded-xl object-cover border border-sanad-border shrink-0 bg-white">
+                                        <div>
+                                            <div class="font-bold text-slate-800">{{ $inc->item?->localized('name') ?? '—' }}</div>
+                                            <div class="text-[11px] text-slate-400 font-bold ltr-num">{{ $isAr ? 'الكمية:' : 'Qty:' }} × {{ $inc->quantity }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-center font-black text-sanad-primary ltr-num">
+                                    ₪{{ number_format(round((float) $inc->subtotal_usd * $nisRate, 2), 2) }}
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <span class="px-2.5 py-1 rounded-full bg-sanad-goldLight text-sanad-goldDark text-[11px] font-extrabold">
+                                        {{ $incStepLabel }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-center text-xs text-slate-500 ltr-num whitespace-nowrap">
+                                    {{ $inc->updated_at?->format('Y-m-d H:i') }}
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    @if(((int) $inc->reminder_count) > 0)
+                                        <span class="inline-block px-2.5 py-0.5 rounded-full bg-sanad-emeraldLight text-sanad-emerald text-[11px] font-extrabold">
+                                            ✓ {{ $isAr ? "أُرسل ({$inc->reminder_count})" : "Sent ({$inc->reminder_count})" }}
+                                        </span>
+                                        <div class="text-[10px] text-slate-400 mt-0.5 ltr-num">{{ $inc->reminder_sent_at?->format('Y-m-d H:i') }}</div>
+                                    @else
+                                        <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-bold">
+                                            {{ $isAr ? 'لم يُرسل بعد' : 'Not sent' }}
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 text-end">
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <button type="button" wire:click="viewIncompleteOrder({{ $inc->id }})"
+                                                class="px-3 py-1.5 rounded-xl bg-sanad-primaryLight text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
+                                            👁 {{ $isAr ? 'تفاصيل' : 'Details' }}
+                                        </button>
+                                        <button type="button" wire:click="sendIncompleteReminder({{ $inc->id }})"
+                                                wire:loading.attr="disabled"
+                                                wire:target="sendIncompleteReminder({{ $inc->id }})"
+                                                class="px-3 py-1.5 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-xs">
+                                            <span wire:loading.remove wire:target="sendIncompleteReminder({{ $inc->id }})">✉ {{ $isAr ? 'إرسال تذكير' : 'Send Email' }}</span>
+                                            <span wire:loading wire:target="sendIncompleteReminder({{ $inc->id }})">{{ $isAr ? 'جاري الإرسال...' : 'Sending...' }}</span>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="px-4 py-10 text-center text-slate-400 text-xs">
+                                    {{ $isAr ? 'لا توجد طلبات غير مكتملة في سلال المشتريات حالياً.' : 'No incomplete orders found.' }}
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            @if($paginatedIncompleteOrders && $paginatedIncompleteOrders->hasPages())
+                <div class="px-5 py-4 border-t border-sanad-border bg-sanad-surface/50">
+                    {{ $paginatedIncompleteOrders->links('vendor.livewire.hadeyati-pagination') }}
+                </div>
+            @endif
+        </div>
+
+        {{-- Incomplete Order Details Modal --}}
+        @if($viewingIncompleteOrder)
+            @php
+                $vState = is_array($viewingIncompleteOrder->checkout_state_json) ? $viewingIncompleteOrder->checkout_state_json : [];
+                $vEmail = $viewingIncompleteOrder->customer_email ?: ($viewingIncompleteOrder->user?->email ?? '—');
+            @endphp
+            <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+                 wire:click.self="closeIncompleteModal"
+                 role="dialog" aria-modal="true">
+                <div class="bg-white rounded-3xl border border-sanad-border shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5">
+                    <div class="flex items-center justify-between border-b border-sanad-border pb-3">
+                        <h3 class="text-base sm:text-lg font-black text-sanad-primary">
+                            🛒 {{ $isAr ? 'تفاصيل الطلب غير المكتمل' : 'Incomplete Order Details' }}
+                            <span class="text-sanad-gold ltr-num">#{{ $viewingIncompleteOrder->id }}</span>
+                        </h3>
+                        <button type="button" wire:click="closeIncompleteModal"
+                                class="w-8 h-8 rounded-full bg-sanad-surface text-slate-500 hover:bg-red-50 hover:text-red-600 font-black">
+                            ✕
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-3.5">
+                            <div class="text-slate-400 font-bold">{{ $isAr ? 'اسم الزبون' : 'Customer' }}</div>
+                            <div class="font-black text-sanad-primary mt-0.5">{{ $viewingIncompleteOrder->user?->name ?? '—' }}</div>
+                        </div>
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-3.5">
+                            <div class="text-slate-400 font-bold">{{ $isAr ? 'البريد الإلكتروني' : 'Email' }}</div>
+                            <div class="font-bold text-slate-700 ltr-num mt-0.5">{{ $vEmail }}</div>
+                        </div>
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-3.5">
+                            <div class="text-slate-400 font-bold">{{ $isAr ? 'الصنف / السلة' : 'Item / Basket' }}</div>
+                            <div class="font-extrabold text-sanad-primary mt-0.5">
+                                {{ $viewingIncompleteOrder->item?->localized('name') ?? '—' }}
+                                <span class="ltr-num text-sanad-gold">(× {{ $viewingIncompleteOrder->quantity }})</span>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-3.5">
+                            <div class="text-slate-400 font-bold">{{ $isAr ? 'القيمة التقديرية (شيكل)' : 'Estimated Total' }}</div>
+                            <div class="font-black text-sanad-emerald ltr-num mt-0.5">
+                                ₪{{ number_format(round((float) $viewingIncompleteOrder->subtotal_usd * $nisRate, 2), 2) }}
+                            </div>
+                        </div>
+                    </div>
+
+                    @if(!empty($viewingIncompleteOrder->custom_components_json) && is_array($viewingIncompleteOrder->custom_components_json))
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-4 space-y-2">
+                            <div class="text-xs font-black text-sanad-primary">{{ $isAr ? 'مكونات السلة المخصّصة:' : 'Customized Basket Items:' }}</div>
+                            <div class="divide-y divide-sanad-border/60">
+                                @foreach($viewingIncompleteOrder->custom_components_json as $cc)
+                                    <div class="py-2 flex items-center justify-between text-xs">
+                                        <span class="font-bold text-slate-700">{{ $isAr ? ($cc['label_ar'] ?? '') : ($cc['label_en'] ?? '') }}</span>
+                                        <span class="font-black text-sanad-primary ltr-num">× {{ $cc['qty'] ?? 1 }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    @if(!empty($vState['recipientName']) || !empty($vState['recipientPhone']) || !empty($vState['recipientAddress']))
+                        <div class="rounded-2xl bg-sanad-primaryLight/30 border border-sanad-primary/20 p-4 space-y-1.5 text-xs">
+                            <div class="font-black text-sanad-primary">{{ $isAr ? 'بيانات المستفيد المحفوظة قبل التوقف:' : 'Saved Recipient Info:' }}</div>
+                            @if(!empty($vState['recipientName']))<div><strong>{{ $isAr ? 'الاسم:' : 'Name:' }}</strong> {{ $vState['recipientName'] }}</div>@endif
+                            @if(!empty($vState['recipientPhone']))<div><strong>{{ $isAr ? 'الجوال:' : 'Phone:' }}</strong> <span class="ltr-num">{{ $vState['recipientPhone'] }}</span></div>@endif
+                            @if(!empty($vState['recipientNeighborhood']))<div><strong>{{ $isAr ? 'الحي:' : 'Neighborhood:' }}</strong> {{ $vState['recipientNeighborhood'] }}</div>@endif
+                            @if(!empty($vState['recipientNearestLandmark']))<div><strong>{{ $isAr ? 'أقرب معلم:' : 'Landmark:' }}</strong> {{ $vState['recipientNearestLandmark'] }}</div>@endif
+                            @if(!empty($vState['recipientAddress']))<div><strong>{{ $isAr ? 'العنوان التفصيلي:' : 'Address:' }}</strong> {{ $vState['recipientAddress'] }}</div>@endif
+                        </div>
+                    @endif
+
+                    <div class="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-sanad-border">
+                        <button type="button" wire:click="closeIncompleteModal"
+                                class="px-4 py-2 rounded-xl border border-sanad-border text-xs font-extrabold text-slate-600">
+                            {{ $isAr ? 'إغلاق' : 'Close' }}
+                        </button>
+                        <button type="button" wire:click="sendIncompleteReminder({{ $viewingIncompleteOrder->id }})"
+                                class="px-5 py-2.5 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
+                            ✉ {{ $isAr ? 'إرسال بريد التذكير الترغيبي الآن' : 'Send Reminder Email Now' }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+    {{-- ==================== ORGANIZATION CAMPAIGNS TAB ("حملات المؤسسات") ==================== --}}
+    @elseif($activeTab === 'campaigns')
+        <!-- Search & Status Filter Bar -->
+        <div class="bg-white rounded-2xl border border-sanad-border p-4 shadow-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div class="sm:col-span-6">
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">{{ $isAr ? 'بحث بعنوان الحملة، الرمز أو اسم المؤسسة' : 'Search Campaign, Code or Organization' }}</label>
+                    <input type="text" wire:model.live.debounce.300ms="campSearch"
+                           placeholder="🔍 {{ $isAr ? 'ابحث بعنوان الحملة أو اسم المؤسسة...' : 'Search campaign title or organization...' }}"
+                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2 text-xs font-semibold focus:border-sanad-primary focus:outline-none">
+                </div>
+                <div class="sm:col-span-4">
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">{{ $isAr ? 'حالة الحملة' : 'Campaign Status' }}</label>
+                    <select wire:model.live="campFilterStatus" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2 text-xs font-bold focus:border-sanad-primary focus:outline-none">
+                        <option value="all">{{ $isAr ? 'جميع الحالات' : 'All Statuses' }}</option>
+                        <option value="draft">{{ $isAr ? '📝 مسودات قيد الإعداد' : '📝 Drafts' }}</option>
+                        <option value="pending_payment">{{ $isAr ? '⏳ بانتظار اعتماد الدفع' : '⏳ Pending Payment' }}</option>
+                        <option value="in_progress">{{ $isAr ? '🚚 قيد التوزيع والتسليم' : '🚚 In Progress' }}</option>
+                        <option value="completed">{{ $isAr ? '✓ حملات مكتملة' : '✓ Completed' }}</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-2">
+                    <button type="button" wire:click="resetCampaignFilters"
+                            class="w-full py-2 rounded-xl border border-sanad-border text-xs font-bold text-slate-600 hover:border-sanad-primary hover:text-sanad-primary transition">
+                        ↺ {{ $isAr ? 'إعادة ضبط' : 'Reset' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Organization Campaigns Table -->
+        <div class="bg-white rounded-2xl border border-sanad-border overflow-hidden shadow-sm">
+            <div class="px-5 py-3.5 border-b border-sanad-border flex flex-wrap items-center justify-between gap-3">
+                <span class="font-extrabold text-sanad-primary text-sm">
+                    🏢 {{ $isAr ? 'سجل حملات المؤسسات (من المسودة حتى التسليم)' : 'Organization Campaigns Registry' }}
+                    <span class="text-xs text-slate-400 font-bold ltr-num">({{ $paginatedCampaigns?->total() ?? 0 }})</span>
+                </span>
+                @if(($pendingOrgCampaignsCount ?? 0) > 0)
+                    <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sanad-gold text-white text-xs font-extrabold shadow-sm">
+                        <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                        <span>{{ $isAr ? 'حملات بانتظار المتابعة / الدفع:' : 'Active Campaigns:' }}</span>
+                        <span class="ltr-num font-black">{{ $pendingOrgCampaignsCount }}</span>
+                    </span>
+                @endif
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm">
+                    <thead class="bg-sanad-surface text-xs text-slate-500">
+                        <tr>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'الحملة والمؤسسة' : 'Campaign & Org' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'المستفيدون' : 'Recipients' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'القيمة (NIS ₪)' : 'Total (NIS ₪)' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'حالة الدفع' : 'Payment' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'حالة الحملة / الإنجاز' : 'Status / Progress' }}</th>
+                            <th class="px-4 py-3 text-end">{{ $isAr ? 'إجراءات' : 'Actions' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-sanad-border">
+                        @forelse($paginatedCampaigns ?? [] as $camp)
+                            @php
+                                $cIsDraft = $camp->status === 'draft';
+                                $cIsPaid = $camp->payment_status === 'paid';
+                                $cIsCompleted = $camp->status === 'completed';
+                                $cStep = max(1, min(5, (int) ($camp->current_step ?? 1)));
+                                $cRowTone = $cIsCompleted
+                                    ? 'bg-emerald-50/75 hover:bg-emerald-50 border-s-4 border-s-sanad-emerald'
+                                    : ($cIsDraft
+                                        ? 'bg-slate-50/80 hover:bg-slate-100/70 border-s-4 border-s-slate-400'
+                                        : 'bg-orange-50/75 hover:bg-orange-50 border-s-4 border-s-sanad-gold');
+                            @endphp
+                            <tr wire:key="admin-camp-{{ $camp->id }}" class="transition {{ $cRowTone }}">
+                                <td class="px-4 py-3 text-start">
+                                    <a href="{{ route('admin.campaigns.show', $camp) }}"
+                                       class="font-extrabold text-sanad-primary hover:text-sanad-gold hover:underline block">
+                                        {{ $camp->title }}
+                                    </a>
+                                    <div class="text-[11px] text-slate-600 font-bold mt-0.5">
+                                        🏢 {{ $camp->organization?->organization_name ?: ($camp->organization?->name ?? '—') }}
+                                    </div>
+                                    <div class="text-[10px] text-slate-400 ltr-num mt-0.5">
+                                        {{ $camp->batch_code }} • {{ $camp->created_at?->format('Y-m-d H:i') }}
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    <span class="px-2.5 py-1 rounded-full bg-white border border-sanad-border text-sanad-primary font-black text-xs ltr-num">
+                                        {{ $camp->total_recipients }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-center font-black text-sanad-primary ltr-num">
+                                    ₪{{ number_format(round((float) $camp->total_amount_usd * $nisRate, 2), 2) }}
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    @if($cIsDraft)
+                                        <span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[11px] font-bold">—</span>
+                                    @elseif($cIsPaid)
+                                        <span class="px-2.5 py-1 rounded-full bg-sanad-emerald text-white text-[11px] font-extrabold">✓ {{ $isAr ? 'مدفوعة' : 'Paid' }}</span>
+                                    @else
+                                        <span class="px-2.5 py-1 rounded-full bg-sanad-gold text-white text-[11px] font-extrabold">⏳ {{ $isAr ? 'بانتظار الدفع' : 'Unpaid' }}</span>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    @if($cIsDraft)
+                                        <span class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 text-[11px] font-extrabold">
+                                            📝 {{ $isAr ? "مسودة (خطوة {$cStep}/5)" : "Draft ({$cStep}/5)" }}
+                                        </span>
+                                    @elseif($cIsCompleted)
+                                        <span class="px-2.5 py-1 rounded-full bg-sanad-emerald text-white text-[11px] font-extrabold">
+                                            ✓ {{ $isAr ? 'مكتملة 100%' : 'Completed 100%' }}
+                                        </span>
+                                    @else
+                                        <div class="w-28 mx-auto">
+                                            <div class="h-2 rounded-full bg-white border border-sanad-border overflow-hidden">
+                                                <div class="h-full bg-sanad-emerald" style="width: {{ $camp->completionPercentage() }}%"></div>
+                                            </div>
+                                            <div class="text-[10px] font-bold text-slate-600 mt-0.5 ltr-num">
+                                                {{ $camp->completionPercentage() }}% ({{ $camp->delivered_count }}/{{ $camp->total_recipients }})
+                                            </div>
+                                        </div>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 text-end">
+                                    <div class="inline-flex items-center gap-1.5">
+                                        @if(!$cIsDraft && !$cIsPaid && $camp->total_recipients > 0)
+                                            <button type="button" wire:click="confirmCampaignPayment({{ $camp->id }})"
+                                                    wire:confirm="{{ $isAr ? 'هل تريد اعتماد دفع هذه الحملة وتفعيل تسليم طلباتها؟' : 'Confirm campaign payment?' }}"
+                                                    class="px-3 py-1.5 rounded-xl bg-sanad-emerald text-white text-xs font-extrabold hover:bg-sanad-emeraldDark transition">
+                                                ✓ {{ $isAr ? 'اعتماد الدفع' : 'Confirm Pay' }}
+                                            </button>
+                                        @endif
+                                        <a href="{{ route('admin.campaigns.show', $camp) }}"
+                                           class="px-3 py-1.5 rounded-xl bg-sanad-primary text-white text-xs font-extrabold hover:bg-sanad-primaryDark transition shadow-2xs">
+                                            👁 {{ $isAr ? 'إدارة الحملة' : 'Manage' }}
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6" class="px-4 py-10 text-center text-slate-400 text-xs">
+                                    {{ $isAr ? 'لا توجد حملات مؤسسات مطابقة للبحث.' : 'No organization campaigns found.' }}
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            @if($paginatedCampaigns && $paginatedCampaigns->hasPages())
+                <div class="px-5 py-4 border-t border-sanad-border bg-sanad-surface/50">
+                    {{ $paginatedCampaigns->links('vendor.livewire.hadeyati-pagination') }}
+                </div>
+            @endif
+        </div>
+
+    {{-- ==================== CAMPAIGN BENEFICIARIES TAB ("المستفيدين من الحملات") ==================== --}}
+    @elseif($activeTab === 'campaign-beneficiaries')
+        <!-- Search & Filter Bar -->
+        <div class="bg-white rounded-2xl border border-sanad-border p-4 shadow-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                <div class="lg:col-span-4">
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">{{ $isAr ? 'بحث باسم المستفيد، الجوال، الحملة أو رقم الطلب' : 'Search Recipient, Phone, Campaign or Order #' }}</label>
+                    <input type="text" wire:model.live.debounce.300ms="campBenSearch"
+                           placeholder="🔍 {{ $isAr ? 'ابحث باسم المستفيد، الجوال أو اسم الحملة...' : 'Search recipient, phone or campaign...' }}"
+                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2 text-xs font-semibold focus:border-sanad-primary focus:outline-none">
+                </div>
+                <div class="lg:col-span-3">
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">{{ $isAr ? 'الحملة' : 'Campaign' }}</label>
+                    <select wire:model.live="campBenFilterBatchId" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2 text-xs font-bold">
+                        <option value="">{{ $isAr ? 'جميع الحملات' : 'All Campaigns' }}</option>
+                        @foreach($allCampaignsForFilter as $cf)
+                            <option value="{{ $cf->id }}">{{ $cf->title }} ({{ $cf->batch_code }})</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="lg:col-span-3">
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">{{ $isAr ? 'حالة التسليم' : 'Delivery Status' }}</label>
+                    <select wire:model.live="campBenFilterStatus" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2 text-xs font-bold">
+                        <option value="all">{{ $isAr ? 'جميع الحالات' : 'All Statuses' }}</option>
+                        <option value="delivered">{{ $isAr ? '✓ تم التسليم' : '✓ Delivered' }}</option>
+                        <option value="pending">{{ $isAr ? '⏳ بانتظار التسليم' : '⏳ Pending Delivery' }}</option>
+                    </select>
+                </div>
+                <div class="lg:col-span-2">
+                    <button type="button" wire:click="resetCampaignBeneficiaryFilters"
+                            class="w-full py-2 rounded-xl border border-sanad-border text-xs font-bold text-slate-600 hover:border-sanad-primary hover:text-sanad-primary transition">
+                        ↺ {{ $isAr ? 'إعادة ضبط' : 'Reset' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-sanad-border overflow-hidden shadow-sm">
+            <div class="px-5 py-3.5 border-b border-sanad-border flex flex-wrap items-center justify-between gap-3">
+                <span class="font-extrabold text-sanad-primary text-sm">
+                    👨‍👩‍👧‍👦 {{ $isAr ? 'المستفيدين من حملات المؤسسات' : 'Organization Campaign Beneficiaries' }}
+                    <span class="text-xs text-slate-400 font-bold ltr-num">({{ $paginatedCampaignBeneficiaries?->total() ?? 0 }})</span>
+                </span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm">
+                    <thead class="bg-sanad-surface text-xs text-slate-500">
+                        <tr>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'المستفيد والجوال' : 'Beneficiary & Phone' }}</th>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'الحملة والمؤسسة' : 'Campaign & Organization' }}</th>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'السلة / الأصناف' : 'Basket / Items' }}</th>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'المحافظة والموزع' : 'Gov & Distributor' }}</th>
+                            <th class="px-4 py-3 text-center">{{ $isAr ? 'حالة التسليم' : 'Status' }}</th>
+                            <th class="px-4 py-3 text-end">{{ $isAr ? 'إجراءات' : 'Actions' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-sanad-border">
+                        @forelse($paginatedCampaignBeneficiaries ?? [] as $cbOrder)
+                            @php
+                                $cbDelivered = in_array($cbOrder->delivery_status, ['delivered_otp', 'delivered_exception'], true);
+                                $cbRowClass = $cbDelivered
+                                    ? 'bg-emerald-50/75 border-s-4 border-s-sanad-emerald'
+                                    : 'bg-orange-50/70 border-s-4 border-s-sanad-gold';
+                            @endphp
+                            <tr class="transition {{ $cbRowClass }}">
+                                <td class="px-4 py-3">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="font-extrabold text-sanad-primary">{{ $cbOrder->recipient_name_encrypted ?: '—' }}</span>
+                                        @if($cbOrder->beneficiary)
+                                            <button type="button" wire:click="openBeneficiaryHistory({{ $cbOrder->beneficiary->id }})"
+                                                    title="{{ $isAr ? 'عرض كافة الحملات والسلال التي استفاد منها' : 'View all campaigns & baskets history' }}"
+                                                    class="px-2 py-0.5 rounded-full bg-sanad-primaryLight text-sanad-primary hover:bg-sanad-primary hover:text-white text-[10px] font-black transition ltr-num">
+                                                📋 {{ $cbOrder->beneficiary->code }} ({{ (int) ($cbOrder->beneficiary->benefits_count ?? 0) }})
+                                            </button>
+                                        @endif
+                                    </div>
+                                    <div class="text-[11px] text-slate-500 ltr-num">{{ $cbOrder->recipient_phone_encrypted ?: '—' }}</div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    @if($cbOrder->batch)
+                                        <a href="{{ route('admin.campaigns.show', $cbOrder->batch) }}"
+                                           class="font-extrabold text-sanad-primary hover:text-sanad-gold hover:underline">
+                                            {{ $cbOrder->batch->title }}
+                                        </a>
+                                        <div class="text-[11px] text-slate-500 font-bold">
+                                            🏢 {{ $cbOrder->batch->organization?->organization_name ?: ($cbOrder->batch->organization?->name ?? '—') }}
+                                        </div>
+                                    @else
+                                        <span class="text-slate-400">—</span>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 text-xs font-bold text-slate-700">
+                                    @foreach($cbOrder->items as $cbi)
+                                        <div>• {{ $cbi->localizedSnapshotName() }} @if($cbi->quantity > 1)(×{{ $cbi->quantity }})@endif</div>
+                                    @endforeach
+                                </td>
+                                <td class="px-4 py-3 text-xs">
+                                    <div class="font-bold text-slate-700">{{ $cbOrder->governorate?->localized('name') ?? '—' }}</div>
+                                    <div class="text-[11px] text-slate-500">{{ $cbOrder->distributor?->name ?? '—' }}</div>
+                                </td>
+                                <td class="px-4 py-3 text-center">
+                                    @if($cbDelivered)
+                                        <span class="px-2.5 py-1 rounded-full bg-sanad-emerald text-white text-xs font-extrabold">✓ {{ $isAr ? 'تم التسليم' : 'Delivered' }}</span>
+                                    @else
+                                        <span class="px-2.5 py-1 rounded-full bg-sanad-gold text-white text-xs font-extrabold">📦 {{ $isAr ? 'بانتظار التسليم' : 'Pending' }}</span>
+                                    @endif
+                                    <div class="text-[10px] text-slate-500 mt-1 ltr-num">
+                                        {{ ($cbOrder->delivered_at ?? $cbOrder->created_at)?->format('Y-m-d') }}
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-end">
+                                    <div class="inline-flex items-center gap-1.5">
+                                        @if($cbOrder->beneficiary)
+                                            <button type="button" wire:click="openBeneficiaryHistory({{ $cbOrder->beneficiary->id }})"
+                                                    class="px-2.5 py-1.5 rounded-xl bg-white border border-sanad-border text-sanad-primary text-xs font-extrabold hover:border-sanad-primary transition">
+                                                📋 {{ $isAr ? 'السجل' : 'History' }}
+                                            </button>
+                                        @endif
+                                        <a href="{{ route('admin.orders.show', $cbOrder) }}"
+                                           class="px-3 py-1.5 rounded-xl bg-sanad-primary text-white text-xs font-extrabold hover:bg-sanad-primaryDark transition">
+                                            👁 {{ $isAr ? 'الطلب' : 'Order' }}
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6" class="px-4 py-10 text-center text-slate-400 text-xs">
+                                    {{ $isAr ? 'لا يوجد مستفيدون من الحملات مطابقون للبحث.' : 'No campaign beneficiaries found.' }}
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            @if($paginatedCampaignBeneficiaries && $paginatedCampaignBeneficiaries->hasPages())
+                <div class="px-5 py-4 border-t border-sanad-border bg-sanad-surface/50">
+                    {{ $paginatedCampaignBeneficiaries->links('vendor.livewire.hadeyati-pagination') }}
                 </div>
             @endif
         </div>
@@ -2690,6 +3213,81 @@
                             class="px-5 py-2.5 rounded-xl bg-sanad-surface border border-sanad-border text-xs font-extrabold text-sanad-slate hover:border-sanad-primary transition">
                         {{ $isAr ? 'إغلاق' : 'Close' }}
                     </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Beneficiary Benefit History Modal (Campaigns & Baskets) --}}
+    @if($historyBeneficiary)
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+             wire:click.self="closeBeneficiaryHistory"
+             role="dialog" aria-modal="true">
+            <div class="bg-white rounded-3xl border border-sanad-border shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-5">
+                <div class="flex items-start justify-between gap-3 border-b border-sanad-border pb-3">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-black text-sanad-primary">
+                            📋 {{ $isAr ? 'سجل الحملات والسلال للمستفيد:' : 'Campaigns & Baskets History:' }} {{ $historyBeneficiary->full_name_encrypted }}
+                        </h3>
+                        <div class="text-xs text-slate-500 font-bold flex flex-wrap items-center gap-3 mt-1">
+                            <span class="ltr-num">{{ $historyBeneficiary->code }}</span>
+                            @if($historyBeneficiary->phone_encrypted)
+                                <span class="ltr-num">📞 {{ $historyBeneficiary->phone_encrypted }}</span>
+                            @endif
+                            <span class="px-2 py-0.5 rounded-full bg-sanad-emeraldLight text-sanad-emerald font-black ltr-num">
+                                {{ $isAr ? 'إجمالي الاستفادات:' : 'Total Benefits:' }} {{ (int) ($historyBeneficiary->benefits_count ?? 0) }}
+                            </span>
+                        </div>
+                    </div>
+                    <button type="button" wire:click="closeBeneficiaryHistory"
+                            class="w-8 h-8 rounded-full bg-sanad-surface text-slate-500 hover:bg-red-50 hover:text-red-600 font-black">
+                        ✕
+                    </button>
+                </div>
+
+                <div class="space-y-2.5">
+                    @forelse($historyOrders as $ho)
+                        @php
+                            $hoDelivered = in_array($ho->delivery_status, ['delivered_otp', 'delivered_exception'], true);
+                        @endphp
+                        <div class="rounded-2xl border p-3.5 flex flex-wrap items-center justify-between gap-3 {{ $hoDelivered ? 'bg-emerald-50/70 border-sanad-emerald/30' : 'bg-orange-50/60 border-sanad-gold/40' }}">
+                            <div class="space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if($ho->batch)
+                                        <a href="{{ route('admin.campaigns.show', $ho->batch) }}"
+                                           class="px-2.5 py-0.5 rounded-full bg-sanad-primary text-white text-[11px] font-extrabold hover:bg-sanad-primaryDark transition">
+                                            🏢 {{ $ho->batch->title }}
+                                        </a>
+                                        <span class="text-[11px] font-bold text-slate-500">
+                                            ({{ $ho->batch->organization?->organization_name ?: ($ho->batch->organization?->name ?? '—') }})
+                                        </span>
+                                    @else
+                                        <span class="px-2.5 py-0.5 rounded-full bg-sanad-goldLight text-sanad-goldDark text-[11px] font-extrabold">
+                                            🎁 {{ $isAr ? 'إهداء فردي / سلة' : 'Individual Gift / Basket' }}
+                                        </span>
+                                    @endif
+                                    <a href="{{ route('admin.orders.show', $ho) }}" class="text-xs font-black text-sanad-primary hover:underline ltr-num">#{{ $ho->order_number }}</a>
+                                </div>
+                                <div class="text-xs font-bold text-slate-700">
+                                    @foreach($ho->items as $hi)
+                                        <span class="inline-block me-2">• {{ $hi->localizedSnapshotName() }} (×{{ $hi->quantity }})</span>
+                                    @endforeach
+                                </div>
+                            </div>
+                            <div class="text-end text-xs">
+                                <span class="px-2.5 py-1 rounded-full font-extrabold {{ $hoDelivered ? 'bg-sanad-emerald text-white' : 'bg-sanad-gold text-white' }}">
+                                    {{ $hoDelivered ? ($isAr ? '✓ تم التسليم' : '✓ Delivered') : ($isAr ? '⏳ قيد التسليم' : '⏳ Pending') }}
+                                </span>
+                                <div class="text-[11px] text-slate-500 mt-1 ltr-num">
+                                    {{ ($ho->delivered_at ?? $ho->created_at)?->format('Y-m-d') }}
+                                </div>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="text-center py-8 text-xs text-slate-400 font-bold">
+                            {{ $isAr ? 'لا توجد حملات أو سلال مسجلة لهذا المستفيد بعد.' : 'No campaigns or baskets recorded for this beneficiary yet.' }}
+                        </div>
+                    @endforelse
                 </div>
             </div>
         </div>

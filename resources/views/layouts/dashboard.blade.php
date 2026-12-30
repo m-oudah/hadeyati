@@ -80,6 +80,7 @@
             $appsHomeHref = route('admin.dashboard');
             $currentAdminSection = match(true) {
                 request()->routeIs('admin.orders.show') => 'orders',
+                request()->routeIs('admin.campaigns.show') => 'campaigns',
                 request()->routeIs('admin.beneficiaries.create') => 'beneficiaries',
                 request()->routeIs('admin.users.*') => 'users',
                 request()->routeIs('admin.*') => (request()->route('section') ?? 'overview'),
@@ -87,9 +88,16 @@
             };
 
             $undeliveredOrdersBadge = \App\Models\Order::query()
+                ->whereNull('organization_batch_id')
                 ->where('payment_status', 'paid')
                 ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
                 ->count();
+            $orgCampaignsBadge = \App\Models\OrganizationBatch::query()
+                ->whereNotIn('status', ['completed', 'draft'])
+                ->count();
+            $incompleteOrdersBadge = \Illuminate\Support\Facades\Schema::hasTable('cart_items')
+                ? \App\Models\CartItem::query()->where('status', \App\Models\CartItem::STATUS_UNPAID)->count()
+                : 0;
             $undeliveredBlindBadge = \App\Models\Order::query()
                 ->where('payment_status', 'paid')
                 ->where('fulfillment_mode', 'blind_pool')
@@ -106,8 +114,21 @@
                     'badge' => $undeliveredOrdersBadge,
                     'href' => route('admin.section', ['section' => 'orders']),
                     'links' => array_values(array_filter([
-                        $user->hasPermission('admin.orders')        ? ['href' => route('admin.section', ['section' => 'orders']),        'active' => in_array($currentAdminSection, ['orders', 'blind-orders'], true), 'icon' => 'orders',   'label' => $isAr ? 'الطلبات' : 'Orders', 'badge' => $undeliveredOrdersBadge] : null,
-                        $user->hasPermission('admin.beneficiaries') ? ['href' => route('admin.section', ['section' => 'beneficiaries']), 'active' => $currentAdminSection === 'beneficiaries', 'icon' => 'families', 'label' => $isAr ? 'الأسر المرشحة' : 'Nominated Families', 'badge' => 0] : null,
+                        $user->hasPermission('admin.orders')        ? ['href' => route('admin.section', ['section' => 'orders']),            'active' => in_array($currentAdminSection, ['orders', 'blind-orders'], true), 'icon' => 'orders',   'label' => $isAr ? 'الطلبات' : 'Orders', 'badge' => $undeliveredOrdersBadge] : null,
+                        $user->hasPermission('admin.orders')        ? ['href' => route('admin.section', ['section' => 'incomplete-orders']), 'active' => $currentAdminSection === 'incomplete-orders', 'icon' => 'cart',     'label' => $isAr ? 'طلبات غير مكتملة' : 'Incomplete Orders', 'badge' => $incompleteOrdersBadge] : null,
+                        $user->hasPermission('admin.beneficiaries') ? ['href' => route('admin.section', ['section' => 'beneficiaries']),     'active' => $currentAdminSection === 'beneficiaries', 'icon' => 'families', 'label' => $isAr ? 'الأسر المرشحة' : 'Nominated Families', 'badge' => 0] : null,
+                    ])),
+                ],
+                'campaigns' => [
+                    'title' => $isAr ? 'حملات المؤسسات' : 'Organization Campaigns',
+                    'desc' => $isAr ? 'مسودات وحملات المؤسسات واعتماد الدفع والتسليم' : 'Org drafts, campaigns, payments & delivery',
+                    'icon' => 'campaigns',
+                    'color' => 'from-[#0F6A5F] to-[#0A4D45]',
+                    'badge' => $orgCampaignsBadge,
+                    'href' => route('admin.section', ['section' => 'campaigns']),
+                    'links' => array_values(array_filter([
+                        $user->hasPermission('admin.orders') ? ['href' => route('admin.section', ['section' => 'campaigns']),              'active' => $currentAdminSection === 'campaigns',              'icon' => 'campaigns', 'label' => $isAr ? 'حملات المؤسسات' : 'Organization Campaigns', 'badge' => $orgCampaignsBadge] : null,
+                        $user->hasPermission('admin.orders') ? ['href' => route('admin.section', ['section' => 'campaign-beneficiaries']), 'active' => $currentAdminSection === 'campaign-beneficiaries', 'icon' => 'families',  'label' => $isAr ? 'المستفيدين' : 'Beneficiaries',              'badge' => 0] : null,
                     ])),
                 ],
                 'catalog' => [
@@ -132,9 +153,12 @@
                     'badge' => $newTicketsBadge,
                     'href' => route('admin.section', ['section' => 'users']),
                     'links' => array_values(array_filter([
-                        $user->hasPermission('admin.users')    ? ['href' => route('admin.section', ['section' => 'users']),    'active' => $currentAdminSection === 'users',    'icon' => 'users',    'label' => $isAr ? 'حسابات وصلاحيات المستخدمين' : 'Users & Permissions', 'badge' => 0] : null,
-                        $user->hasPermission('admin.contacts') ? ['href' => route('admin.section', ['section' => 'contacts']), 'active' => $currentAdminSection === 'contacts', 'icon' => 'messages', 'label' => $isAr ? 'رسائل التواصل' : 'Contact Messages', 'badge' => $newTicketsBadge] : null,
+                        $user->hasPermission('admin.users')    ? ['href' => route('admin.section', ['section' => 'users']),    'active' => $currentAdminSection === 'users' && !$isProfilePage,    'icon' => 'users',    'label' => $isAr ? 'حسابات وصلاحيات المستخدمين' : 'Users & Permissions', 'badge' => 0] : null,
+                        $user->hasPermission('admin.contacts') ? ['href' => route('admin.section', ['section' => 'contacts']), 'active' => $currentAdminSection === 'contacts' && !$isProfilePage, 'icon' => 'messages', 'label' => $isAr ? 'رسائل التواصل' : 'Contact Messages', 'badge' => $newTicketsBadge] : null,
                     ])),
+                    'bottom_links' => [
+                        ['href' => route('profile.edit'), 'active' => $isProfilePage, 'icon' => 'profile', 'label' => $isAr ? 'الملف الشخصي' : 'My Profile', 'badge' => 0],
+                    ],
                 ],
                 'system' => [
                     'title' => $isAr ? 'النظام والرقابة' : 'System & Governance',
@@ -151,8 +175,9 @@
                 ],
             ];
 
-            $activeModuleKey = match($currentAdminSection) {
-                'orders', 'blind-orders', 'beneficiaries' => 'orders',
+            $activeModuleKey = $isProfilePage ? 'users' : match($currentAdminSection) {
+                'orders', 'incomplete-orders', 'blind-orders', 'beneficiaries' => 'orders',
+                'campaigns', 'campaign-beneficiaries' => 'campaigns',
                 'baskets', 'catalog', 'categories', 'pricing' => 'catalog',
                 'users', 'contacts' => 'users',
                 'sms-settings', 'activity-logs', 'backups' => 'system',
@@ -190,6 +215,7 @@
             $isOdooLauncher = false;
 
             $pendingDistOrdersBadge = \App\Models\Order::query()
+                ->whereNull('organization_batch_id')
                 ->where('payment_status', 'paid')
                 ->where('distributor_id', $user->id)
                 ->where('delivery_status', 'out_for_delivery')
@@ -201,17 +227,28 @@
                 })
                 ->count();
 
+            $pendingDistCampaignsBadge = \App\Models\OrganizationBatch::query()
+                ->where('status', '!=', 'draft')
+                ->where('payment_status', 'paid')
+                ->whereHas('orders', function ($q) use ($user) {
+                    $q->where('distributor_id', $user->id)
+                        ->where('payment_status', 'paid')
+                        ->whereIn('delivery_status', ['assigned', 'out_for_delivery']);
+                })
+                ->count();
+
             $odooModules = [
                 'deliveries' => [
                     'title' => $isAr ? 'الطلبات' : 'Orders',
-                    'desc' => $isAr ? 'استقبال الطلبات الجديدة وتأكيد التسليم وإرسال رسائل التذكير' : 'Receive orders, verify OTP handover & send SMS reminders',
+                    'desc' => $isAr ? 'استقبال الطلبات الجديدة وحملات المؤسسات وتأكيد التسليم وإرسال رسائل التذكير' : 'Receive orders, org campaigns, verify OTP handover & send SMS reminders',
                     'icon' => 'orders',
                     'color' => 'from-[#0F6A5F] to-[#0A4D45]',
-                    'badge' => $pendingDistOrdersBadge,
+                    'badge' => $pendingDistOrdersBadge + $pendingDistCampaignsBadge,
                     'href' => route('distributor.portal'),
                     'links' => [
-                        ['href' => route('distributor.portal'), 'active' => request()->routeIs('distributor.portal'), 'icon' => 'orders', 'label' => $isAr ? 'الطلبات' : 'Orders', 'badge' => $pendingDistOrdersBadge],
-                        ['href' => route('distributor.sms'), 'active' => request()->routeIs('distributor.sms'), 'icon' => 'messages', 'label' => $isAr ? 'إرسال رسائل SMS' : 'Send SMS Reminders', 'badge' => 0],
+                        ['href' => route('distributor.portal'),    'active' => request()->routeIs('distributor.portal'),     'icon' => 'orders',    'label' => $isAr ? 'الطلبات' : 'Orders', 'badge' => $pendingDistOrdersBadge],
+                        ['href' => route('distributor.campaigns'), 'active' => request()->routeIs('distributor.campaigns*'), 'icon' => 'campaigns', 'label' => $isAr ? 'حملات' : 'Campaigns', 'badge' => $pendingDistCampaignsBadge],
+                        ['href' => route('distributor.sms'),       'active' => request()->routeIs('distributor.sms'),        'icon' => 'messages',  'label' => $isAr ? 'إرسال رسائل SMS' : 'Send SMS Reminders', 'badge' => 0],
                     ],
                 ],
             ];

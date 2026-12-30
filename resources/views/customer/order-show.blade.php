@@ -52,18 +52,12 @@
                class="px-4 py-2 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
                 ⬇ {{ $isAr ? 'تحميل الوصل' : 'Download Receipt' }}
             </a>
-            <a href="{{ route('customer.dashboard', ['tab' => 'orders']) }}"
+            <a href="{{ route('customer.orders') }}"
                class="px-4 py-2 rounded-xl border border-sanad-border bg-sanad-surface text-xs font-extrabold text-sanad-slate hover:border-sanad-primary transition">
-                {{ $isAr ? '← العودة لسجل مشترياتي' : '← Back to My Purchases' }}
+                {{ $isAr ? '← العودة لطلباتي' : '← Back to My Orders' }}
             </a>
         </div>
     </nav>
-
-    @if(session('status'))
-        <div class="rounded-2xl bg-sanad-emeraldLight border border-sanad-emerald/35 text-sanad-emeraldDark px-5 py-3.5 text-sm font-bold shadow-sm">
-            ✓ {{ session('status') }}
-        </div>
-    @endif
 
     @if(session('error'))
         <div class="rounded-2xl bg-red-50 border border-red-200 text-red-700 px-5 py-3.5 text-sm font-bold shadow-sm">
@@ -209,7 +203,7 @@
             <div class="font-black text-sanad-primary text-sm border-b border-sanad-border pb-2.5">
                 💳 {{ $isAr ? 'بيانات الدفع والمانح' : 'Payment & Donor Info' }}
             </div>
-            <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'طريقة الدفع' : 'Payment Gateway' }}</span><span class="font-bold">{{ $order->payment_gateway === 'jawwal_pay' ? ($isAr ? 'جوال بي (Jawwal Pay)' : 'Jawwal Pay') : ($isAr ? 'البطاقة البنكية (Stripe)' : 'Bank Card (Stripe)') }}</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'طريقة الدفع' : 'Payment Gateway' }}</span><span class="font-bold">{{ $order->payment_gateway === 'jawwal_pay' ? ($isAr ? 'جوال بي (Jawwal Pay)' : 'Jawwal Pay') : ($order->payment_gateway === 'wallet' ? ($isAr ? 'الرصيد المتاح (المحفظة)' : 'Account Balance (Wallet)') : ($isAr ? 'البطاقة البنكية (Stripe)' : 'Bank Card (Stripe)')) }}</span></div>
             <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'المرجع المالي' : 'Payment Ref' }}</span><span class="font-bold ltr-num">{{ $order->payment_reference ?? '—' }}</span></div>
             <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'اسم المانح' : 'Donor Name' }}</span><span class="font-bold">{{ $order->donor_name ?? '—' }}</span></div>
             <div class="flex justify-between gap-2"><span class="text-slate-500">{{ $isAr ? 'البريد الإلكتروني' : 'Email' }}</span><span class="font-bold ltr-num">{{ $order->donor_email ?? '—' }}</span></div>
@@ -253,23 +247,83 @@
         </div>
     @endif
 
-    <!-- Cancel Order Section (Available ONLY before Stage 2 / Preparation) -->
+    <!-- Cancel Order Section (Available ONLY before Stage 2 / Preparation) with Custom Confirmation Modal -->
     @if($canCancel)
-        <div class="bg-white rounded-2xl border border-red-200 p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
-            <div>
-                <div class="text-sm font-black text-red-700">{{ $isAr ? 'إلغاء الطلب' : 'Cancel Order' }}</div>
-                <p class="text-xs text-slate-500 mt-0.5">
-                    {{ $isAr ? 'يمكنك إلغاء الطلب الآن طالما لم ينتقل بعد إلى المرحلة الثانية (تم التجهيز).' : 'You may cancel this order while it has not yet entered Stage 2 (Preparation).' }}
-                </p>
-            </div>
-            <form method="POST" action="{{ route('customer.orders.cancel', $order) }}"
-                  onsubmit="return confirm('{{ $isAr ? 'هل أنت متأكد من رغبتك في إلغاء هذا الطلب؟' : 'Are you sure you want to cancel this order?' }}');">
-                @csrf
-                <button type="submit"
+        <div x-data="{ showCancelModal: false }">
+            <div class="bg-white rounded-2xl border border-red-200 p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+                <div>
+                    <div class="text-sm font-black text-red-700">{{ $isAr ? 'إلغاء الطلب' : 'Cancel Order' }}</div>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        {{ $isAr ? 'يمكنك إلغاء الطلب الآن طالما لم ينتقل بعد إلى المرحلة الثانية (تم التجهيز)، وسيُعاد المبلغ تلقائياً إلى رصيد حسابك.' : 'You may cancel this order before Stage 2 (Preparation) and the amount will be credited back to your balance.' }}
+                    </p>
+                </div>
+                <button type="button"
+                        @click="showCancelModal = true"
                         class="px-6 py-2.5 rounded-xl bg-red-600 text-white text-xs sm:text-sm font-extrabold hover:bg-red-700 transition shadow-sm">
                     ✕ {{ $isAr ? 'إلغاء الطلب' : 'Cancel Order' }}
                 </button>
-            </form>
+            </div>
+
+            <!-- Custom Styled Cancel Confirmation Popup Modal -->
+            <div x-show="showCancelModal"
+                 x-cloak
+                 x-transition:enter="transition ease-out duration-200"
+                 x-transition:enter-start="opacity-0"
+                 x-transition:enter-end="opacity-100"
+                 x-transition:leave="transition ease-in duration-150"
+                 x-transition:leave-start="opacity-100"
+                 x-transition:leave-end="opacity-0"
+                 @keydown.escape.window="showCancelModal = false"
+                 @click.self="showCancelModal = false"
+                 class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+                 role="dialog" aria-modal="true">
+                <div x-show="showCancelModal"
+                     x-transition:enter="transition ease-out duration-250"
+                     x-transition:enter-start="opacity-0 scale-95 translate-y-4"
+                     x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                     x-transition:leave="transition ease-in duration-150"
+                     x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                     x-transition:leave-end="opacity-0 scale-95 translate-y-2"
+                     class="bg-white rounded-3xl border border-red-200 shadow-2xl max-w-md w-full p-6 space-y-5">
+                    <div class="flex items-start gap-3.5">
+                        <div class="w-12 h-12 rounded-2xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="text-base sm:text-lg font-black text-red-700">
+                                {{ $isAr ? 'تأكيد إلغاء الطلب' : 'Confirm Order Cancellation' }}
+                            </h3>
+                            <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                                {{ $isAr ? 'هل أنت متأكد من رغبتك في إلغاء الطلب رقم' : 'Are you sure you want to cancel order' }}
+                                <strong class="text-sanad-primary ltr-num">#{{ $order->order_number }}</strong>{{ $isAr ? '؟' : '?' }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="rounded-2xl bg-sanad-emeraldLight/70 border border-sanad-emerald/30 px-4 py-3 text-xs font-bold text-sanad-emeraldDark">
+                        💰 {{ $isAr
+                            ? 'ملاحظة: سيتم إعادة قيمة الطلب المدفوعة تلقائياً إلى رصيد حسابك المتاح لتتمكن من الشراء به مجدداً في أي وقت.'
+                            : 'Note: The paid amount will be automatically credited back to your available account balance.' }}
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-sanad-border">
+                        <button type="button"
+                                @click="showCancelModal = false"
+                                class="px-5 py-2.5 rounded-xl border border-sanad-border bg-sanad-surface text-xs sm:text-sm font-extrabold text-slate-600 hover:border-sanad-primary hover:text-sanad-primary transition">
+                            {{ $isAr ? 'تراجع' : 'Keep Order' }}
+                        </button>
+                        <form method="POST" action="{{ route('customer.orders.cancel', $order) }}">
+                            @csrf
+                            <button type="submit"
+                                    class="px-5 py-2.5 rounded-xl bg-red-600 text-white text-xs sm:text-sm font-extrabold hover:bg-red-700 transition shadow-sm">
+                                ✕ {{ $isAr ? 'نعم، تأكيد إلغاء الطلب' : 'Yes, Cancel Order' }}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
         </div>
     @elseif(!$isDelivered && !$isCancelled)
         <div class="rounded-2xl bg-slate-50 border border-sanad-border px-5 py-4 text-xs text-slate-500 font-semibold">

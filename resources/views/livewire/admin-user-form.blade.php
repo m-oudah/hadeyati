@@ -13,7 +13,7 @@
         ],
         'distributor' => [
             'title' => $isAr ? 'موزع / متجر معتمد' : 'Partner Store / Distributor',
-            'desc' => $isAr ? 'بوابة الموزع لتسليم الطلبات والتحقق عبر Blind OTP' : 'Store portal for Blind OTP handover tasks',
+            'desc' => $isAr ? 'بوابة الموزع لتسليم الطلبات والتحقق عبر توثيق رمز استلام عبر الـ SMS (SMS Code)' : 'Store portal for SMS Code handover tasks',
             'icon' => '🏪',
         ],
         'customer' => [
@@ -24,7 +24,7 @@
     ];
 @endphp
 
-<div class="max-w-5xl mx-auto space-y-6">
+<div class="w-full space-y-6">
     <!-- Top Breadcrumb -->
     <nav aria-label="Breadcrumb" class="bg-white rounded-2xl border border-sanad-border px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
         <ol class="flex items-center gap-2 text-xs sm:text-sm font-bold">

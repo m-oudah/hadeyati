@@ -846,8 +846,44 @@
                                             </span>
                                         </div>
                                     </label>
+
+                                    @if(auth()->check() && ($walletBalanceUsd ?? 0) > 0)
+                                        @php
+                                            $walletCoversTotal = ($walletBalanceUsd + 0.01) >= $totalUsd;
+                                        @endphp
+                                        <!-- Customer Available Wallet Balance -->
+                                        <label class="sm:col-span-2 cursor-pointer rounded-2xl p-5 border-2 transition duration-200 {{ $paymentGateway === 'wallet' ? 'border-sanad-gold bg-sanad-goldLight shadow-md' : 'border-sanad-border bg-sanad-surface/50 hover:border-sanad-gold/60' }} {{ !$walletCoversTotal ? 'opacity-75' : '' }}">
+                                            <input type="radio" wire:model.live="paymentGateway" value="wallet" class="sr-only" @disabled(!$walletCoversTotal)>
+                                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                                <div>
+                                                    <div class="flex flex-wrap items-center gap-2">
+                                                        <span class="font-black text-base text-sanad-primary">
+                                                            💰 {{ app()->getLocale() === 'ar' ? 'الدفع من رصيد حسابك المتاح' : 'Pay with Your Account Balance' }}
+                                                        </span>
+                                                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black ltr-num {{ $walletCoversTotal ? 'bg-sanad-emerald text-white' : 'bg-red-100 text-red-700' }}">
+                                                            {{ $currencyService->format($walletBalanceUsd, $currency) }}
+                                                        </span>
+                                                    </div>
+                                                    <p class="text-xs text-slate-600 mt-1">
+                                                        @if($walletCoversTotal)
+                                                            {{ app()->getLocale() === 'ar' ? 'رصيدك يغطي كامل قيمة الطلب — يمكنك إتمام الشراء فوراً بدون بطاقة أو تحويل.' : 'Your balance covers the full order total — pay instantly in one click.' }}
+                                                        @else
+                                                            {{ app()->getLocale() === 'ar' ? 'الرصيد الحالي أقل من إجمالي الطلب؛ يرجى اختيار البطاقة البنكية أو جوال بي.' : 'Your current balance is less than the order total.' }}
+                                                        @endif
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </label>
+                                    @endif
                                 </div>
                             </div>
+
+                            @if($paymentGateway === 'wallet')
+                                <div class="rounded-2xl bg-sanad-goldLight/60 border border-sanad-gold/45 p-4 text-xs sm:text-sm font-bold text-sanad-primary flex items-center justify-between gap-3">
+                                    <span>✓ {{ app()->getLocale() === 'ar' ? 'سيتم خصم إجمالي الطلب مباشرة من رصيد حسابك المتاح عند الضغط على «تأكيد الدفع من الرصيد».' : 'The order total will be deducted directly from your account balance.' }}</span>
+                                    <span class="font-black text-sanad-emerald ltr-num shrink-0">{{ $currencyService->format($totalUsd, $currency) }}</span>
+                                </div>
+                            @endif
 
                             {{-- ==================== STRIPE BANK CARD PAYMENT INTERFACE ==================== --}}
                             @if($paymentGateway === 'stripe')
@@ -1026,6 +1062,8 @@
                                         {{ app()->getLocale() === 'ar' ? 'التحقق من OTP وتأكيد الدفع' : 'Verify OTP & Confirm Payment' }}
                                     @elseif($paymentGateway === 'stripe')
                                         {{ app()->getLocale() === 'ar' ? 'تأكيد الدفع بالبطاقة (Stripe)' : 'Confirm Card Payment (Stripe)' }}
+                                    @elseif($paymentGateway === 'wallet')
+                                        💰 {{ app()->getLocale() === 'ar' ? 'تأكيد الدفع من الرصيد المتاح' : 'Confirm Payment with Balance' }}
                                     @else
                                         {{ app()->getLocale() === 'ar' ? 'تأكيد الدفع' : 'Confirm Payment' }}
                                     @endif

@@ -306,7 +306,7 @@
                         <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
                             <div class="md:col-span-8">
                                 <label class="block text-xs font-extrabold text-slate-600 mb-1.5">
-                                    {{ $isAr ? 'اختر ملف Excel (.xlsx أو .csv) — الأعمدة: الاسم، الجوال، المحافظة' : 'Select Excel (.xlsx / .csv) — Name, Phone, Governorate' }}
+                                    {{ $isAr ? 'اختر أي ملف Excel (.xlsx أو .csv) — ستتمكن من تحديد وربط الأعمدة في الخطوة التالية' : 'Select any Excel (.xlsx / .csv) file — you can map its columns next' }}
                                 </label>
                                 <input type="file" wire:model="excelFile" accept=".xlsx,.csv,.txt"
                                        class="w-full rounded-xl border border-sanad-border bg-white px-3.5 py-2.5 text-xs">
@@ -315,14 +315,141 @@
                             <div class="md:col-span-4 flex items-center gap-2">
                                 <button type="button" wire:click="analyzeUploadedFile" wire:loading.attr="disabled"
                                         class="flex-1 py-2.5 rounded-xl bg-sanad-primary text-white text-xs font-extrabold hover:bg-sanad-primaryDark transition">
-                                    <span wire:loading.remove wire:target="analyzeUploadedFile">{{ $isAr ? 'تحليل ومطابقة الأسماء' : 'Analyze & Match' }}</span>
-                                    <span wire:loading wire:target="analyzeUploadedFile">{{ $isAr ? 'جاري المطابقة...' : 'Matching...' }}</span>
+                                    <span wire:loading.remove wire:target="analyzeUploadedFile">{{ $isAr ? 'قراءة أعمدة الملف ←' : 'Read File Columns →' }}</span>
+                                    <span wire:loading wire:target="analyzeUploadedFile">{{ $isAr ? 'جاري قراءة الملف...' : 'Reading file...' }}</span>
                                 </button>
                                 <a href="{{ route('organization.template') }}" class="px-3 py-2.5 rounded-xl border border-sanad-border bg-white text-xs font-bold text-sanad-primary hover:bg-sanad-surface">
                                     ⬇ {{ $isAr ? 'نموذج' : 'Sample' }}
                                 </a>
                             </div>
                         </div>
+
+                    @elseif($excelStage === 2)
+                        <!-- Adaptive Column Mapping Stage -->
+                        <div class="space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-3.5 border border-sanad-border">
+                                <div>
+                                    <div class="text-xs sm:text-sm font-black text-sanad-primary">
+                                        🔀 {{ $isAr ? 'مطابقة أعمدة الملف المرفوع مع حقول المستفيدين' : 'Map Uploaded Columns to Beneficiary Fields' }}
+                                    </div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">
+                                        {{ $isAr ? 'اختر العمود المقابل لكل حقل من أعمدة ملف Excel الذي قمت برفعه (تم التعرّف التلقائي المبدئي ويمكنك التعديل).' : 'Match each field to the corresponding column in your Excel file.' }}
+                                    </div>
+                                </div>
+                                <label class="inline-flex items-center gap-2 text-xs font-extrabold text-sanad-primary cursor-pointer bg-sanad-surface px-3 py-1.5 rounded-xl border border-sanad-border">
+                                    <input type="checkbox" wire:model.live="excelHasHeaderRow" class="rounded border-slate-300 text-sanad-primary focus:ring-sanad-primary">
+                                    <span>{{ $isAr ? 'الصف الأول يحتوي على عناوين الأعمدة' : 'First row contains column headers' }}</span>
+                                </label>
+                            </div>
+
+                            <!-- Column Mapping Selectors -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-white rounded-2xl p-4 border border-sanad-border">
+                                <div>
+                                    <label class="block text-[11px] font-extrabold text-sanad-primary mb-1">
+                                        {{ $isAr ? 'اسم المستفيد *' : 'Recipient Name *' }}
+                                    </label>
+                                    <select wire:model="mapNameCol" class="w-full rounded-xl border border-sanad-primary/40 bg-sanad-surface px-3 py-2 text-xs font-bold focus:border-sanad-primary focus:outline-none">
+                                        <option value="">{{ $isAr ? '— اختر العمود —' : '— Select Column —' }}</option>
+                                        @foreach($excelHeaders as $colIdx => $colLabel)
+                                            <option value="{{ $colIdx }}">{{ $colLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[11px] font-extrabold text-sanad-primary mb-1">
+                                        {{ $isAr ? 'رقم الجوال *' : 'Mobile Number *' }}
+                                    </label>
+                                    <select wire:model="mapPhoneCol" class="w-full rounded-xl border border-sanad-primary/40 bg-sanad-surface px-3 py-2 text-xs font-bold focus:border-sanad-primary focus:outline-none">
+                                        <option value="">{{ $isAr ? '— اختر العمود —' : '— Select Column —' }}</option>
+                                        @foreach($excelHeaders as $colIdx => $colLabel)
+                                            <option value="{{ $colIdx }}">{{ $colLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                                        {{ $isAr ? 'رقم الهوية (اختياري)' : 'National ID (Optional)' }}
+                                    </label>
+                                    <select wire:model="mapNationalIdCol" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2 text-xs font-semibold focus:border-sanad-primary focus:outline-none">
+                                        <option value="">{{ $isAr ? '— غير موجود —' : '— Not Mapped —' }}</option>
+                                        @foreach($excelHeaders as $colIdx => $colLabel)
+                                            <option value="{{ $colIdx }}">{{ $colLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                                        {{ $isAr ? 'المحافظة (اختياري)' : 'Governorate (Optional)' }}
+                                    </label>
+                                    <select wire:model="mapGovernorateCol" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2 text-xs font-semibold focus:border-sanad-primary focus:outline-none">
+                                        <option value="">{{ $isAr ? '— استخدام المحافظة المختارة —' : '— Default Gov —' }}</option>
+                                        @foreach($excelHeaders as $colIdx => $colLabel)
+                                            <option value="{{ $colIdx }}">{{ $colLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                                        {{ $isAr ? 'العنوان (اختياري)' : 'Address (Optional)' }}
+                                    </label>
+                                    <select wire:model="mapAddressCol" class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3 py-2 text-xs font-semibold focus:border-sanad-primary focus:outline-none">
+                                        <option value="">{{ $isAr ? '— غير موجود —' : '— Not Mapped —' }}</option>
+                                        @foreach($excelHeaders as $colIdx => $colLabel)
+                                            <option value="{{ $colIdx }}">{{ $colLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Live Preview of First 3 Data Rows -->
+                            @php
+                                $previewRows = $excelHasHeaderRow ? array_slice($excelRawRows, 1, 3) : array_slice($excelRawRows, 0, 3);
+                            @endphp
+                            @if(!empty($previewRows))
+                                <div class="rounded-xl border border-sanad-border bg-white overflow-hidden">
+                                    <div class="px-3.5 py-2 bg-sanad-surface border-b border-sanad-border text-[11px] font-extrabold text-slate-500">
+                                        👁 {{ $isAr ? 'معاينة أول 3 صفوف من الملف المرفوع:' : 'Preview of first 3 rows from your file:' }}
+                                    </div>
+                                    <div class="overflow-x-auto">
+                                        <table class="w-full text-[11px]">
+                                            <thead class="bg-sanad-surface/60 text-slate-500 border-b border-sanad-border">
+                                                <tr>
+                                                    @foreach($excelHeaders as $colLabel)
+                                                        <th class="px-3 py-2 text-start font-extrabold whitespace-nowrap">{{ $colLabel }}</th>
+                                                    @endforeach
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-sanad-border/70">
+                                                @foreach($previewRows as $pRow)
+                                                    <tr>
+                                                        @foreach($pRow as $cell)
+                                                            <td class="px-3 py-2 text-slate-700 whitespace-nowrap">{{ $cell !== '' ? $cell : '—' }}</td>
+                                                        @endforeach
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            @endif
+
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <button type="button" wire:click="$set('excelStage', 1)"
+                                        class="px-4 py-2 rounded-xl border border-sanad-border bg-white text-xs font-bold text-slate-600 hover:border-sanad-primary transition">
+                                    → {{ $isAr ? 'تغيير الملف' : 'Change File' }}
+                                </button>
+                                <button type="button" wire:click="applyColumnMappingAndCompare" wire:loading.attr="disabled"
+                                        class="px-6 py-2.5 rounded-xl bg-sanad-primary text-white text-xs font-extrabold hover:bg-sanad-primaryDark transition shadow-sm">
+                                    <span wire:loading.remove wire:target="applyColumnMappingAndCompare">✓ {{ $isAr ? 'تطبيق اختيار الأعمدة ومطابقة الأسماء' : 'Apply Mapping & Match Rows' }}</span>
+                                    <span wire:loading wire:target="applyColumnMappingAndCompare">{{ $isAr ? 'جاري المطابقة...' : 'Matching...' }}</span>
+                                </button>
+                            </div>
+                        </div>
+
                     @else
                         <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl p-3 border border-sanad-border">
                             <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
@@ -359,10 +486,13 @@
                                                 default => 'bg-red-50 text-red-600',
                                             };
                                         @endphp
-                                        <tr class="{{ $isBlocked ? 'opacity-60 bg-red-50/30' : '' }}">
+                                        <tr class="transition {{ $isBlocked ? 'opacity-60 bg-red-50/30' : 'cursor-pointer select-none hover:bg-sanad-surface/60' }}"
+                                            @if(!$isBlocked)
+                                                onclick="if (event.target.tagName !== 'INPUT') { const cb = this.querySelector('input[type=checkbox]'); if (cb) cb.click(); }"
+                                            @endif>
                                             <td class="px-3 py-2 text-center">
                                                 @if(!$isBlocked)
-                                                    <input type="checkbox" wire:model="wizardSelectedIndices" value="{{ $idx }}" class="rounded border-sanad-border text-sanad-emerald">
+                                                    <input type="checkbox" wire:model.live="wizardSelectedIndices" value="{{ $idx }}" class="rounded border-sanad-border text-sanad-emerald cursor-pointer">
                                                 @else
                                                     <span class="text-red-500 font-bold">✕</span>
                                                 @endif
@@ -377,8 +507,11 @@
                             </table>
                         </div>
 
-                        <div class="flex items-center justify-between">
-                            <button type="button" wire:click="$set('excelStage', 1)" class="px-4 py-2 rounded-xl border border-sanad-border bg-white text-xs font-bold">{{ $isAr ? 'رفع ملف آخر' : 'Upload Another' }}</button>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <button type="button" wire:click="$set('excelStage', 2)" class="px-4 py-2 rounded-xl border border-sanad-border bg-white text-xs font-bold text-sanad-primary hover:bg-sanad-surface">{{ $isAr ? '← تعديل اختيار الأعمدة' : '← Adjust Columns' }}</button>
+                                <button type="button" wire:click="$set('excelStage', 1)" class="px-4 py-2 rounded-xl border border-sanad-border bg-white text-xs font-bold text-slate-600">{{ $isAr ? 'رفع ملف آخر' : 'Upload Another' }}</button>
+                            </div>
                             <button type="button" wire:click="mergeWizardSelection" class="px-5 py-2 rounded-xl bg-sanad-emerald text-white text-xs font-extrabold">
                                 ✓ {{ $isAr ? 'دمج الأسماء المختارة في الحملة' : 'Merge Selected' }} ({{ count($wizardSelectedIndices) }})
                             </button>
@@ -423,7 +556,8 @@
                         <tbody class="divide-y divide-sanad-border">
                             @forelse($filteredPool as $row)
                                 @php $isChecked = in_array($row['key'], $selectedKeys, true); @endphp
-                                <tr class="transition {{ $isChecked ? 'bg-sanad-emeraldLight/40' : 'hover:bg-sanad-surface/60' }}">
+                                <tr class="transition cursor-pointer select-none {{ $isChecked ? 'bg-sanad-emeraldLight/40' : 'hover:bg-sanad-surface/60' }}"
+                                    onclick="if (event.target.tagName !== 'INPUT') { const cb = this.querySelector('input[type=checkbox]'); if (cb) cb.click(); }">
                                     <td class="px-4 py-2.5 text-center">
                                         <input type="checkbox" wire:model.live="selectedKeys" value="{{ $row['key'] }}"
                                                class="w-4 h-4 rounded border-sanad-border text-sanad-emerald focus:ring-sanad-emerald cursor-pointer">
@@ -479,53 +613,70 @@
                 </p>
             </div>
 
-            <!-- Delivery via Field Distributor -->
-            <div class="rounded-2xl border border-sanad-primary/25 bg-sanad-primaryLight/35 p-5 space-y-4">
-                <div class="flex items-center gap-2 text-sm font-black text-sanad-primary">
-                    <span>🏪</span>
-                    <span>{{ $isAr ? 'التسليم عبر موزع ميداني / متجر معتمد' : 'Handover via Field Distributor / Partner Store' }}</span>
-                </div>
-                <div>
-                    <label class="block text-xs font-extrabold text-slate-600 mb-1.5">{{ $isAr ? 'اختر الموزع الميداني المسؤول عن التسليم *' : 'Select Field Distributor *' }}</label>
-                    <select wire:model="distributorId"
-                            class="w-full rounded-xl border border-sanad-border bg-white px-4 py-3 text-sm font-bold text-sanad-primary focus:border-sanad-primary focus:outline-none">
-                        <option value="">{{ $isAr ? '— اختر الموزع الميداني / المتجر المعتمد —' : '— Select Field Distributor —' }}</option>
-                        @foreach($distributors as $dist)
-                            <option value="{{ $dist->id }}">
-                                {{ $dist->name }}@if($dist->organization_name) ({{ $dist->organization_name }})@endif
-                            </option>
-                        @endforeach
-                    </select>
-                    @error('distributorId') <p class="text-xs text-red-600 font-bold mt-1">{{ $message }}</p> @enderror
-                </div>
-            </div>
-
-            <!-- SMS Notification Option -->
-            <div class="rounded-2xl border border-sanad-border bg-sanad-surface p-5 space-y-4">
-                <label class="flex items-start justify-between gap-4 {{ $hasSmsPermission ? 'cursor-pointer' : 'opacity-65 cursor-not-allowed' }}">
-                    <div>
-                        <div class="text-sm font-black text-sanad-primary">
-                            💬 {{ $isAr ? 'إرسال رسائل SMS تلقائية للمستفيدين' : 'Send Automatic SMS to Beneficiaries' }}
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+                <!-- Right Box (RTL): Delivery via Field Distributor -->
+                <div class="rounded-2xl border border-sanad-primary/25 bg-sanad-primaryLight/35 p-5 space-y-4 flex flex-col justify-between">
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-2 text-sm font-black text-sanad-primary">
+                            <span>🏪</span>
+                            <span>{{ $isAr ? 'التسليم عبر موزع ميداني / متجر معتمد' : 'Handover via Field Distributor / Partner Store' }}</span>
                         </div>
-                        <p class="text-xs text-slate-500 mt-0.5">
-                            @if($hasSmsPermission)
-                                {{ $isAr ? 'إشعار كل أسرة مستفيدة عبر رسالة نصية SMS بتفاصيل استلام طرد الحملة.' : 'Notify each selected beneficiary via SMS with pickup/handover info.' }}
-                            @else
-                                {{ $isAr ? 'خدمة رسائل SMS غير مفعّلة لصلاحيات حساب المؤسسة حالياً (تُفعّل من إدارة المنصة).' : 'SMS service permission is not enabled for this organization account.' }}
-                            @endif
-                        </p>
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-600 mb-1.5">{{ $isAr ? 'اختر الموزع الميداني المسؤول عن التسليم *' : 'Select Field Distributor *' }}</label>
+                            <select wire:model.live="distributorId"
+                                    class="w-full rounded-xl border border-sanad-border bg-white px-4 py-3 text-sm font-bold text-sanad-primary focus:border-sanad-primary focus:outline-none">
+                                <option value="">{{ $isAr ? '— اختر الموزع الميداني / المتجر المعتمد —' : '— Select Field Distributor —' }}</option>
+                                @foreach($distributors as $dist)
+                                    <option value="{{ $dist->id }}">
+                                        {{ $dist->name }}@if($dist->organization_name) ({{ $dist->organization_name }})@endif
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('distributorId') <p class="text-xs text-red-600 font-bold mt-1">{{ $message }}</p> @enderror
+                        </div>
                     </div>
-                    <input type="checkbox" wire:model.live="sendSms" @disabled(!$hasSmsPermission)
-                           class="mt-1 w-5 h-5 rounded border-slate-300 text-sanad-emerald focus:ring-sanad-emerald shrink-0">
-                </label>
+                </div>
 
-                @if($hasSmsPermission && $sendSms)
-                    <div>
-                        <label class="block text-xs font-extrabold text-slate-600 mb-1.5">{{ $isAr ? 'نص رسالة SMS المرسلة للمستفيدين' : 'SMS Message Body' }}</label>
-                        <textarea wire:model="smsMessage" rows="2"
-                                  class="w-full rounded-xl border border-sanad-border bg-white px-4 py-2.5 text-xs sm:text-sm font-medium focus:border-sanad-primary focus:outline-none"></textarea>
+                <!-- Left Box (RTL): SMS Notification Option (Distinct Darker Card + Toggle Switch + Inactive State) -->
+                @php $smsActive = $hasSmsPermission && $sendSms; @endphp
+                <div class="rounded-2xl border p-5 space-y-4 transition-all duration-300 {{ $smsActive ? 'bg-gradient-to-br from-[#083D37] to-[#0F6A5F] border-[#083D37] text-white shadow-md' : 'bg-slate-100 border-slate-200 text-slate-500 opacity-75' }}">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <div class="flex items-center gap-2 text-sm font-black {{ $smsActive ? 'text-white' : 'text-slate-500' }}">
+                                <span>💬</span>
+                                <span>{{ $isAr ? 'إرسال رسائل SMS تلقائية للمستفيدين' : 'Send Automatic SMS to Beneficiaries' }}</span>
+                            </div>
+                            <p class="text-xs mt-1 leading-relaxed {{ $smsActive ? 'text-white/80' : 'text-slate-400' }}">
+                                @if($hasSmsPermission)
+                                    {{ $smsActive
+                                        ? ($isAr ? 'مفعّل — سيتم إشعار كل أسرة مستفيدة عبر رسالة نصية SMS بتفاصيل استلام الطرد.' : 'Enabled — each beneficiary will receive an SMS with pickup details.')
+                                        : ($isAr ? 'معطّل — لن يتم إرسال رسائل SMS تلقائية لهذه الحملة.' : 'Disabled — no automatic SMS will be sent for this campaign.') }}
+                                @else
+                                    {{ $isAr ? 'خدمة رسائل SMS غير مفعّلة لصلاحيات حساب المؤسسة حالياً (تُفعّل من إدارة المنصة).' : 'SMS service permission is not enabled for this organization account.' }}
+                                @endif
+                            </p>
+                        </div>
+
+                        <!-- Toggle Switch Button -->
+                        <button type="button"
+                                role="switch"
+                                aria-checked="{{ $smsActive ? 'true' : 'false' }}"
+                                @if($hasSmsPermission) wire:click="$toggle('sendSms')" @endif
+                                @disabled(!$hasSmsPermission)
+                                class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-sanad-gold/60 {{ !$hasSmsPermission ? 'cursor-not-allowed bg-slate-300' : ($smsActive ? 'cursor-pointer bg-sanad-gold' : 'cursor-pointer bg-slate-300') }}">
+                            <span class="sr-only">{{ $isAr ? 'تفعيل أو تعطيل رسائل SMS' : 'Toggle SMS Notifications' }}</span>
+                            <span class="inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-200 {{ $smsActive ? ($isAr ? '-translate-x-6' : 'translate-x-6') : ($isAr ? '-translate-x-1' : 'translate-x-1') }}"></span>
+                        </button>
                     </div>
-                @endif
+
+                    <div class="{{ !$smsActive ? 'pointer-events-none opacity-60' : '' }}">
+                        <label class="block text-xs font-extrabold mb-1.5 {{ $smsActive ? 'text-white/90' : 'text-slate-400' }}">
+                            {{ $isAr ? 'نص رسالة SMS المرسلة للمستفيدين' : 'SMS Message Body' }}
+                        </label>
+                        <textarea wire:model="smsMessage" rows="3" @disabled(!$smsActive)
+                                  class="w-full rounded-xl border px-4 py-2.5 text-xs sm:text-sm font-medium focus:outline-none transition {{ $smsActive ? 'border-white/25 bg-white/95 text-sanad-slate focus:border-sanad-gold' : 'border-slate-200 bg-slate-200/70 text-slate-400 cursor-not-allowed' }}"></textarea>
+                    </div>
+                </div>
             </div>
 
             <div class="flex items-center justify-between pt-4 border-t border-sanad-border">

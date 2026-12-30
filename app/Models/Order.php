@@ -36,12 +36,14 @@ class Order extends Model
         'packaging_fee_usd',
         'delivery_fee_usd',
         'total_usd',
+        'wallet_used_usd',
         'total_charged',
         'payment_gateway',
         'payment_reference',
         'payment_status',
         'paid_at',
         'refunded_at',
+        'wallet_refunded_at',
         'orders_counted_at',
         'delivery_status',
         'delivery_method',
@@ -68,9 +70,11 @@ class Order extends Model
         'packaging_fee_usd' => 'decimal:2',
         'delivery_fee_usd' => 'decimal:2',
         'total_usd' => 'decimal:2',
+        'wallet_used_usd' => 'decimal:4',
         'total_charged' => 'decimal:2',
         'paid_at' => 'datetime',
         'refunded_at' => 'datetime',
+        'wallet_refunded_at' => 'datetime',
         'orders_counted_at' => 'datetime',
         'delivered_at' => 'datetime',
     ];
@@ -170,15 +174,43 @@ class Order extends Model
     }
 
     /**
-     * Increment nominated families' benefits_count when a Blind Pool order is actually delivered.
+     * Increment linked platform beneficiaries' benefits_count and last_served_at
+     * when a Blind Pool OR Organization Campaign (or any linked) order is delivered.
      */
     public function recordBeneficiaryBenefitIfBlind(): void
     {
-        if (!$this->isBlindPool()) {
-            return;
+        $this->recordBeneficiaryBenefitOnDelivery();
+    }
+
+    public function recordBeneficiaryBenefitOnDelivery(): void
+    {
+        $families = collect();
+
+        if ($this->isBlindPool()) {
+            $families = $this->assignedBeneficiaries();
+        } else {
+            // Link organization campaign child orders (or specific recipient orders) to BeneficiaryPool
+            if (!$this->beneficiary_pool_id && $this->organization_batch_id) {
+                $resolved = BeneficiaryPool::findOrRegisterFromRecipient(
+                    (string) ($this->recipient_name_encrypted ?? ''),
+                    $this->recipient_phone_encrypted,
+                    $this->governorate_id,
+                    null,
+                    $this->recipient_address_encrypted
+                );
+                if ($resolved) {
+                    $this->beneficiary_pool_id = $resolved->id;
+                    $this->saveQuietly();
+                    $families = collect([$resolved]);
+                }
+            } elseif ($this->beneficiary_pool_id) {
+                $ben = BeneficiaryPool::query()->find($this->beneficiary_pool_id);
+                if ($ben) {
+                    $families = collect([$ben]);
+                }
+            }
         }
 
-        $families = $this->assignedBeneficiaries();
         if ($families->isEmpty()) {
             return;
         }
@@ -240,6 +272,49 @@ class Order extends Model
         }
 
         return (string) $this->recipient_name_encrypted;
+    }
+
+    /**
+     * Atomically refund this paid order's total_usd to the donor's wallet balance once upon cancellation.
+     * Returns the USD amount refunded (0.0 if not eligible or already refunded).
+     */
+    public function refundToDonorWalletIfEligible(): float
+    {
+        if (!$this->donor_id || $this->payment_status !== 'paid') {
+            return 0.0;
+        }
+        if (
+            !\Illuminate\Support\Facades\Schema::hasColumn('users', 'wallet_balance_usd')
+            || !\Illuminate\Support\Facades\Schema::hasColumn('orders', 'wallet_refunded_at')
+        ) {
+            return 0.0;
+        }
+
+        return (float) \Illuminate\Support\Facades\DB::transaction(function () {
+            $lockedOrder = static::query()->whereKey($this->id)->lockForUpdate()->first();
+            if (!$lockedOrder || !$lockedOrder->donor_id || $lockedOrder->payment_status !== 'paid' || $lockedOrder->wallet_refunded_at !== null) {
+                return 0.0;
+            }
+
+            $refundUsd = round(max(0.0, (float) $lockedOrder->total_usd), 4);
+            if ($refundUsd <= 0) {
+                return 0.0;
+            }
+
+            $donor = User::query()->whereKey($lockedOrder->donor_id)->lockForUpdate()->first();
+            if (!$donor) {
+                return 0.0;
+            }
+
+            $donor->wallet_balance_usd = round(((float) $donor->wallet_balance_usd) + $refundUsd, 4);
+            $donor->save();
+
+            $lockedOrder->wallet_refunded_at = now();
+            $lockedOrder->refunded_at = $lockedOrder->refunded_at ?? now();
+            $lockedOrder->save();
+
+            return $refundUsd;
+        });
     }
 
     public static function generateOrderNumber(): string

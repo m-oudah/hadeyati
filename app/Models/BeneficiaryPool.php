@@ -87,6 +87,89 @@ class BeneficiaryPool extends Model
     }
 
     /**
+     * All platform orders (individual, blind pool, or organization campaign) linked to this beneficiary.
+     */
+    public function benefitHistoryOrders(): \Illuminate\Support\Collection
+    {
+        $id = (int) $this->id;
+
+        return Order::query()
+            ->with(['batch.organization', 'items.item', 'governorate'])
+            ->where(function ($q) use ($id) {
+                $q->where('beneficiary_pool_id', $id);
+                if (\Illuminate\Support\Facades\Schema::hasColumn('orders', 'assigned_beneficiary_ids')) {
+                    $q->orWhereJsonContains('assigned_beneficiary_ids', $id)
+                      ->orWhereJsonContains('assigned_beneficiary_ids', (string) $id);
+                }
+            })
+            ->where('delivery_status', '!=', 'cancelled')
+            ->latest()
+            ->get();
+    }
+
+    /**
+     * Find an existing platform beneficiary by National ID or normalized phone,
+     * or register a new BeneficiaryPool record so campaign deliveries are tracked per beneficiary.
+     */
+    public static function findOrRegisterFromRecipient(
+        string $fullName,
+        ?string $rawPhone,
+        ?int $governorateId = null,
+        ?string $nationalId = null,
+        ?string $address = null
+    ): ?self {
+        $cleanName = trim($fullName);
+        $normalizedPhone = $rawPhone ? (\App\Services\SmsService::normalizePalestinianPhone($rawPhone) ?: preg_replace('/\D+/', '', trim($rawPhone))) : '';
+        $cleanNid = $nationalId ? preg_replace('/\D+/', '', trim($nationalId)) : '';
+
+        if ($cleanName === '' && $normalizedPhone === '' && $cleanNid === '') {
+            return null;
+        }
+
+        // 1. Match by National ID hash
+        if ($cleanNid !== '' && \Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'national_id_hash')) {
+            $byNid = static::query()->where('national_id_hash', static::hashNationalId($cleanNid))->first();
+            if ($byNid) {
+                return $byNid;
+            }
+        }
+
+        // 2. Match by Phone hash
+        if ($normalizedPhone !== '') {
+            $byPhone = static::query()->where('phone_hash', static::hashPhone($normalizedPhone))->first();
+            if ($byPhone) {
+                return $byPhone;
+            }
+        }
+
+        // 3. Auto-register in beneficiary_pool so every campaign recipient is tracked in the platform
+        $govId = $governorateId ?: (int) (Governorate::query()->orderBy('sort_order')->value('id') ?? 1);
+        $data = [
+            'code' => 'BEN-' . strtoupper(\Illuminate\Support\Str::random(6)),
+            'governorate_id' => $govId,
+            'full_name_encrypted' => $cleanName !== '' ? $cleanName : 'مستفيد حملة',
+            'phone_encrypted' => $normalizedPhone !== '' ? $normalizedPhone : null,
+            'phone_hash' => $normalizedPhone !== '' ? static::hashPhone($normalizedPhone) : static::hashPhone('anon-' . \Illuminate\Support\Str::random(10)),
+            'address_encrypted' => $address && trim($address) !== '' ? trim($address) : null,
+            'family_size' => 5,
+            'is_verified' => true,
+            'is_active' => true,
+        ];
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'benefits_count')) {
+            $data['benefits_count'] = 0;
+        }
+        if ($cleanNid !== '' && \Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'national_id_encrypted')) {
+            $data['national_id_encrypted'] = $cleanNid;
+            if (\Illuminate\Support\Facades\Schema::hasColumn('beneficiary_pool', 'national_id_hash')) {
+                $data['national_id_hash'] = static::hashNationalId($cleanNid);
+            }
+        }
+
+        return static::create($data);
+    }
+
+    /**
      * Fairness-based eligibility ordered by fewest benefits_count first (no cooldown blocking).
      */
     public function scopeEligibleForGovernorate(Builder $query, int $governorateId): Builder

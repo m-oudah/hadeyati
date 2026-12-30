@@ -38,7 +38,7 @@ class HomePage extends Component
             ->get();
 
         $modalItem = $this->selectedItemId
-            ? Item::query()->with(['category', 'basketItems', 'governorateStocks.governorate'])->find($this->selectedItemId)
+            ? Item::query()->with(['category', 'basketItems.componentItem'])->find($this->selectedItemId)
             : null;
 
         // Privacy-safe live anonymized delivery feed (zero recipient PII exposed)
@@ -60,7 +60,7 @@ class HomePage extends Component
                     'delivered_otp' => [$isAr ? 'تم التسليم ✓' : 'Delivered ✓', 'emerald'],
                     'delivered_exception' => [$isAr ? 'تسليم موثق ✓' : 'Verified ✓', 'emerald'],
                     'out_for_delivery' => [$isAr ? 'بالطريق' : 'In Transit', 'amber'],
-                    default => [$isAr ? 'بانتظار Blind OTP' : 'Awaiting Blind OTP', 'orange'],
+                    default => [$isAr ? 'بانتظار SMS Code' : 'Awaiting SMS Code', 'orange'],
                 };
 
                 return [
@@ -84,7 +84,7 @@ class HomePage extends Component
                 [
                     'key' => 'middle',
                     'title' => $isAr ? 'إهداء خفي (Blind Pool) — دير البلح والوسطى' : 'Discreet Blind Pool — Deir al-Balah',
-                    'badge' => $isAr ? 'بانتظار Blind OTP' : 'Awaiting Blind OTP',
+                    'badge' => $isAr ? 'بانتظار SMS Code' : 'Awaiting SMS Code',
                     'tone' => 'orange',
                 ],
                 [

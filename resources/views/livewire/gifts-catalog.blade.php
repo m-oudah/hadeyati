@@ -143,8 +143,11 @@
                             </span>
                         </div>
 
-                        <h2 class="text-lg font-extrabold text-sanad-primary leading-snug group-hover:text-sanad-goldDark transition">
-                            {{ $item->localized('name') }}
+                        <h2 class="text-lg font-extrabold text-sanad-primary leading-snug">
+                            <button type="button" wire:click="showDetails({{ $item->id }})"
+                                    class="text-start hover:text-sanad-goldDark hover:underline transition cursor-pointer">
+                                {{ $item->localized('name') }}
+                            </button>
                         </h2>
                         <p class="text-xs text-slate-600 mt-2 leading-relaxed font-medium">
                             {{ $item->localized('description') ?? $item->localized('short_desc') }}
@@ -164,7 +167,7 @@
                             </ul>
                         @endif
 
-                        <div class="mt-auto pt-5 space-y-3 border-t border-sanad-border/60 mt-5">
+                        <div class="mt-auto pt-5 border-t border-sanad-border/60 mt-5">
                             <div class="flex items-center justify-between gap-3">
                                 <div>
                                     <div class="text-2xl font-black text-sanad-slate ltr-num">
@@ -186,11 +189,6 @@
                                     </span>
                                 @endif
                             </div>
-
-                            <button type="button" wire:click="showDetails({{ $item->id }})"
-                                    class="w-full py-2.5 rounded-xl border border-sanad-primary/30 bg-sanad-primaryLight/40 text-sanad-primary text-xs font-extrabold hover:bg-sanad-primary hover:text-white transition">
-                                {{ $isAr ? 'عرض التفاصيل ومحتويات الباكج' : 'View Full Package Details' }}
-                            </button>
                         </div>
                     </div>
                 </article>

@@ -69,11 +69,14 @@ class CustomerDashboardController extends Controller
             })
             ->values();
 
+        $nisRate = max(0.01, (float) app(\App\Services\CurrencyService::class)->getRate('ILS')->rate_from_usd);
+
         $kpis = [
             'total_orders' => $allOrders->count(),
             'delivered' => $allOrders->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])->count(),
             'in_progress' => $allOrders->whereIn('delivery_status', ['pending', 'assigned', 'out_for_delivery'])->count(),
             'beneficiaries_count' => $allBeneficiaries->count(),
+            'wallet_balance_nis' => $user->walletBalanceNis($nisRate),
         ];
 
         // Filters & Search
@@ -207,19 +210,29 @@ class CustomerDashboardController extends Controller
             $order->update(['orders_counted_at' => null]);
         }
 
+        $refundedUsd = $order->refundToDonorWalletIfEligible();
+        $nisRate = max(0.01, (float) app(\App\Services\CurrencyService::class)->getRate('ILS')->rate_from_usd);
+        $refundedNis = round($refundedUsd * $nisRate, 2);
+
         ActivityLog::record(
             'orders',
             'order.cancelled_by_customer',
-            "إلغاء الطلب رقم {$order->order_number} من قِبل الزبون ({$request->user()->name})",
+            "إلغاء الطلب رقم {$order->order_number} من قِبل الزبون ({$request->user()->name})" . ($refundedNis > 0 ? " وإعادة مبلغ ₪{$refundedNis} إلى رصيده" : ''),
             "Order #{$order->order_number} cancelled by customer ({$request->user()->name})",
             $order
         );
 
-        return redirect()
-            ->route('customer.orders.show', $order)
-            ->with('status', app()->getLocale() === 'ar'
+        $msg = $refundedNis > 0
+            ? (app()->getLocale() === 'ar'
+                ? "تم إلغاء الطلب (#{$order->order_number}) بنجاح، وتمت إعادة مبلغ ₪" . number_format($refundedNis, 2) . ' إلى رصيد حسابك ويمكنك الشراء به مجدداً.'
+                : "Order #{$order->order_number} cancelled and ₪" . number_format($refundedNis, 2) . ' has been credited back to your balance.')
+            : (app()->getLocale() === 'ar'
                 ? "تم إلغاء الطلب (#{$order->order_number}) بنجاح."
                 : "Order #{$order->order_number} has been cancelled successfully.");
+
+        return redirect()
+            ->route('customer.orders.show', $order)
+            ->with('status', $msg);
     }
 
     protected function authorizeCustomerOrder(Request $request, Order $order): void

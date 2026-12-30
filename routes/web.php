@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminBackupController;
 use App\Http\Controllers\AdminBeneficiaryExcelController;
+use App\Http\Controllers\AdminIncompleteOrdersController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CustomerDashboardController;
@@ -9,10 +10,13 @@ use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PreferencesController;
 use App\Livewire\AdminBeneficiaryCreate;
+use App\Livewire\AdminCampaignShow;
 use App\Livewire\AdminDashboard;
 use App\Livewire\AdminOrderShow;
 use App\Livewire\AdminUserForm;
 use App\Livewire\ContactPage;
+use App\Livewire\DistributorCampaigns;
+use App\Livewire\DistributorCampaignShow;
 use App\Livewire\DistributorPortal;
 use App\Livewire\DistributorSmsPage;
 use App\Livewire\GiftCheckout;
@@ -90,9 +94,13 @@ Route::middleware(['auth', 'role:organization'])->prefix('organization')->name('
     Route::post('/candidates/{candidate}/status', [OrganizationController::class, 'updateCandidateStatus'])->name('candidates.status');
 });
 
-// Distributor Lightweight Portal (Orders & Pickup Reminder SMS)
+// Distributor Lightweight Portal (Orders, Organization Campaigns & Pickup Reminder SMS)
 Route::middleware(['auth', 'role:distributor'])->group(function () {
     Route::get('/distributor', DistributorPortal::class)->name('distributor.portal');
+    Route::get('/distributor/campaigns', DistributorCampaigns::class)->name('distributor.campaigns');
+    Route::get('/distributor/campaigns/{batch}', DistributorCampaignShow::class)
+        ->whereNumber('batch')
+        ->name('distributor.campaigns.show');
     Route::get('/distributor/sms', DistributorSmsPage::class)->name('distributor.sms');
 });
 
@@ -115,10 +123,15 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin/orders/{order}', AdminOrderShow::class)
         ->whereNumber('order')
         ->name('admin.orders.show');
+    Route::get('/admin/campaigns/{batch}', AdminCampaignShow::class)
+        ->whereNumber('batch')
+        ->name('admin.campaigns.show');
+    Route::get('/admin/incomplete-orders/export', [AdminIncompleteOrdersController::class, 'export'])
+        ->name('admin.incomplete_orders.export');
     Route::get('/admin/backups/{filename}/download', [AdminBackupController::class, 'download'])
         ->where('filename', '[A-Za-z0-9_\-\.]+')
         ->name('admin.backups.download');
     Route::get('/admin/{section}', AdminDashboard::class)
-        ->where('section', 'overview|catalog|baskets|categories|pricing|beneficiaries|orders|blind-orders|users|sms-settings|contacts|backups|activity-logs')
+        ->where('section', 'overview|catalog|baskets|categories|pricing|beneficiaries|orders|incomplete-orders|campaigns|campaign-beneficiaries|blind-orders|users|sms-settings|contacts|backups|activity-logs')
         ->name('admin.section');
 });

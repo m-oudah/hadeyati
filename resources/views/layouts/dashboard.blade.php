@@ -4,8 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#0A4D45">
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-wasanad-icon.png') }}?v=3">
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-hadeyati.png') }}?v=4">
+    <link rel="apple-touch-icon" href="{{ asset('images/logo-hadeyati.png') }}?v=4">
     <link rel="manifest" href="{{ asset('manifest.json') }}">
     <title>{{ $title ?? (app()->getLocale() === 'ar' ? 'لوحة التحكم — هديتي' : 'Dashboard — Hadeyati') }}</title>
 
@@ -341,8 +343,19 @@
             </a>
         </div>
 
-        <!-- End: Back to Site (Customer) + User Profile Dropdown -->
+        <!-- End: Direct WhatsApp Support (Customer / Distributor / Org) + Back to Site (Customer) + User Profile Dropdown -->
         <div class="flex items-center gap-2.5 shrink-0">
+            @if($user && ($user->isCustomer() || $user->isDistributor() || $user->isOrganization()))
+                <a href="https://wa.me/970599000001" target="_blank" rel="noopener noreferrer"
+                   title="{{ $isAr ? 'دعم واتساب المباشر' : 'Direct WhatsApp Support' }}"
+                   aria-label="{{ $isAr ? 'دعم واتساب المباشر' : 'Direct WhatsApp Support' }}"
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-[#25D366] border border-white/20 hover:border-[#25D366] text-white text-xs font-extrabold transition shadow-sm">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12.03 2C6.5 2 2 6.48 2 12c0 1.94.55 3.75 1.51 5.29L2 22l4.86-1.48A9.96 9.96 0 0 0 12.03 22C17.55 22 22 17.52 22 12S17.55 2 12.03 2zm5.82 14.12c-.25.7-1.45 1.34-2 1.42-.52.08-1.18.11-1.9-.12-.44-.14-1-.33-1.72-.64-3.03-1.31-5-4.38-5.15-4.58-.15-.2-1.23-1.64-1.23-3.12 0-1.49.78-2.22 1.05-2.52.28-.3.61-.38.81-.38h.58c.19 0 .44-.07.69.52.25.6.85 2.08.93 2.23.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.54-.15.15-.31.32-.13.62.18.3.79 1.3 1.69 2.11 1.16 1.04 2.15 1.36 2.45 1.51.3.15.48.13.66-.08.18-.2.75-.88.95-1.18.2-.3.4-.25.68-.15.28.1 1.75.83 2.05.98.3.15.5.22.58.35.08.13.08.73-.17 1.43z"/>
+                    </svg>
+                    <span class="hidden md:inline">{{ $isAr ? 'دعم واتساب' : 'WhatsApp Support' }}</span>
+                </a>
+            @endif
             @if($user?->isCustomer() || request()->routeIs('customer.*'))
                 <a href="{{ route('home') }}"
                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-sanad-gold border border-white/25 hover:border-sanad-gold text-white text-xs font-extrabold transition shadow-sm">

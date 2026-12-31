@@ -1,11 +1,19 @@
 {
-  "name": "هديتي — بوابة الموزع الميداني",
-  "short_name": "هديتي موزع",
-  "start_url": "/distributor",
+  "name": "هديتي — منصة الإهداء الكريم",
+  "short_name": "هديتي",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",
   "theme_color": "#0F6A5F",
   "dir": "rtl",
   "lang": "ar",
-  "description": "بوابة الموزع الميداني للتحقق الأعمى عبر Blind OTP لمنصة هديتي (Hadeyati.com)"
+  "description": "منصة هديتي (Hadeyati.com) للإهداء الكريم وتوثيق الاستلام عبر رمز الـ SMS في محافظات قطاع غزة",
+  "icons": [
+    {
+      "src": "/images/logo-hadeyati.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }

@@ -9,6 +9,7 @@ use App\Http\Controllers\CustomerDashboardController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PreferencesController;
+use App\Http\Controllers\SitemapController;
 use App\Livewire\AdminBeneficiaryCreate;
 use App\Livewire\AdminCampaignShow;
 use App\Livewire\AdminDashboard;
@@ -24,10 +25,12 @@ use App\Livewire\GiftsCatalog;
 use App\Livewire\HomePage;
 use App\Livewire\OrganizationCampaignCreate;
 use App\Livewire\OrganizationCandidateCreate;
+use App\Livewire\TrackOrderPage;
 use App\Livewire\UserProfile;
 use Illuminate\Support\Facades\Route;
 
 // Public Bilingual Storefront & Individual Gifting
+Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 Route::get('/', HomePage::class)->name('home');
 Route::get('/gifts', GiftsCatalog::class)->name('gifts.index');
 Route::get('/gift', GiftCheckout::class)->name('gift.checkout');
@@ -38,6 +41,7 @@ Route::get('/orders/{orderNumber}/invoice/download', [InvoiceController::class, 
     ->name('orders.invoice.download')
     ->middleware('signed');
 Route::get('/contact', ContactPage::class)->name('contact');
+Route::get('/track', TrackOrderPage::class)->name('orders.track');
 Route::view('/for-organizations', 'services.organizations')->name('services.organizations');
 Route::view('/for-distributors', 'services.distributors')->name('services.distributors');
 
@@ -50,6 +54,10 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login')->middl
 Route::post('/login', [AuthController::class, 'login'])->name('login.post')->middleware(['guest', 'throttle:6,1']);
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register')->middleware('guest');
 Route::post('/register', [AuthController::class, 'register'])->name('register.post')->middleware(['guest', 'throttle:5,1']);
+Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request')->middleware('guest');
+Route::post('/forgot-password', [AuthController::class, 'sendResetLinkEmail'])->name('password.email')->middleware(['guest', 'throttle:5,1']);
+Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset')->middleware('guest');
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update')->middleware(['guest', 'throttle:5,1']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 Route::get('/profile', UserProfile::class)->name('profile.edit')->middleware('auth');
 

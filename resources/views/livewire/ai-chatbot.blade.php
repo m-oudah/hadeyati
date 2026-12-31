@@ -1,4 +1,14 @@
-<div class="fixed bottom-5 end-5 z-50">
+<div class="fixed bottom-5 end-5 z-50"
+     x-data="{
+        scrollToBottom(smooth = true) {
+            this.$nextTick(() => {
+                const el = this.$refs.chatMessages;
+                if (!el) return;
+                el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+            });
+        }
+     }"
+     @chatbot-scroll-bottom.window="scrollToBottom(true)">
     @php $isAr = app()->getLocale() === 'ar'; @endphp
 
     @if($isOpen)
@@ -35,14 +45,23 @@
             </div>
 
             <!-- Messages List -->
-            <div class="p-4 space-y-3 overflow-y-auto flex-1 bg-sanad-surface/70 max-h-[310px]">
+            <div x-ref="chatMessages"
+                 x-init="
+                    scrollToBottom(false);
+                    new MutationObserver(() => scrollToBottom(true)).observe($el, { childList: true, subtree: true });
+                 "
+                 class="p-4 space-y-3 overflow-y-auto flex-1 bg-sanad-surface/70 max-h-[310px]">
                 @foreach($messages as $msg)
                     <div class="flex {{ $msg['role'] === 'user' ? 'justify-end' : 'justify-start' }}">
                         <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-sm whitespace-pre-line
                             {{ $msg['role'] === 'user'
                                 ? 'bg-gradient-to-r from-sanad-primary to-sanad-emerald text-white font-semibold rounded-be-sm'
                                 : 'bg-white border border-sanad-border text-sanad-slate font-medium rounded-bs-sm' }}">
-                            {{ $msg['text'] }}
+                            @if($msg['role'] === 'assistant')
+                                {!! $this->formatMessageHtml($msg['text']) !!}
+                            @else
+                                {{ $msg['text'] }}
+                            @endif
                             <div class="text-[10px] mt-1 opacity-65 ltr-num {{ $msg['role'] === 'user' ? 'text-white' : 'text-slate-400' }}">
                                 {{ $msg['time'] }}
                             </div>
@@ -61,8 +80,8 @@
             <div class="px-3.5 py-2 bg-white border-t border-sanad-border/70 flex flex-wrap gap-1.5">
                 @php
                     $chips = $isAr
-                        ? ['ما هي السلال المتوفرة؟', 'ميزة لا أعرف عائلة معينة', 'طرق الدفع', 'توثيق رمز استلام عبر الـ SMS']
-                        : ['Available baskets?', 'Blind Pool feature', 'Payment methods', 'How does SMS Code work?'];
+                        ? ['ما هي السلال المتوفرة؟', 'كيف أتتبع طلبي؟', 'ميزة لا أعرف عائلة معينة', 'طرق الدفع والرصيد', 'توثيق رمز استلام عبر الـ SMS', 'حملات المؤسسات']
+                        : ['Available baskets?', 'Track my order', 'Blind Pool feature', 'Payments & Wallet', 'SMS Code handover', 'Organization campaigns'];
                 @endphp
                 @foreach($chips as $chip)
                     <button type="button" wire:click="askQuick('{{ $chip }}')"

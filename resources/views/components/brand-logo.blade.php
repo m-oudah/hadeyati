@@ -10,7 +10,8 @@
 <div {{ $attributes->merge(['class' => 'inline-flex items-center gap-3 select-none']) }}>
     <!-- Official Hadeyati Emblem -->
     <div class="{{ $boxClass }} bg-white {{ $isDark ? 'shadow-md border border-white/30' : 'border border-sanad-border/80 shadow-sm' }} flex items-center justify-center shrink-0 overflow-hidden transition duration-300 group-hover:scale-105">
-        <img src="{{ asset('images/logo-wasanad-icon.png') }}?v=3"
+        <img src="{{ asset('images/logo-hadeyati.png') }}?v=4"
+             onerror="this.onerror=null; this.src='{{ asset('images/logo-wasanad-icon.png') }}?v=4';"
              alt="{{ $isAr ? 'شعار هديتي' : 'Hadeyati Logo' }}"
              class="w-full h-full object-contain">
     </div>

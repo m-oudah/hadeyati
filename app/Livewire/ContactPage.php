@@ -2,8 +2,10 @@
 
 namespace App\Livewire;
 
+use App\Mail\ContactTicketConfirmationMail;
 use App\Models\ContactMessage;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -46,10 +48,30 @@ class ContactPage extends Component
             $rules['recaptchaToken'] = 'required|string';
         }
 
-        $this->validate($rules, [
-            'recaptchaToken.required' => app()->getLocale() === 'ar'
-                ? 'يرجى إتمام التحقق الأمني (أنا لست برنامج روبوت) قبل الإرسال.'
-                : 'Please complete the Google reCAPTCHA verification before sending.',
+        $isAr = app()->getLocale() === 'ar';
+
+        $this->validate($rules, $isAr ? [
+            'name.required' => 'يرجى إدخال الاسم الكامل.',
+            'name.max' => 'الاسم الكامل طويل جداً.',
+            'email.required' => 'يرجى إدخال البريد الإلكتروني.',
+            'email.email' => 'يرجى إدخال بريد إلكتروني صحيح.',
+            'phone.max' => 'رقم الجوال طويل جداً.',
+            'inquiryType.required' => 'يرجى اختيار نوع الاستفسار.',
+            'inquiryType.in' => 'نوع الاستفسار المختار غير صالح.',
+            'subject.required' => 'يرجى إدخال موضوع الرسالة.',
+            'subject.max' => 'موضوع الرسالة طويل جداً.',
+            'message.required' => 'يرجى كتابة نص الرسالة.',
+            'message.min' => 'نص الرسالة يجب أن يحتوي على 10 أحرف على الأقل.',
+            'message.max' => 'نص الرسالة يجب ألا يتجاوز 2000 حرف.',
+            'recaptchaToken.required' => 'يرجى إتمام التحقق الأمني (أنا لست برنامج روبوت) قبل الإرسال.',
+        ] : [
+            'name.required' => 'Please enter your full name.',
+            'email.required' => 'Please enter your email address.',
+            'email.email' => 'Please enter a valid email address.',
+            'subject.required' => 'Please enter a message subject.',
+            'message.required' => 'Please write your message.',
+            'message.min' => 'Your message must be at least 10 characters long.',
+            'recaptchaToken.required' => 'Please complete the Google reCAPTCHA verification before sending.',
         ]);
 
         if (!app()->runningUnitTests()) {
@@ -86,6 +108,12 @@ class ContactPage extends Component
             'message' => $this->message,
             'status' => 'new',
         ]);
+
+        try {
+            Mail::to($ticket->email)->send(new ContactTicketConfirmationMail($ticket));
+        } catch (\Throwable) {
+            // Do not interrupt user confirmation if SMTP server is unavailable
+        }
 
         $this->submittedTicket = $ticket->ticket_number;
         $this->reset(['subject', 'message', 'orderNumber', 'recaptchaToken']);

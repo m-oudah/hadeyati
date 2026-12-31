@@ -4,6 +4,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-hadeyati.png') }}?v=4">
     <title>{{ $isAr ? 'سجل مستفيدي المؤسسة — ' : 'Organization Beneficiaries Report — ' }}{{ $organizationName }}</title>
     @if(file_exists(public_path('vendor/fonts/cairo.css')))
         <link rel="stylesheet" href="{{ asset('vendor/fonts/cairo.css') }}">
@@ -46,7 +48,7 @@
     <div class="sheet">
         <div class="header">
             <div style="display:flex; align-items:center; gap:12px;">
-                <img src="{{ asset('images/logo-wasanad-icon.png') }}?v=3" alt="هديتي" style="width:42px; height:42px; object-fit:contain;">
+                <img src="{{ asset('images/logo-hadeyati.png') }}?v=4" alt="هديتي" style="width:42px; height:42px; object-fit:contain;">
                 <div>
                     <div class="brand">{{ $isAr ? 'منصة هديتي' : 'Hadeyati' }}<span>.</span> — {{ $organizationName }}</div>
                     <div class="meta">{{ $isAr ? 'كشف المستفيدين والمرشحين وعدد مرات الاستفادة' : 'Beneficiaries & Candidates Registry' }}</div>

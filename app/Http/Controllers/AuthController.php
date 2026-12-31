@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -26,13 +27,129 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
+    public function showForgotPassword(): View
+    {
+        return view('auth.forgot-password');
+    }
+
+    public function sendResetLinkEmail(Request $request): RedirectResponse
+    {
+        $isAr = app()->getLocale() === 'ar';
+
+        $request->validate([
+            'email' => 'required|email',
+        ], $isAr ? [
+            'email.required' => 'يرجى إدخال البريد الإلكتروني.',
+            'email.email' => 'يرجى إدخال بريد إلكتروني صحيح.',
+        ] : [
+            'email.required' => 'Please enter your email address.',
+            'email.email' => 'Please enter a valid email address.',
+        ]);
+
+        try {
+            $status = Password::sendResetLink($request->only('email'));
+        } catch (\Throwable) {
+            return back()->withErrors([
+                'email' => $isAr
+                    ? 'تعذر إرسال رابط إعادة التعيين حالياً، يرجى التحقق من إعدادات البريد الإلكتروني أو المحاولة لاحقاً.'
+                    : 'Unable to send the reset link right now. Please try again later.',
+            ])->onlyInput('email');
+        }
+
+        if ($status === Password::RESET_LINK_SENT) {
+            return back()->with('status', $isAr
+                ? 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني بنجاح.'
+                : 'We have emailed your password reset link.');
+        }
+
+        return back()->withErrors([
+            'email' => $isAr
+                ? 'لم يتم العثور على حساب مسجل بهذا البريد الإلكتروني.'
+                : 'We could not find a user with that email address.',
+        ])->onlyInput('email');
+    }
+
+    public function showResetPassword(Request $request, string $token): View
+    {
+        return view('auth.reset-password', [
+            'token' => $token,
+            'email' => (string) $request->query('email', ''),
+        ]);
+    }
+
+    public function resetPassword(Request $request): RedirectResponse
+    {
+        $isAr = app()->getLocale() === 'ar';
+
+        $request->validate([
+            'token' => 'required|string',
+            'email' => 'required|email',
+            'password' => 'required|string|min:8|confirmed',
+        ], $isAr ? [
+            'email.required' => 'يرجى إدخال البريد الإلكتروني.',
+            'email.email' => 'يرجى إدخال بريد إلكتروني صحيح.',
+            'password.required' => 'يرجى إدخال كلمة المرور الجديدة.',
+            'password.min' => 'كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.',
+            'password.confirmed' => 'كلمة المرور وتأكيد كلمة المرور غير متطابقتين.',
+        ] : [
+            'password.min' => 'Password must be at least 8 characters long.',
+            'password.confirmed' => 'Password and confirmation do not match.',
+        ]);
+
+        $status = Password::reset(
+            $request->only('email', 'password', 'password_confirmation', 'token'),
+            function (User $user, string $password) {
+                $user->forceFill([
+                    'password' => Hash::make($password),
+                    'remember_token' => Str::random(60),
+                ])->save();
+            }
+        );
+
+        if ($status === Password::PASSWORD_RESET) {
+            return redirect()->route('login')->with('status', $isAr
+                ? 'تمت إعادة تعيين كلمة المرور بنجاح، يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.'
+                : 'Your password has been reset. You can now sign in.');
+        }
+
+        return back()->withErrors([
+            'email' => $isAr
+                ? 'رابط إعادة تعيين كلمة المرور غير صالح أو منتهي الصلاحية.'
+                : 'This password reset link is invalid or has expired.',
+        ])->onlyInput('email');
+    }
+
     public function register(Request $request): RedirectResponse
     {
+        $isAr = app()->getLocale() === 'ar';
+
         $data = $request->validate([
             'name' => 'required|string|max:120',
             'email' => 'required|email|max:150|unique:users,email',
             'phone' => 'nullable|string|max:32',
             'password' => 'required|string|min:8|confirmed',
+            'accept_terms' => 'accepted',
+        ], $isAr ? [
+            'name.required' => 'يرجى إدخال الاسم الكامل.',
+            'name.max' => 'الاسم الكامل يجب ألا يتجاوز 120 حرفاً.',
+            'email.required' => 'يرجى إدخال البريد الإلكتروني.',
+            'email.email' => 'يرجى إدخال بريد إلكتروني صحيح (مثال: name@example.com).',
+            'email.max' => 'البريد الإلكتروني طويل جداً.',
+            'email.unique' => 'هذا البريد الإلكتروني مسجّل مسبقاً، يمكنك تسجيل الدخول مباشرة.',
+            'phone.max' => 'رقم الجوال طويل جداً.',
+            'password.required' => 'يرجى إدخال كلمة المرور.',
+            'password.min' => 'كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.',
+            'password.confirmed' => 'كلمة المرور وتأكيد كلمة المرور غير متطابقتين.',
+            'accept_terms.accepted' => 'يرجى الموافقة على شروط الاستخدام للمتابعة.',
+        ] : [
+            'name.required' => 'Please enter your full name.',
+            'email.required' => 'Please enter your email address.',
+            'email.email' => 'Please enter a valid email address.',
+            'email.unique' => 'This email is already registered. You can sign in instead.',
+            'password.required' => 'Please enter a password.',
+            'password.min' => 'Password must be at least 8 characters long.',
+            'password.confirmed' => 'Password and confirmation do not match.',
+            'accept_terms.accepted' => 'Please accept the Terms of Use to continue.',
         ]);
 
         $user = User::create([

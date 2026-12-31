@@ -116,12 +116,12 @@
         <!-- Warm Orange & Soft Teal Ambient Glows + Subtle Geometric Pattern Behind Text -->
         <div aria-hidden="true" class="pointer-events-none absolute -top-28 -start-20 w-[420px] h-[420px] rounded-full bg-sanad-gold/25 blur-3xl animate-blob"></div>
         <div aria-hidden="true" class="pointer-events-none absolute bottom-0 start-1/4 w-80 h-80 rounded-full bg-[#147D70]/35 blur-3xl animate-blob-delayed"></div>
-        <svg aria-hidden="true" class="pointer-events-none absolute -bottom-32 -start-24 w-[460px] h-[460px] text-white opacity-[0.045] animate-spin-ultra-slow" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round">
-            <rect x="34" y="34" width="132" height="132"/>
-            <rect x="34" y="34" width="132" height="132" transform="rotate(45 100 100)"/>
-            <rect x="60" y="60" width="80" height="80"/>
-            <rect x="60" y="60" width="80" height="80" transform="rotate(45 100 100)"/>
-        </svg>
+        <!-- Large White Hadeyati Logo Watermark Behind Text (Only Left Half Visible) -->
+        <div aria-hidden="true" class="pointer-events-none select-none absolute top-1/2 -translate-y-1/2 -start-[310px] w-[620px] h-[620px]">
+            <img src="{{ asset('images/logo-hadeyati-white.png') }}?v=1"
+                 alt=""
+                 class="w-full h-full object-contain mix-blend-screen opacity-[0.045] animate-float-slow">
+        </div>
 
         <!-- Text Content Column (Right Half in RTL / Left Half in LTR) -->
         <div class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
@@ -500,15 +500,11 @@
         <div aria-hidden="true" class="pointer-events-none absolute -top-24 start-1/4 w-96 h-96 rounded-full bg-sanad-gold/10 blur-3xl"></div>
         <div aria-hidden="true" class="pointer-events-none absolute bottom-0 end-1/4 w-96 h-96 rounded-full bg-sanad-emerald/15 blur-3xl"></div>
 
-        <!-- Subtle Large White Arabic-Islamic Geometric Ornament (Ultra-Slow Rotation) -->
-        <svg aria-hidden="true" class="pointer-events-none absolute -top-40 -end-36 w-[660px] h-[660px] text-white opacity-[0.07] animate-spin-ultra-slow" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linejoin="round">
-            <rect x="34" y="34" width="132" height="132"/>
-            <rect x="34" y="34" width="132" height="132" transform="rotate(45 100 100)"/>
-            <rect x="60" y="60" width="80" height="80"/>
-            <rect x="60" y="60" width="80" height="80" transform="rotate(45 100 100)"/>
-            <rect x="80" y="80" width="40" height="40"/>
-            <rect x="80" y="80" width="40" height="40" transform="rotate(45 100 100)"/>
-        </svg>
+        <!-- Subtle Large White Hadeyati Logo Watermark -->
+        <img src="{{ asset('images/logo-hadeyati-white.png') }}?v=1"
+             alt=""
+             aria-hidden="true"
+             class="pointer-events-none select-none absolute -top-24 -end-24 w-[520px] h-[520px] object-contain mix-blend-screen opacity-[0.045] animate-float-slow">
 
         <div class="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-20">
             <!-- Part 1: 3 Animated SVG Icon Step Cards -->
@@ -526,74 +522,103 @@
                     </p>
                 </div>
 
-                <div class="relative grid gap-6 md:grid-cols-3">
-                    <!-- Animated Dashed Flow Connector Line Between Steps 01 -> 02 -> 03 (Desktop) -->
-                    <svg aria-hidden="true" class="hidden md:block pointer-events-none absolute top-14 inset-x-16 w-[calc(100%-8rem)] h-6 z-0" viewBox="0 0 600 24" preserveAspectRatio="none">
-                        <line x1="0" y1="12" x2="600" y2="12" stroke="#EA7226" stroke-width="2" stroke-opacity="0.45" class="wasanad-route-line" />
-                    </svg>
+                <div class="relative grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                     {{-- Step 01: Animated Gift Package --}}
-                    <div class="group reveal-up relative rounded-2xl border border-emerald-200/20 bg-[#0c4f47]/60 p-7 transition duration-300 hover:border-[#EA7226]/70 hover:bg-[#0e5a50]/70">
-                        <span class="absolute top-5 end-5 font-mono text-xs font-bold text-[#EA7226]" dir="ltr">01</span>
-                        <div class="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-[#0F6A5F] text-white shadow-md">
-                            <svg class="h-8 w-8 overflow-visible" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8">
-                                <g class="anim-lid">
-                                    <path d="M5 12h22v4H5z" stroke="#EA7226" />
-                                    <path d="M16 12c-1.5-3-5-4-6-2s1.5 2 6 2zm0 0c1.5-3 5-4 6-2s-1.5 2-6 2z" stroke="#EA7226" />
-                                </g>
-                                <path d="M7 16v11h18V16" />
-                                <path d="M16 12v15" stroke="#EA7226" />
-                            </svg>
+                    <div class="group reveal-up relative rounded-2xl border border-emerald-200/20 bg-[#0c4f47]/60 p-5 transition duration-300 hover:border-[#EA7226]/70 hover:bg-[#0e5a50]/70 flex flex-col justify-between">
+                        <div>
+                            <span class="absolute top-4 end-4 font-mono text-xs font-bold text-[#EA7226]" dir="ltr">01</span>
+                            <div class="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#0F6A5F] text-white shadow-md">
+                                <svg class="h-7 w-7 overflow-visible" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8">
+                                    <g class="anim-lid">
+                                        <path d="M5 12h22v4H5z" stroke="#EA7226" />
+                                        <path d="M16 12c-1.5-3-5-4-6-2s1.5 2 6 2zm0 0c1.5-3 5-4 6-2s-1.5 2-6 2z" stroke="#EA7226" />
+                                    </g>
+                                    <path d="M7 16v11h18V16" />
+                                    <path d="M16 12v15" stroke="#EA7226" />
+                                </svg>
+                            </div>
+                            <h3 class="text-base font-extrabold text-white">
+                                {{ $isAr ? 'اختر السلة أو الصنف' : 'Choose Basket or Item' }}
+                            </h3>
+                            <p class="mt-2 text-xs leading-relaxed text-emerald-100/80 font-medium">
+                                {{ $isAr
+                                    ? 'اختر من السلال الجاهزة أو الأصناف الأساسية المتوفرة للأفراد والمؤسسات.'
+                                    : 'Pick from ready baskets or essential items for individuals & orgs.' }}
+                            </p>
                         </div>
-                        <h3 class="text-lg font-extrabold text-white">
-                            {{ $isAr ? 'اختر السلة أو الصنف' : 'Choose Basket or Item' }}
-                        </h3>
-                        <p class="mt-2.5 text-sm leading-relaxed text-emerald-100/80 font-medium">
-                            {{ $isAr
-                                ? 'سلال غذائية وأصناف أساسية متوفرة حسب المحافظة، مع إمكانية الطلب الفردي أو كشف Excel للمؤسسات.'
-                                : 'Choose a basket or item by governorate, for individuals or Excel bulk orders.' }}
-                        </p>
                     </div>
 
                     {{-- Step 02: Gift Card & Privacy Seal --}}
-                    <div class="group reveal-up relative rounded-2xl border border-emerald-200/20 bg-[#0c4f47]/60 p-7 transition duration-300 hover:border-[#EA7226]/70 hover:bg-[#0e5a50]/70" style="transition-delay: 90ms;">
-                        <span class="absolute top-5 end-5 font-mono text-xs font-bold text-[#EA7226]" dir="ltr">02</span>
-                        <div class="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-[#0F6A5F] text-white shadow-md">
-                            <svg class="h-8 w-8 transition-transform duration-300 group-hover:-translate-y-0.5" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8">
-                                <rect x="4" y="8" width="24" height="16" rx="3" />
-                                <path d="M5 10l11 8 11-8" />
-                                <circle cx="24" cy="22" r="5" fill="#0F6A5F" stroke="#EA7226" />
-                                <path d="M22.2 22l1.3 1.3 2.5-2.6" stroke="#EA7226" />
-                            </svg>
+                    <div class="group reveal-up relative rounded-2xl border border-emerald-200/20 bg-[#0c4f47]/60 p-5 transition duration-300 hover:border-[#EA7226]/70 hover:bg-[#0e5a50]/70 flex flex-col justify-between" style="transition-delay: 80ms;">
+                        <div>
+                            <span class="absolute top-4 end-4 font-mono text-xs font-bold text-[#EA7226]" dir="ltr">02</span>
+                            <div class="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#0F6A5F] text-white shadow-md">
+                                <svg class="h-7 w-7 transition-transform duration-300 group-hover:-translate-y-0.5" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8">
+                                    <rect x="4" y="8" width="24" height="16" rx="3" />
+                                    <path d="M5 10l11 8 11-8" />
+                                    <circle cx="24" cy="22" r="5" fill="#0F6A5F" stroke="#EA7226" />
+                                    <path d="M22.2 22l1.3 1.3 2.5-2.6" stroke="#EA7226" />
+                                </svg>
+                            </div>
+                            <h3 class="text-base font-extrabold text-white">
+                                {{ $isAr ? 'خصّص الإهداء وأتمّ الدفع' : 'Personalize & Pay' }}
+                            </h3>
+                            <p class="mt-2 text-xs leading-relaxed text-emerald-100/80 font-medium">
+                                {{ $isAr
+                                    ? 'حدّد المستفيد أو اختر «لا أعرف عائلة»، أضف بطاقة إهداء، وادفع بأمان.'
+                                    : 'Set recipient or verified family pool, add a card, and pay securely.' }}
+                            </p>
                         </div>
-                        <h3 class="text-lg font-extrabold text-white">
-                            {{ $isAr ? 'خصّص الإهداء وأتمّ الدفع' : 'Personalize & Pay' }}
-                        </h3>
-                        <p class="mt-2.5 text-sm leading-relaxed text-emerald-100/80 font-medium">
-                            {{ $isAr
-                                ? 'حدّد المستفيد أو فعّل «لا أعرف عائلة معينة»، أضف بطاقة دعاء مع إخفاء اسم المرسل، وادفع بعملتك.'
-                                : 'Pick a recipient or blind pool, add a private note, and pay in your currency.' }}
-                        </p>
                     </div>
 
-                    {{-- Step 03: Dignified Delivery & Bringing Joy to a Family --}}
-                    <div class="group reveal-up relative rounded-2xl border border-emerald-200/20 bg-[#0c4f47]/60 p-7 transition duration-300 hover:border-[#EA7226]/70 hover:bg-[#0e5a50]/70" style="transition-delay: 180ms;">
-                        <span class="absolute top-5 end-5 font-mono text-xs font-bold text-[#EA7226]" dir="ltr">03</span>
-                        <div class="relative mb-5 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-[#0F6A5F] text-white shadow-md">
-                            <span class="anim-otp-ring pointer-events-none absolute inset-1 rounded-xl border border-[#EA7226]"></span>
-                            <svg class="relative h-8 w-8" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M5 15L16 6l11 9" />
-                                <path d="M8 13.5V26h16V13.5" />
-                                <path d="M16 22.2c-2.6-1.8-4.2-3.2-4.2-4.8a2.3 2.3 0 0 1 4.2-1.2 2.3 2.3 0 0 1 4.2 1.2c0 1.6-1.6 3-4.2 4.8z" stroke="#EA7226" fill="#EA7226" fill-opacity="0.2" />
-                            </svg>
+                    {{-- Step 03: Live Order Tracking (No Login Required) --}}
+                    <div class="group reveal-up relative rounded-2xl border border-emerald-200/20 bg-[#0c4f47]/60 p-5 transition duration-300 hover:border-[#EA7226]/70 hover:bg-[#0e5a50]/70 flex flex-col justify-between" style="transition-delay: 160ms;">
+                        <div>
+                            <span class="absolute top-4 end-4 font-mono text-xs font-bold text-[#EA7226]" dir="ltr">03</span>
+                            <div class="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#0F6A5F] text-white shadow-md">
+                                <svg class="h-7 w-7 transition-transform duration-300 group-hover:scale-110" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="14.5" cy="14.5" r="7.5" />
+                                    <path d="M20 20l6 6" stroke="#EA7226" stroke-width="2.2" />
+                                    <path d="M11.5 14.5l2 2 4-4" stroke="#EA7226" />
+                                </svg>
+                            </div>
+                            <h3 class="text-base font-extrabold text-white">
+                                {{ $isAr ? 'تتبع حالة الطلب' : 'Track Your Order' }}
+                            </h3>
+                            <p class="mt-2 text-xs leading-relaxed text-emerald-100/80 font-medium">
+                                {{ $isAr
+                                    ? 'تابع مراحل التجهيز والتسليم لحظياً برقم الطلب وبدون تسجيل دخول.'
+                                    : 'Follow preparation & handover live by order # with no sign-in.' }}
+                            </p>
                         </div>
-                        <h3 class="text-lg font-extrabold text-white">
-                            {{ $isAr ? 'توصيل كريم وإسعاد أسرة' : 'Dignified Delivery & Family Joy' }}
-                        </h3>
-                        <p class="mt-2.5 text-sm leading-relaxed text-emerald-100/80 font-medium">
-                            {{ $isAr
-                                ? 'يصل إهداؤك إلى باب الأسرة بتغليفٍ لائق وبطاقة دعاء تُدخل السرور — دون تصوير أو إحراج، مع توثيق Blind OTP متاح لحملات المؤسسات.'
-                                : 'Your gift arrives at the family doorstep in dignified wrap with a warm note — zero exposure, with Blind OTP verification available for organization campaigns.' }}
-                        </p>
+                        <a href="{{ route('orders.track') }}"
+                           class="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#FFB37B] hover:text-white transition">
+                            <span>{{ $isAr ? 'تتبع طلبك الآن' : 'Track now' }}</span>
+                            <span>{{ $isAr ? '←' : '→' }}</span>
+                        </a>
+                    </div>
+
+                    {{-- Step 04: Dignified Delivery & Bringing Joy to a Family --}}
+                    <div class="group reveal-up relative rounded-2xl border border-emerald-200/20 bg-[#0c4f47]/60 p-5 transition duration-300 hover:border-[#EA7226]/70 hover:bg-[#0e5a50]/70 flex flex-col justify-between" style="transition-delay: 240ms;">
+                        <div>
+                            <span class="absolute top-4 end-4 font-mono text-xs font-bold text-[#EA7226]" dir="ltr">04</span>
+                            <div class="relative mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#0F6A5F] text-white shadow-md">
+                                <span class="anim-otp-ring pointer-events-none absolute inset-1 rounded-xl border border-[#EA7226]"></span>
+                                <svg class="relative h-7 w-7" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M5 15L16 6l11 9" />
+                                    <path d="M8 13.5V26h16V13.5" />
+                                    <path d="M16 22.2c-2.6-1.8-4.2-3.2-4.2-4.8a2.3 2.3 0 0 1 4.2-1.2 2.3 2.3 0 0 1 4.2 1.2c0 1.6-1.6 3-4.2 4.8z" stroke="#EA7226" fill="#EA7226" fill-opacity="0.2" />
+                                </svg>
+                            </div>
+                            <h3 class="text-base font-extrabold text-white">
+                                {{ $isAr ? 'توصيل كريم وإسعاد أسرة' : 'Dignified Delivery' }}
+                            </h3>
+                            <p class="mt-2 text-xs leading-relaxed text-emerald-100/80 font-medium">
+                                {{ $isAr
+                                    ? 'تسليم كريم دون تصوير أو إحراج مع توثيق رمز الاستلام عبر الـ SMS.'
+                                    : 'Dignified handover with zero exposure and SMS Code verification.' }}
+                            </p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1009,7 +1034,7 @@
                             ✓ {{ $isAr ? 'خدمات الموزعين الميدانيين' : 'Field Distributor Services' }}
                         </div>
                         <h3 class="text-xl font-black text-sanad-primary">
-                            {{ $isAr ? 'توثيق رمز استلام عبر الـ SMS (SMS Code) بتطبيق خفيف' : 'Low-Bandwidth SMS Code Verification Portal' }}
+                            {{ $isAr ? 'توثيق رمز استلام عبر الـ (SMS Code) بتطبيق خفيف' : 'Low-Bandwidth SMS Code Verification Portal' }}
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium">
                             {{ $isAr
@@ -1028,9 +1053,17 @@
         </div>
     </section>
 
-    <!-- Frequently Asked Questions (FAQ) Section -->
-    <section id="faq" class="bg-white border-t border-sanad-border py-16">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+    <!-- Frequently Asked Questions (FAQ) & Closing CTA Section (With Soft Faded Artwork Background) -->
+    <section id="faq" class="relative overflow-hidden bg-white border-t border-sanad-border py-16">
+        <div aria-hidden="true" class="pointer-events-none select-none absolute inset-x-0 bottom-0 h-[44%] sm:h-[50%] overflow-hidden">
+            <img src="{{ asset('images/footer-bg-hadeyati.jpg') }}?v=1"
+                 alt=""
+                 loading="lazy"
+                 class="w-full h-full object-cover object-bottom opacity-[0.42]">
+            <div class="absolute inset-0 bg-gradient-to-b from-white via-white/55 to-transparent"></div>
+        </div>
+
+        <div class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-12 reveal-up">
                 <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sanad-goldLight text-sanad-primary text-xs font-extrabold border border-sanad-gold/45">
                     ? {{ $isAr ? 'إجابات واضحة وشفافة' : 'Clear & Transparent Answers' }}
@@ -1058,12 +1091,6 @@
                             : 'Choose “I Don’t Know a Specific Family” and pick your basket. Platform administration assigns your gift to verified nominated families sorted from least to most benefited for complete fairness and privacy.',
                     ],
                     [
-                        'q' => $isAr ? 'ما هي المحافظات التي تغطيها المنصة وهل توجد نقاط استلام مجانية؟' : 'Which governorates are covered and are pickup points available?',
-                        'a' => $isAr
-                            ? 'تغطي منصة هديتي كافة محافظات قطاع غزة الخمس: شمال غزة، غزة، المحافظة الوسطى، خانيونس، ورفح. يمكنك اختيار التوصيل المباشر لعنوان المستفيد بتسعيرة هرمية واضحة، أو الاستلام من إحدى نقاط التسليم الكريمة مجاناً.'
-                            : 'Hadeyati covers all 5 Gaza Strip governorates (North Gaza, Gaza, Middle Area, Khan Yunis, and Rafah) with both direct delivery and free dignified pickup hubs.',
-                    ],
-                    [
                         'q' => $isAr ? 'ما هي طرق الدفع والعملات المتاحة على المنصة؟' : 'What payment methods and currencies are supported?',
                         'a' => $isAr
                             ? 'ندعم الدفع الآمن عبر البطاقة البنكية الدولية (Stripe — Visa / Mastercard) وكذلك عبر محفظة جوال بي (Jawwal Pay)، بعملة الشيكل المعتمدة على المنصة مع تثبيت السعر لحظة الدفع وإصدار وصل فاتورة قابل للتحميل.'
@@ -1082,7 +1109,20 @@
                             : 'Organizations get a dedicated dashboard with checkbox campaign building, an Excel matching wizard, live delivery tracking, and comprehensive closure reports.',
                     ],
                 ];
+                $faqSchema = [
+                    '@context' => 'https://schema.org',
+                    '@type' => 'FAQPage',
+                    'mainEntity' => array_map(fn ($item) => [
+                        '@type' => 'Question',
+                        'name' => $item['q'],
+                        'acceptedAnswer' => [
+                            '@type' => 'Answer',
+                            'text' => $item['a'],
+                        ],
+                    ], $faqs),
+                ];
             @endphp
+            <script type="application/ld+json">{!! json_encode($faqSchema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
 
             <div x-data="{ openFaq: null }" class="space-y-3.5">
                 @foreach($faqs as $idx => $faq)

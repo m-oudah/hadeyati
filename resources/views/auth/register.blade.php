@@ -5,7 +5,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-wasanad-icon.png') }}?v=3">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-hadeyati.png') }}?v=4">
     <title>{{ $isAr ? 'إنشاء حساب لحفظ مشترياتك — هديتي' : 'Create Buyer Account — Hadeyati' }}</title>
 
     @if(file_exists(public_path('vendor/fonts/cairo.css')))
@@ -124,15 +125,50 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">{{ $isAr ? 'كلمة المرور' : 'Password' }}</label>
-                            <input type="password" name="password" required dir="ltr"
+                            <input id="reg-password" type="password" name="password" required dir="ltr"
+                                   oninput="updatePasswordStrength(this.value)"
                                    class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2 text-sm font-semibold focus:outline-none focus:border-sanad-primary">
                             @error('password') <span class="text-xs text-red-600 font-bold">{{ $message }}</span> @enderror
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">{{ $isAr ? 'تأكيد كلمة المرور' : 'Confirm Password' }}</label>
-                            <input type="password" name="password_confirmation" required dir="ltr"
+                            <input id="reg-password-confirm" type="password" name="password_confirmation" required dir="ltr"
                                    class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2 text-sm font-semibold focus:outline-none focus:border-sanad-primary">
                         </div>
+                    </div>
+
+                    <!-- Live Password Strength Indicator -->
+                    <div id="pwd-strength-box" class="hidden space-y-1.5 pt-0.5">
+                        <div class="flex items-center justify-between text-[11px] font-extrabold">
+                            <span class="text-slate-500">{{ $isAr ? 'قوة كلمة المرور:' : 'Password strength:' }}</span>
+                            <span id="pwd-strength-label" class="transition-colors"></span>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <div id="pwd-bar-1" class="h-1.5 rounded-full bg-slate-200 transition-colors duration-200"></div>
+                            <div id="pwd-bar-2" class="h-1.5 rounded-full bg-slate-200 transition-colors duration-200"></div>
+                            <div id="pwd-bar-3" class="h-1.5 rounded-full bg-slate-200 transition-colors duration-200"></div>
+                            <div id="pwd-bar-4" class="h-1.5 rounded-full bg-slate-200 transition-colors duration-200"></div>
+                        </div>
+                        <p id="pwd-strength-hint" class="text-[10px] text-slate-400 font-semibold"></p>
+                    </div>
+
+                    <div class="pt-1">
+                        <label class="flex items-start gap-2.5 cursor-pointer select-none">
+                            <input id="accept-terms-checkbox" type="checkbox" name="accept_terms" value="1"
+                                   {{ old('accept_terms') ? 'checked' : '' }} required
+                                   class="mt-0.5 w-4 h-4 rounded border-sanad-border text-sanad-primary focus:ring-sanad-primary cursor-pointer shrink-0">
+                            <span class="text-xs font-bold text-slate-600 leading-relaxed">
+                                {{ $isAr ? 'أوافق على' : 'I agree to the' }}
+                                <button type="button" onclick="openTermsModal()"
+                                        class="text-sanad-primary hover:text-sanad-gold underline font-extrabold mx-0.5 transition">
+                                    {{ $isAr ? 'شروط الاستخدام' : 'Terms of Use' }}
+                                </button>
+                                {{ $isAr ? 'الخاصة بمنصة هديتي.' : 'of Hadeyati Platform.' }}
+                            </span>
+                        </label>
+                        @error('accept_terms')
+                            <span class="text-xs text-red-600 font-bold mt-1 block">{{ $message }}</span>
+                        @enderror
                     </div>
 
                     <button type="submit"
@@ -147,5 +183,195 @@
             </div>
         </div>
     </div>
+
+    <!-- Terms of Use Popup Modal -->
+    <div id="terms-modal"
+         onclick="if (event.target === this) closeTermsModal()"
+         class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+         role="dialog" aria-modal="true" aria-labelledby="terms-modal-title">
+        <div id="terms-modal-card"
+             class="bg-white rounded-3xl border border-sanad-border shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden transform transition-all duration-200 scale-95 opacity-0">
+            <!-- Header -->
+            <div class="px-6 py-4 border-b border-sanad-border flex items-center justify-between gap-3 bg-sanad-surface/60">
+                <h2 id="terms-modal-title" class="text-base sm:text-lg font-black text-sanad-primary">
+                    📜 {{ $isAr ? 'شروط الاستخدام — منصة هديتي' : 'Terms of Use — Hadeyati Platform' }}
+                </h2>
+                <button type="button" onclick="closeTermsModal()"
+                        class="w-8 h-8 rounded-full bg-white border border-sanad-border text-slate-500 hover:bg-red-50 hover:text-red-600 font-black transition">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Scrollable Content -->
+            <div class="p-6 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                @if($isAr)
+                    <p class="font-bold text-sanad-slate">
+                        مرحباً بك في منصة <strong class="text-sanad-primary">هديتي</strong>. بإنشائك لحساب على المنصة واستخدامك لخدماتها، فإنك تقرّ وتوافق على الشروط والأحكام التالية:
+                    </p>
+                    <div class="space-y-3">
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-4">
+                            <h3 class="font-black text-sanad-primary mb-1">1. طبيعة الخدمة والإهداء الكريم</h3>
+                            <p>توفّر منصة هديتي وسيلة موثوقة لإهداء السلال الغذائية والأصناف الأساسية للأسر في محافظات قطاع غزة عبر نقاط التوزيع والمتاجر المحلية المعتمدة، مع الالتزام الكامل بحفظ كرامة المستفيدين وخصوصيتهم.</p>
+                        </div>
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-4">
+                            <h3 class="font-black text-sanad-primary mb-1">2. دقة البيانات وتوثيق التسليم</h3>
+                            <p>يلتزم المستخدم بإدخال بيانات صحيحة ومحدّثة عند إنشاء الطلب. يتم توثيق تسليم الطلبات للمستفيدين عبر رمز استلام خاص يُرسل برسالة نصية (SMS Code) لضمان وصول الهدية لمستحقها الفعلي.</p>
+                        </div>
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-4">
+                            <h3 class="font-black text-sanad-primary mb-1">3. الخصوصية وحماية المعلومات</h3>
+                            <p>تُحفظ بيانات المستفيدين وأرقام تواصلهم بتشفير آمن، ولا تُشارك مع أي طرف خارجي باستثناء ما يلزم لإتمام عملية التسليم عبر الموزع المعتمد.</p>
+                        </div>
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-4">
+                            <h3 class="font-black text-sanad-primary mb-1">4. الإلغاء واسترداد الرصيد</h3>
+                            <p>يمكن للمشتري إلغاء الطلب طالما لم ينتقل إلى مرحلة التجهيز والتوزيع؛ وفي حال الإلغاء يعود كامل المبلغ تلقائياً إلى رصيد حساب المشتري داخل المنصة لاستخدامه في طلبات لاحقة.</p>
+                        </div>
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-4">
+                            <h3 class="font-black text-sanad-primary mb-1">5. أمن الحساب والاستخدام المشروع</h3>
+                            <p>يتحمل المستخدم مسؤولية الحفاظ على سرية بيانات دخوله، ويُحظر إساءة استخدام المنصة أو إدخال بيانات وهمية، ولإدارة المنصة حق إيقاف أي حساب يخالف هذه الشروط.</p>
+                        </div>
+                    </div>
+                @else
+                    <p class="font-bold text-sanad-slate">
+                        Welcome to <strong class="text-sanad-primary">Hadeyati</strong>. By creating an account and using our services, you agree to the following Terms of Use:
+                    </p>
+                    <div class="space-y-3">
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-4">
+                            <h3 class="font-black text-sanad-primary mb-1">1. Nature of Service</h3>
+                            <p>Hadeyati enables dignified gifting of food baskets and essential items to families across Gaza Strip governorates through accredited local stores and distribution points.</p>
+                        </div>
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-4">
+                            <h3 class="font-black text-sanad-primary mb-1">2. Accuracy & SMS Code Handover</h3>
+                            <p>Users must provide accurate recipient details. Deliveries are verified via a dedicated SMS Code sent to the recipient to guarantee secure, dignified handover.</p>
+                        </div>
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-4">
+                            <h3 class="font-black text-sanad-primary mb-1">3. Privacy & Data Protection</h3>
+                            <p>Recipient identities and contact details are encrypted and never shared with external third parties beyond what is required to fulfill delivery.</p>
+                        </div>
+                        <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-4">
+                            <h3 class="font-black text-sanad-primary mb-1">4. Cancellation & Account Balance</h3>
+                            <p>Orders may be cancelled prior to entering the preparation/dispatch stage. Upon cancellation, the paid amount is automatically credited to your Hadeyati account balance for future gifting.</p>
+                        </div>
+                    </div>
+                @endif
+            </div>
+
+            <!-- Footer Actions -->
+            <div class="px-6 py-4 border-t border-sanad-border bg-sanad-surface/60 flex flex-wrap items-center justify-end gap-2.5">
+                <button type="button" onclick="closeTermsModal()"
+                        class="px-4 py-2 rounded-xl border border-sanad-border bg-white text-xs font-extrabold text-slate-600 hover:border-sanad-primary transition">
+                    {{ $isAr ? 'إغلاق' : 'Close' }}
+                </button>
+                <button type="button" onclick="acceptTermsAndClose()"
+                        class="px-5 py-2 rounded-xl bg-sanad-primary hover:bg-sanad-primaryDark text-white text-xs font-extrabold transition shadow-sm">
+                    ✓ {{ $isAr ? 'أوافق على شروط الاستخدام' : 'I Agree to Terms of Use' }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openTermsModal() {
+            const modal = document.getElementById('terms-modal');
+            const card = document.getElementById('terms-modal-card');
+            modal.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                card.classList.remove('scale-95', 'opacity-0');
+                card.classList.add('scale-100', 'opacity-100');
+            });
+        }
+
+        function closeTermsModal() {
+            const modal = document.getElementById('terms-modal');
+            const card = document.getElementById('terms-modal-card');
+            card.classList.remove('scale-100', 'opacity-100');
+            card.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => modal.classList.add('hidden'), 180);
+        }
+
+        function acceptTermsAndClose() {
+            const cb = document.getElementById('accept-terms-checkbox');
+            if (cb) cb.checked = true;
+            closeTermsModal();
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('terms-modal');
+                if (modal && !modal.classList.contains('hidden')) {
+                    closeTermsModal();
+                }
+            }
+        });
+
+        function updatePasswordStrength(val) {
+            const box = document.getElementById('pwd-strength-box');
+            const label = document.getElementById('pwd-strength-label');
+            const hint = document.getElementById('pwd-strength-hint');
+            const bars = [
+                document.getElementById('pwd-bar-1'),
+                document.getElementById('pwd-bar-2'),
+                document.getElementById('pwd-bar-3'),
+                document.getElementById('pwd-bar-4'),
+            ];
+            if (!box || !label) return;
+
+            if (!val) {
+                box.classList.add('hidden');
+                return;
+            }
+            box.classList.remove('hidden');
+
+            let score = 0;
+            if (val.length >= 8) score++;
+            if (/[a-z]/.test(val) && /[A-Z]/.test(val)) score++;
+            if (/\d/.test(val)) score++;
+            if (/[^A-Za-z0-9]/.test(val)) score++;
+            if (val.length < 6) score = Math.min(score, 1);
+
+            const isAr = {{ $isAr ? 'true' : 'false' }};
+            const levels = [
+                {
+                    text: isAr ? 'ضعيفة جداً' : 'Very Weak',
+                    textClass: 'text-red-600',
+                    barClass: 'bg-red-500',
+                    hint: isAr ? 'استخدم 8 أحرف على الأقل مع أرقام وحروف كبيرة ورموز.' : 'Use at least 8 characters with numbers, uppercase & symbols.'
+                },
+                {
+                    text: isAr ? 'ضعيفة' : 'Weak',
+                    textClass: 'text-red-600',
+                    barClass: 'bg-red-500',
+                    hint: isAr ? 'أضف أرقاماً أو حروفاً كبيرة ورموزاً لتقوية كلمة المرور.' : 'Add numbers, uppercase letters, or symbols to strengthen it.'
+                },
+                {
+                    text: isAr ? 'متوسطة' : 'Fair',
+                    textClass: 'text-amber-600',
+                    barClass: 'bg-amber-500',
+                    hint: isAr ? 'جيدة، ويمكن تقويتها أكثر بإضافة رمز خاص مثل (@ # !).' : 'Decent — add a special symbol (@ # !) to make it strong.'
+                },
+                {
+                    text: isAr ? 'جيدة' : 'Good',
+                    textClass: 'text-sanad-primary',
+                    barClass: 'bg-sanad-primary',
+                    hint: isAr ? 'كلمة مرور جيدة ومناسبة.' : 'Good password strength.'
+                },
+                {
+                    text: isAr ? 'قوية جداً ✓' : 'Very Strong ✓',
+                    textClass: 'text-emerald-600',
+                    barClass: 'bg-emerald-500',
+                    hint: isAr ? 'ممتاز! كلمة مرور قوية وآمنة.' : 'Excellent! Strong and secure password.'
+                }
+            ];
+
+            const lvl = levels[score];
+            label.textContent = lvl.text;
+            label.className = 'transition-colors ' + lvl.textClass;
+            if (hint) hint.textContent = lvl.hint;
+
+            const activeBars = Math.max(1, score);
+            bars.forEach((bar, i) => {
+                bar.className = 'h-1.5 rounded-full transition-colors duration-200 ' + (i < activeBars ? lvl.barClass : 'bg-slate-200');
+            });
+        }
+    </script>
 </body>
 </html>

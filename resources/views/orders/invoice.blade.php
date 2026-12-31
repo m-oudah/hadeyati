@@ -8,6 +8,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-hadeyati.png') }}?v=4">
     <title>{{ $isAr ? 'وصل فاتورة إهداء — ' : 'Gift Invoice Receipt — ' }}{{ $order->order_number }}</title>
     @if(file_exists(public_path('vendor/fonts/cairo.css')))
         <link rel="stylesheet" href="{{ asset('vendor/fonts/cairo.css') }}">
@@ -74,7 +76,7 @@
         <div class="header">
             <div style="display:flex; align-items:center; gap:14px;">
                 <div style="width:52px; height:52px; border-radius:14px; background:#FFFFFF; padding:4px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                    <img src="{{ asset('images/logo-wasanad-icon.png') }}?v=3" alt="هديتي" style="width:100%; height:100%; object-fit:contain;">
+                    <img src="{{ asset('images/logo-hadeyati.png') }}?v=4" alt="هديتي" style="width:100%; height:100%; object-fit:contain;">
                 </div>
                 <div>
                     <div class="brand">{{ $isAr ? 'منصة هديتي' : 'Hadeyati' }}<span>.</span></div>

@@ -8,7 +8,10 @@
     <div style="max-width:620px; margin:0 auto; background:#ffffff; border-radius:22px; overflow:hidden; border:1px solid #dbe7e4; box-shadow:0 8px 30px rgba(15,106,95,0.08);">
         <!-- Header -->
         <div style="background:linear-gradient(135deg, #083D37, #0F6A5F); color:#ffffff; padding:28px 30px; text-align:center;">
-            <div style="font-size:24px; font-weight:900; margin-bottom:6px;">🎁 منصة هديتي — Hadeyati.com</div>
+            <div style="width:62px; height:62px; margin:0 auto 12px; border-radius:16px; background:#ffffff; padding:6px; box-shadow:0 4px 14px rgba(0,0,0,0.18);">
+                <img src="{{ asset('images/logo-hadeyati.png') }}?v=4" alt="هديتي" style="width:100%; height:100%; object-fit:contain; display:block;">
+            </div>
+            <div style="font-size:24px; font-weight:900; margin-bottom:6px;">منصة هديتي — Hadeyati.com</div>
             <p style="margin:0; font-size:13px; color:#d1fae5;">الإهداء الكريم وحفظ الكرامة لأهلنا في قطاع غزة</p>
         </div>
 

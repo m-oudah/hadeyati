@@ -5,7 +5,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-wasanad-icon.png') }}?v=3">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-hadeyati.png') }}?v=4">
     <title>{{ $isAr ? 'تسجيل الدخول — هديتي' : 'Sign In — Hadeyati' }}</title>
 
     @if(file_exists(public_path('vendor/fonts/cairo.css')))
@@ -78,9 +79,7 @@
 
             <!-- Bottom Badges -->
             <div class="relative z-10 flex items-center gap-3 text-xs text-white/80 font-bold">
-                <span class="px-3 py-1 rounded-full bg-white/10 border border-white/15">Privacy-First</span>
-                <span class="px-3 py-1 rounded-full bg-white/10 border border-white/15">Blind OTP</span>
-                <span class="px-3 py-1 rounded-full bg-white/10 border border-white/15">5 Governorates</span>
+                <span class="px-3 py-1 rounded-full bg-white/10 border border-white/15">{{ $isAr ? 'تسجيل دخول آمن' : 'Secure Sign In' }}</span>
             </div>
         </div>
 
@@ -110,6 +109,12 @@
                     </p>
                 </div>
 
+                @if(session('status'))
+                    <div class="rounded-xl bg-sanad-primaryLight border border-sanad-primary/30 text-sanad-primary px-3.5 py-2.5 text-xs font-bold">
+                        ✓ {{ session('status') }}
+                    </div>
+                @endif
+
                 <form method="POST" action="{{ route('login.post') }}" class="space-y-3.5">
                     @csrf
                     <div>
@@ -120,7 +125,12 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-600 mb-1">{{ $isAr ? 'كلمة المرور' : 'Password' }}</label>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-xs font-bold text-slate-600">{{ $isAr ? 'كلمة المرور' : 'Password' }}</label>
+                            <a href="{{ route('password.request') }}" class="text-[11px] font-extrabold text-sanad-goldDark hover:underline">
+                                {{ $isAr ? 'نسيت كلمة المرور؟' : 'Forgot password?' }}
+                            </a>
+                        </div>
                         <input id="login-password" type="password" name="password" required dir="ltr"
                                class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-sanad-primary focus:ring-2 focus:ring-sanad-primary/15 transition">
                     </div>

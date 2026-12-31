@@ -7,6 +7,28 @@ use Illuminate\Support\Facades\Log;
 
 class SmsService
 {
+    public const LOCAL_MOBILE_REGEX = '/^(059|056)\d{7}$/';
+
+    public static function mobileValidationMessage(?bool $isAr = null): string
+    {
+        $isAr = $isAr ?? (app()->getLocale() === 'ar');
+        return $isAr
+            ? 'رقم الجوال يجب أن يبدأ بـ 059 أو 056 ويتكون من 10 أرقام فقط (مثال: 0599123456).'
+            : 'Mobile number must start with 059 or 056 and be exactly 10 digits (e.g. 0599123456).';
+    }
+
+    /**
+     * Convert stored +97059xxxxxxx / +97256xxxxxxx into local 10-digit 059xxxxxxx / 056xxxxxxx for edit forms.
+     */
+    public static function toLocalPalestinianMobile(?string $raw): string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $raw);
+        if (preg_match('/^(?:00)?(?:970|972)(59|56)(\d{7})$/', $digits, $m)) {
+            return '0' . $m[1] . $m[2];
+        }
+        return substr($digits, 0, 10);
+    }
+
     /**
      * Validate & normalize Palestinian mobile numbers (Jawwal 059 / Ooredoo 056).
      * Accepts: 059xxxxxxx, 056xxxxxxx, +97059xxxxxxx, +97056xxxxxxx, +97259xxxxxxx, +97256xxxxxxx.
@@ -57,7 +79,7 @@ class SmsService
 
         // Never log raw OTP in production; in local dev log masked/debug info only
         if (app()->environment('local', 'testing')) {
-            Log::info('WaSanad SMS [local/testing]', [
+            Log::info('Hadeyati SMS [local/testing]', [
                 'message_id' => $messageId,
                 'to' => substr($phone, 0, 6) . '****' . substr($phone, -2),
                 'order_number' => $orderNumber,

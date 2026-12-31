@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\ActivityLog;
 use App\Models\Governorate;
 use App\Models\User;
+use App\Services\SmsService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
@@ -37,7 +38,7 @@ class AdminUserForm extends Component
             $this->name = (string) $user->name;
             $this->email = (string) $user->email;
             $this->role = (string) $user->role;
-            $this->phone = (string) ($user->phone ?? '');
+            $this->phone = $user->phone ? SmsService::toLocalPalestinianMobile($user->phone) : '';
             $this->organizationName = (string) ($user->organization_name ?? '');
             $this->governorateId = $user->governorate_id;
             $this->isActive = (bool) $user->is_active;
@@ -75,6 +76,8 @@ class AdminUserForm extends Component
         $isEditing = $this->userId !== null;
         $isSelf = $isEditing && $this->userId === auth()->id();
 
+        $this->phone = trim($this->phone) !== '' ? substr(preg_replace('/\D+/', '', $this->phone), 0, 10) : '';
+
         $rules = [
             'name' => 'required|string|max:120',
             'email' => [
@@ -84,7 +87,7 @@ class AdminUserForm extends Component
                 Rule::unique('users', 'email')->ignore($this->userId),
             ],
             'role' => ['required', Rule::in([User::ROLE_ADMIN, User::ROLE_ORGANIZATION, User::ROLE_DISTRIBUTOR, User::ROLE_CUSTOMER])],
-            'phone' => 'nullable|string|max:32',
+            'phone' => ['nullable', 'regex:' . SmsService::LOCAL_MOBILE_REGEX],
             'organizationName' => 'nullable|string|max:160',
             'governorateId' => 'nullable|exists:governorates,id',
             'isActive' => 'boolean',
@@ -96,6 +99,7 @@ class AdminUserForm extends Component
             'name.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال الاسم الكامل.' : 'Full name is required.',
             'email.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال البريد الإلكتروني.' : 'Email is required.',
             'email.unique' => app()->getLocale() === 'ar' ? 'هذا البريد الإلكتروني مستخدم لحساب آخر.' : 'This email is already in use.',
+            'phone.regex' => SmsService::mobileValidationMessage(),
             'password.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال كلمة المرور.' : 'Password is required.',
             'password.same' => app()->getLocale() === 'ar' ? 'كلمة المرور وتأكيدها غير متطابقتين.' : 'Password confirmation does not match.',
         ]);

@@ -512,14 +512,15 @@
                                         @error('recipientName') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
                                     </div>
                                     <div>
-                                        <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'رقم الجوال الفلسطيني (10 أرقام فقط)' : 'Palestinian Mobile (10 digits only)' }}</label>
+                                        <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ app()->getLocale() === 'ar' ? 'رقم الجوال الفلسطيني (059 أو 056 — 10 أرقام)' : 'Palestinian Mobile (059/056 — 10 digits)' }}</label>
                                         <input type="tel"
                                                wire:model="recipientPhone"
                                                dir="ltr"
                                                inputmode="numeric"
                                                maxlength="10"
-                                               pattern="[0-9]{10}"
+                                               pattern="(059|056)[0-9]{7}"
                                                placeholder="0599123456"
+                                               title="{{ app()->getLocale() === 'ar' ? 'يجب أن يبدأ الرقم بـ 059 أو 056 ويتكون من 10 أرقام' : 'Must start with 059 or 056 and be 10 digits' }}"
                                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)"
                                                class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-3 text-sm font-bold focus:outline-none focus:border-sanad-primary focus:ring-2 focus:ring-sanad-primary/15">
                                         @error('recipientPhone') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
@@ -989,7 +990,8 @@
                                             <label class="block text-xs font-bold text-sanad-emeraldDark mb-1.5">
                                                 {{ app()->getLocale() === 'ar' ? 'رقم محفظة جوال بي (10 أرقام فقط — 059 / 056)' : 'Jawwal Pay Wallet Number (10 digits only)' }}
                                             </label>
-                                            <input type="tel" wire:model="jawwalPayPhone" dir="ltr" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="0599123456"
+                                            <input type="tel" wire:model="jawwalPayPhone" dir="ltr" inputmode="numeric" maxlength="10" pattern="(059|056)[0-9]{7}" placeholder="0599123456"
+                                                   title="{{ app()->getLocale() === 'ar' ? 'يجب أن يبدأ الرقم بـ 059 أو 056 ويتكون من 10 أرقام' : 'Must start with 059 or 056 and be 10 digits' }}"
                                                    oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)"
                                                    class="w-full rounded-xl border border-sanad-emerald/40 bg-white px-4 py-2.5 text-sm font-bold focus:outline-none focus:border-sanad-emerald">
                                             @error('jawwalPayPhone') <span class="text-xs text-red-600 font-semibold mt-1 block">{{ $message }}</span> @enderror
@@ -1081,18 +1083,37 @@
                 <div class="bg-white rounded-3xl border border-sanad-border p-6 sticky top-24 space-y-5 shadow-md shadow-sanad-primary/5">
                     @if($selectedItem)
                         <div class="flex items-center gap-3.5 pb-4 border-b border-sanad-border">
-                            <img src="{{ $selectedItem->imageUrl() }}" alt="{{ $selectedItem->localized('name') }}"
-                                 class="w-16 h-16 rounded-2xl object-cover border border-sanad-border shrink-0">
-                            <div class="min-w-0">
-                                <div class="text-xs font-extrabold text-sanad-gold">{{ $selectedItem->category?->localized('name') }}</div>
-                                <div class="text-sm font-extrabold text-sanad-primary truncate">{{ $selectedItem->localized('name') }}</div>
-                                <div class="flex items-center gap-2 mt-1.5">
-                                    <span class="text-xs text-slate-500">{{ $isArSummary ? 'عدد السلال:' : 'Baskets:' }}</span>
-                                    <button type="button" wire:click="decrementQty" class="w-6 h-6 rounded-lg bg-sanad-surface border border-sanad-border text-xs font-black hover:border-sanad-primary">-</button>
-                                    <span class="text-xs font-black ltr-num px-1">{{ $quantity }}</span>
-                                    <button type="button" wire:click="incrementQty" class="w-6 h-6 rounded-lg bg-sanad-surface border border-sanad-border text-xs font-black hover:border-sanad-primary">+</button>
+                            @if($fromGiftBag && count($customComponents) > 1)
+                                <div class="w-16 h-16 rounded-2xl bg-sanad-goldLight border border-sanad-gold/40 text-sanad-goldDark flex items-center justify-center text-2xl shrink-0">
+                                    🎁
                                 </div>
-                            </div>
+                                <div class="min-w-0">
+                                    <div class="text-xs font-extrabold text-sanad-gold">{{ $isArSummary ? 'هدية مجمّعة' : 'Custom Gift Bag' }}</div>
+                                    <div class="text-sm font-extrabold text-sanad-primary truncate">
+                                        {{ $isArSummary ? ('هدية مخصصة (' . count($customComponents) . ' أصناف)') : ('Custom Gift (' . count($customComponents) . ' items)') }}
+                                    </div>
+                                    <div class="flex items-center gap-2 mt-1.5">
+                                        <span class="text-xs text-slate-500">{{ $isArSummary ? 'عدد الهدايا:' : 'Gifts:' }}</span>
+                                        <button type="button" wire:click="decrementQty" class="w-6 h-6 rounded-lg bg-sanad-surface border border-sanad-border text-xs font-black hover:border-sanad-primary">-</button>
+                                        <span class="text-xs font-black ltr-num px-1">{{ $quantity }}</span>
+                                        <button type="button" wire:click="incrementQty" class="w-6 h-6 rounded-lg bg-sanad-surface border border-sanad-border text-xs font-black hover:border-sanad-primary">+</button>
+                                    </div>
+                                </div>
+                            @else
+                                <img src="{{ $selectedItem->imageUrl() }}" alt="{{ $selectedItem->localized('name') }}"
+                                     onerror="this.onerror=null;this.src='{{ asset('images/fallback-basket.jpg') }}'"
+                                     class="w-16 h-16 rounded-2xl object-cover border border-sanad-border shrink-0">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-extrabold text-sanad-gold">{{ $selectedItem->category?->localized('name') }}</div>
+                                    <div class="text-sm font-extrabold text-sanad-primary truncate">{{ $selectedItem->localized('name') }}</div>
+                                    <div class="flex items-center gap-2 mt-1.5">
+                                        <span class="text-xs text-slate-500">{{ $isArSummary ? 'عدد السلال:' : 'Baskets:' }}</span>
+                                        <button type="button" wire:click="decrementQty" class="w-6 h-6 rounded-lg bg-sanad-surface border border-sanad-border text-xs font-black hover:border-sanad-primary">-</button>
+                                        <span class="text-xs font-black ltr-num px-1">{{ $quantity }}</span>
+                                        <button type="button" wire:click="incrementQty" class="w-6 h-6 rounded-lg bg-sanad-surface border border-sanad-border text-xs font-black hover:border-sanad-primary">+</button>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     @endif
 

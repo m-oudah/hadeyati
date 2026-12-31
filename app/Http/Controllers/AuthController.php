@@ -123,10 +123,14 @@ class AuthController extends Controller
     {
         $isAr = app()->getLocale() === 'ar';
 
+        if ($request->filled('phone')) {
+            $request->merge(['phone' => preg_replace('/\D+/', '', (string) $request->input('phone'))]);
+        }
+
         $data = $request->validate([
             'name' => 'required|string|max:120',
             'email' => 'required|email|max:150|unique:users,email',
-            'phone' => 'nullable|string|max:32',
+            'phone' => ['nullable', 'regex:' . \App\Services\SmsService::LOCAL_MOBILE_REGEX],
             'password' => 'required|string|min:8|confirmed',
             'accept_terms' => 'accepted',
         ], $isAr ? [
@@ -136,7 +140,7 @@ class AuthController extends Controller
             'email.email' => 'يرجى إدخال بريد إلكتروني صحيح (مثال: name@example.com).',
             'email.max' => 'البريد الإلكتروني طويل جداً.',
             'email.unique' => 'هذا البريد الإلكتروني مسجّل مسبقاً، يمكنك تسجيل الدخول مباشرة.',
-            'phone.max' => 'رقم الجوال طويل جداً.',
+            'phone.regex' => \App\Services\SmsService::mobileValidationMessage(true),
             'password.required' => 'يرجى إدخال كلمة المرور.',
             'password.min' => 'كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.',
             'password.confirmed' => 'كلمة المرور وتأكيد كلمة المرور غير متطابقتين.',
@@ -146,6 +150,7 @@ class AuthController extends Controller
             'email.required' => 'Please enter your email address.',
             'email.email' => 'Please enter a valid email address.',
             'email.unique' => 'This email is already registered. You can sign in instead.',
+            'phone.regex' => \App\Services\SmsService::mobileValidationMessage(false),
             'password.required' => 'Please enter a password.',
             'password.min' => 'Password must be at least 8 characters long.',
             'password.confirmed' => 'Password and confirmation do not match.',

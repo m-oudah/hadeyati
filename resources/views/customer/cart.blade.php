@@ -54,14 +54,14 @@
                     @forelse($unpaidItems as $cartItem)
                         @php
                             $item = $cartItem->item;
-                            $img = $item?->imageUrl() ?? asset('images/fallback-basket.svg');
+                            $img = $item?->imageUrl() ?? asset('images/fallback-basket.jpg');
                             $subtotalNis = round((float) $cartItem->subtotal_usd * $nisRate, 2);
                         @endphp
                         <tr class="hover:bg-sanad-surface/50 transition">
                             <td class="px-4 py-3">
                                 <div class="flex items-center gap-3">
                                     <img src="{{ $img }}" alt="{{ $item?->localized('name') ?? '' }}"
-                                         onerror="this.src='{{ asset('images/fallback-basket.svg') }}'"
+                                         onerror="this.onerror=null;this.src='{{ asset('images/fallback-basket.jpg') }}'"
                                          class="w-12 h-12 rounded-xl object-cover border border-sanad-border shrink-0 bg-sanad-surface">
                                     <div>
                                         <div class="font-extrabold text-sanad-primary">

@@ -1,5 +1,15 @@
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-    @php $isAr = app()->getLocale() === 'ar'; @endphp
+<div class="relative overflow-hidden bg-white">
+    <!-- Soft Faded Bottom Artwork Background (Matching Homepage Final Section) -->
+    <div aria-hidden="true" class="pointer-events-none select-none absolute inset-x-0 bottom-0 h-[44%] sm:h-[50%] overflow-hidden">
+        <img src="{{ asset('images/footer-bg-hadeyati.jpg') }}?v=1"
+             alt=""
+             loading="lazy"
+             class="w-full h-full object-cover object-bottom opacity-[0.42]">
+        <div class="absolute inset-0 bg-gradient-to-b from-white via-white/55 to-transparent"></div>
+    </div>
+
+    <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 pb-20">
+        @php $isAr = app()->getLocale() === 'ar'; @endphp
 
     <!-- Animated Gradient Banner -->
     <div class="mb-10 p-8 rounded-3xl bg-gradient-to-r from-sanad-primary via-sanad-primaryDark to-sanad-emerald text-white shadow-xl shadow-sanad-primary/15 relative overflow-hidden reveal-up">
@@ -222,4 +232,5 @@
         });
     </script>
     <script src="https://www.google.com/recaptcha/api.js?onload=initSanadRecaptcha&render=explicit&hl={{ $isAr ? 'ar' : 'en' }}" async defer></script>
+    </div>
 </div>

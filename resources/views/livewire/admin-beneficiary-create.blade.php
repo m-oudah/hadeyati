@@ -55,9 +55,11 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'رقم التواصل (10 أرقام فقط) *' : 'Contact Mobile (10 digits) *' }}</label>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">{{ $isAr ? 'رقم التواصل (059 أو 056 — 10 أرقام) *' : 'Contact Mobile (059/056 — 10 digits) *' }}</label>
                     <input type="tel" wire:model="phone" dir="ltr" inputmode="numeric" maxlength="10"
+                           pattern="(059|056)[0-9]{7}"
                            placeholder="0599123456"
+                           title="{{ $isAr ? 'يجب أن يبدأ الرقم بـ 059 أو 056 ويتكون من 10 أرقام' : 'Must start with 059 or 056 and be 10 digits' }}"
                            oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)"
                            class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-bold focus:outline-none focus:border-sanad-primary">
                     @error('phone') <span class="text-xs text-red-600 font-bold mt-1 block">{{ $message }}</span> @enderror

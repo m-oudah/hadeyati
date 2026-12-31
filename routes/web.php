@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminAccountsController;
 use App\Http\Controllers\AdminBackupController;
 use App\Http\Controllers\AdminBeneficiaryExcelController;
 use App\Http\Controllers\AdminIncompleteOrdersController;
@@ -10,12 +11,14 @@ use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PreferencesController;
 use App\Http\Controllers\SitemapController;
+use App\Livewire\AdminAccounts;
 use App\Livewire\AdminBeneficiaryCreate;
 use App\Livewire\AdminCampaignShow;
 use App\Livewire\AdminDashboard;
 use App\Livewire\AdminOrderShow;
 use App\Livewire\AdminUserForm;
 use App\Livewire\ContactPage;
+use App\Livewire\DistributorAccount;
 use App\Livewire\DistributorCampaigns;
 use App\Livewire\DistributorCampaignShow;
 use App\Livewire\DistributorPortal;
@@ -111,11 +114,19 @@ Route::middleware(['auth', 'role:distributor'])->group(function () {
         ->whereNumber('batch')
         ->name('distributor.campaigns.show');
     Route::get('/distributor/sms', DistributorSmsPage::class)->name('distributor.sms');
+    Route::get('/distributor/account', DistributorAccount::class)->name('distributor.account');
+    Route::get('/distributor/account/statement', [AdminAccountsController::class, 'printDistributorStatement'])
+        ->name('distributor.account.statement');
 });
 
 // Admin Control Panel (Dedicated Section Pages)
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin', AdminDashboard::class)->name('admin.dashboard');
+    Route::get('/admin/accounts', AdminAccounts::class)->name('admin.accounts');
+    Route::get('/admin/accounts/transactions', AdminAccounts::class)->name('admin.accounts.transactions');
+    Route::get('/admin/accounts/{merchantAccount}/statement', [AdminAccountsController::class, 'printStatement'])
+        ->whereNumber('merchantAccount')
+        ->name('admin.accounts.statement');
     Route::get('/admin/users/create', AdminUserForm::class)->name('admin.users.create');
     Route::get('/admin/users/{user}/edit', AdminUserForm::class)
         ->whereNumber('user')

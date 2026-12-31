@@ -3,25 +3,41 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 class Setting extends Model
 {
     protected $fillable = ['key', 'value', 'type', 'group'];
 
+    /** @var array<string, mixed> In-request memory cache */
+    protected static array $memoryCache = [];
+
     public static function getValue(string $key, mixed $default = null): mixed
     {
-        $setting = static::query()->where('key', $key)->first();
-        if (!$setting) {
-            return $default;
+        if (array_key_exists($key, self::$memoryCache)) {
+            return self::$memoryCache[$key];
         }
 
-        return match ($setting->type) {
-            'boolean' => filter_var($setting->value, FILTER_VALIDATE_BOOLEAN),
-            'integer' => (int) $setting->value,
-            'float' => (float) $setting->value,
-            'json' => json_decode((string) $setting->value, true),
-            default => $setting->value,
-        };
+        $sentinel = '__SETTING_MISSING__';
+        $value = Cache::remember("hadeyati_setting:{$key}", 3600, function () use ($key, $sentinel) {
+            $setting = static::query()->where('key', $key)->first();
+            if (!$setting) {
+                return $sentinel;
+            }
+
+            return match ($setting->type) {
+                'boolean' => filter_var($setting->value, FILTER_VALIDATE_BOOLEAN),
+                'integer' => (int) $setting->value,
+                'float' => (float) $setting->value,
+                'json' => json_decode((string) $setting->value, true),
+                default => $setting->value,
+            };
+        });
+
+        $resolved = ($value === $sentinel) ? $default : $value;
+        self::$memoryCache[$key] = $resolved;
+
+        return $resolved;
     }
 
     public static function setValue(string $key, mixed $value, string $type = 'string', string $group = 'general'): self
@@ -32,9 +48,14 @@ class Setting extends Model
             default => (string) $value,
         };
 
-        return static::query()->updateOrCreate(
+        $record = static::query()->updateOrCreate(
             ['key' => $key],
             ['value' => $stored, 'type' => $type, 'group' => $group]
         );
+
+        Cache::forget("hadeyati_setting:{$key}");
+        unset(self::$memoryCache[$key]);
+
+        return $record;
     }
 }

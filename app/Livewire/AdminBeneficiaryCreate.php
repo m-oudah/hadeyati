@@ -49,7 +49,7 @@ class AdminBeneficiaryCreate extends Component
         $this->validate([
             'fullName' => 'required|string|max:140',
             'nationalId' => 'required|digits:9',
-            'phone' => 'required|digits:10',
+            'phone' => ['required', 'regex:' . SmsService::LOCAL_MOBILE_REGEX],
             'governorateId' => 'required|exists:governorates,id',
             'cityId' => 'nullable|exists:cities,id',
             'neighborhood' => 'required|string|max:120',
@@ -64,9 +64,10 @@ class AdminBeneficiaryCreate extends Component
             'nationalId.digits' => app()->getLocale() === 'ar'
                 ? 'رقم الهوية يجب أن يتكون من 9 أرقام فقط.'
                 : 'National ID must be exactly 9 digits.',
-            'phone.digits' => app()->getLocale() === 'ar'
-                ? 'رقم التواصل يجب أن يتكون من 10 أرقام فقط (مثل 0599123456).'
-                : 'Phone number must be exactly 10 digits.',
+            'phone.required' => app()->getLocale() === 'ar'
+                ? 'يرجى إدخال رقم التواصل.'
+                : 'Contact phone is required.',
+            'phone.regex' => SmsService::mobileValidationMessage(),
             'neighborhood.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال اسم الحي.' : 'Neighborhood is required.',
             'nearestLandmark.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال أقرب معلم.' : 'Nearest landmark is required.',
             'address.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال وصف العنوان التفصيلي.' : 'Detailed address description is required.',

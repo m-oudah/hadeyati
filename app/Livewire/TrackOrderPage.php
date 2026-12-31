@@ -52,7 +52,7 @@ class TrackOrderPage extends Component
         RateLimiter::hit($rateKey, 60);
 
         $order = Order::query()
-            ->with(['governorate', 'items', 'packaging'])
+            ->with(['governorate', 'city', 'items', 'packaging', 'distributor.governorate', 'pickupPoint'])
             ->where('order_number', $clean)
             ->first();
 
@@ -66,12 +66,13 @@ class TrackOrderPage extends Component
         // Build strictly privacy-safe public summary (NEVER expose recipient name, phone, address, or donor email)
         $isCancelled = $order->delivery_status === 'cancelled';
         $isDelivered = in_array($order->delivery_status, ['delivered_otp', 'delivered_exception'], true);
+        $isWithDistributor = $order->delivery_status === 'out_for_delivery';
         $isPaid = $order->payment_status === 'paid';
 
         $stageIndex = match (true) {
             $isCancelled => 0,
             $isDelivered => 4,
-            $order->delivery_status === 'out_for_delivery' => 3,
+            $isWithDistributor => 3,
             $order->delivery_status === 'assigned' => 2,
             $isPaid => 1,
             default => 0,
@@ -80,11 +81,57 @@ class TrackOrderPage extends Component
         $statusLabel = match (true) {
             $isCancelled => $isAr ? 'طلب ملغي' : 'Cancelled',
             $isDelivered => $isAr ? 'تم التسليم للمستفيد بنجاح' : 'Delivered Successfully',
-            $order->delivery_status === 'out_for_delivery' => $isAr ? 'جاهز للاستلام / لدى الموزع المعتمد' : 'Ready for Pickup / With Distributor',
+            $isWithDistributor => $isAr ? 'جاهز للاستلام / لدى الموزع المعتمد' : 'Ready for Pickup / With Distributor',
             $order->delivery_status === 'assigned' => $isAr ? 'تم التجهيز والتغليف' : 'Prepared & Packaged',
             $isPaid => $isAr ? 'تم استلام الطلب والدفع — قيد التجهيز' : 'Payment Confirmed — Preparing',
             default => $isAr ? 'بانتظار تأكيد الدفع' : 'Pending Payment',
         };
+
+        // Delivery method & distributor / pickup location (privacy-safe — never reveals recipient private address)
+        $isParcelDelivery = $order->delivery_method === 'parcel_delivery';
+        $deliveryMethodLabel = $isParcelDelivery
+            ? ($isAr ? 'توصيل طرد مباشر عبر مندوب التوصيل' : 'Direct Parcel Delivery via Courier')
+            : ($order->pickupPoint
+                ? ($isAr ? 'استلام من نقطة استلام معتمدة' : 'Pickup from Accredited Point')
+                : ($isAr ? 'استلام عبر موزع ميداني / متجر معتمد' : 'Pickup via Accredited Distributor / Store'));
+
+        $distributorName = $order->distributor?->name;
+        $distributorAddress = trim((string) ($order->distributor?->organization_name ?? ''));
+        $pickupName = $order->pickupPoint?->localized('name');
+        $pickupAddress = $order->pickupPoint?->localized('address');
+        $courierName = trim((string) ($order->delivery_courier_name ?? ''));
+
+        $deliveryPlaceTitle = null;
+        $deliveryPlaceSubtitle = null;
+
+        if ($isParcelDelivery) {
+            $deliveryPlaceTitle = $courierName !== ''
+                ? ($isAr ? "مندوب التوصيل: {$courierName}" : "Courier: {$courierName}")
+                : ($distributorName
+                    ? ($isAr ? "عبر الموزع: {$distributorName}" : "Via Distributor: {$distributorName}")
+                    : ($isAr ? 'فريق التوصيل الميداني المعتمد' : 'Accredited Field Delivery Team'));
+            $deliveryPlaceSubtitle = implode(' — ', array_filter([
+                $order->governorate?->localized('name'),
+                $order->city?->localized('name'),
+            ]));
+        } elseif ($pickupName) {
+            $deliveryPlaceTitle = $pickupName;
+            $deliveryPlaceSubtitle = $pickupAddress ?: implode(' — ', array_filter([
+                $order->governorate?->localized('name'),
+                $order->city?->localized('name'),
+            ]));
+            if ($distributorName && $distributorName !== $pickupName) {
+                $deliveryPlaceSubtitle = trim(($deliveryPlaceSubtitle ? $deliveryPlaceSubtitle . ' • ' : '') . ($isAr ? "الموزع: {$distributorName}" : "Distributor: {$distributorName}"));
+            }
+        } elseif ($distributorName) {
+            $deliveryPlaceTitle = $distributorName;
+            $deliveryPlaceSubtitle = $distributorAddress !== ''
+                ? $distributorAddress
+                : ($order->distributor?->governorate?->localized('name') ?? $order->governorate?->localized('name'));
+        } else {
+            $deliveryPlaceTitle = $order->governorate?->localized('name') ?? '—';
+            $deliveryPlaceSubtitle = $order->city?->localized('name');
+        }
 
         $this->trackedOrder = [
             'order_number' => $order->order_number,
@@ -98,6 +145,11 @@ class TrackOrderPage extends Component
             'is_paid' => $isPaid,
             'is_cancelled' => $isCancelled,
             'is_delivered' => $isDelivered,
+            'is_with_distributor' => $isWithDistributor,
+            'is_parcel_delivery' => $isParcelDelivery,
+            'delivery_method_label' => $deliveryMethodLabel,
+            'delivery_place_title' => $deliveryPlaceTitle,
+            'delivery_place_subtitle' => $deliveryPlaceSubtitle,
             'stage_index' => $stageIndex,
             'status_label' => $statusLabel,
             'items' => $order->items->map(fn ($oi) => [

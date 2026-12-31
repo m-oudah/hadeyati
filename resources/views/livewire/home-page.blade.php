@@ -349,7 +349,8 @@
                     <div class="relative aspect-[4/3] bg-sanad-surface overflow-hidden">
                         <img src="{{ $item->imageUrl() }}"
                              alt="{{ $item->localized('image_alt') ?? $item->localized('name') }}"
-                             onerror="this.src='{{ asset('images/fallback-basket.svg') }}'"
+                             loading="lazy" decoding="async"
+                             onerror="this.onerror=null;this.src='{{ asset('images/fallback-basket.jpg') }}'"
                              class="w-full h-full object-cover group-hover:scale-105 transition duration-700 ease-out">
 
                         <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent"></div>
@@ -432,10 +433,16 @@
                                     <div class="text-[10px] font-semibold text-slate-400">{{ $isAr ? 'شامل التغليف الكريم' : 'Dignified wrap incl.' }}</div>
                                 </div>
 
-                                <a href="{{ route('gift.checkout', ['item' => $item->slug]) }}"
-                                   class="btn-shimmer px-3.5 py-2 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
-                                    🎁 {{ $isAr ? 'أهدِ الآن' : 'Gift Now' }}
-                                </a>
+                                @php $inBagQty = (int) ($bagQuantities[$item->id] ?? 0); @endphp
+                                <button type="button"
+                                        wire:click="addToGiftBag({{ $item->id }})"
+                                        class="btn-shimmer px-3.5 py-2 rounded-xl text-xs font-extrabold transition shadow-sm inline-flex items-center gap-1 {{ $inBagQty > 0 ? 'bg-sanad-primary text-white hover:bg-sanad-primaryDark' : 'bg-sanad-gold text-white hover:bg-sanad-goldDark' }}">
+                                    <span>🎁</span>
+                                    <span>{{ $isAr ? 'أضف للهدية' : 'Add to Gift' }}</span>
+                                    @if($inBagQty > 0)
+                                        <span class="px-1.5 py-0.5 rounded-full bg-white/25 text-white text-[10px] font-black ltr-num">{{ $inBagQty }}</span>
+                                    @endif
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -1178,6 +1185,26 @@
             </div>
         </div>
     </section>
+
+    @if($bagToast)
+        <div wire:key="home-bag-toast-{{ md5($bagToast . now()->timestamp) }}"
+             x-data="{ show: true }"
+             x-init="setTimeout(() => show = false, 4000)"
+             x-show="show"
+             x-transition.opacity.duration.300ms
+             class="fixed bottom-5 start-5 z-50 max-w-sm rounded-2xl bg-sanad-primaryDark text-white border border-sanad-gold/50 shadow-2xl px-4 py-3 flex items-center gap-3">
+            <span class="w-8 h-8 rounded-xl bg-sanad-gold text-white flex items-center justify-center text-sm shrink-0">🎁</span>
+            <div class="text-xs font-bold leading-snug flex-1">
+                <div>{{ $bagToast }}</div>
+                <a href="{{ route('gift.checkout', ['from_bag' => 1]) }}"
+                   class="inline-block mt-1 text-[11px] font-black text-[#FFB37B] hover:underline">
+                    {{ $isAr ? 'استكمال الإهداء والدفع ←' : 'Proceed to Checkout →' }}
+                </a>
+            </div>
+            <button type="button" wire:click="dismissBagToast" @click="show = false"
+                    class="text-white/70 hover:text-white text-xs font-black">✕</button>
+        </div>
+    @endif
 
     <!-- Basket / Item Details Popup Modal -->
     <x-item-details-modal :item="$modalItem" :currencyService="$currencyService" :globalShowCounter="$globalShowCounter" />

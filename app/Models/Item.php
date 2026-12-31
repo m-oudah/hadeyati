@@ -103,12 +103,20 @@ class Item extends Model
         return (float) $this->price_usd;
     }
 
+    /** @var array<string, bool> In-request file_exists cache */
+    protected static array $fileExistsCache = [];
+
     public function imageUrl(): string
     {
-        if ($this->image_path && file_exists(public_path($this->image_path))) {
-            return asset($this->image_path);
+        if ($this->image_path) {
+            if (!array_key_exists($this->image_path, self::$fileExistsCache)) {
+                self::$fileExistsCache[$this->image_path] = file_exists(public_path($this->image_path));
+            }
+            if (self::$fileExistsCache[$this->image_path]) {
+                return asset($this->image_path);
+            }
         }
 
-        return asset('images/fallback-basket.svg');
+        return asset('images/fallback-basket.jpg');
     }
 }

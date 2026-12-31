@@ -36,7 +36,7 @@ class ExcelImportService
             'gift_message / رسالة الإهداء (اختياري)',
         ];
         $sampleRows = [
-            ['عائلة أبو خالد', '0599123456', 'gaza', 'al-karama-family-basket', '1', 'هدية كريمة من مؤسسة السند'],
+            ['عائلة أبو خالد', '0599123456', 'gaza', 'al-karama-family-basket', '1', 'هدية كريمة من منصة هديتي'],
             ['عائلة أم محمد', '+970569654321', 'middle', 'flour-sack-25kg', '2', 'مع أطيب التمنيات'],
         ];
 

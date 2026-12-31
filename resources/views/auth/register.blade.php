@@ -116,9 +116,14 @@
                             @error('email') <span class="text-xs text-red-600 font-bold">{{ $message }}</span> @enderror
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">{{ $isAr ? 'رقم الجوال (اختياري)' : 'Phone (Optional)' }}</label>
-                            <input type="text" name="phone" value="{{ old('phone') }}" dir="ltr"
+                            <label class="block text-xs font-bold text-slate-600 mb-1">{{ $isAr ? 'رقم الجوال (اختياري — 059 / 056)' : 'Mobile (Optional — 059 / 056)' }}</label>
+                            <input type="tel" name="phone" value="{{ old('phone') }}" dir="ltr" inputmode="numeric" maxlength="10"
+                                   pattern="(059|056)[0-9]{7}"
+                                   placeholder="0599123456"
+                                   title="{{ $isAr ? 'يجب أن يبدأ الرقم بـ 059 أو 056 ويتكون من 10 أرقام' : 'Must start with 059 or 056 and be 10 digits' }}"
+                                   oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)"
                                    class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2 text-sm font-semibold focus:outline-none focus:border-sanad-primary">
+                            @error('phone') <span class="text-xs text-red-600 font-bold mt-1 block">{{ $message }}</span> @enderror
                         </div>
                     </div>
 

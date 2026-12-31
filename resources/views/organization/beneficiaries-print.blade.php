@@ -29,6 +29,7 @@
         th { background: #E6F4F1; color: #0A4D45; text-align: start; padding: 10px; font-weight: 800; border-bottom: 1px solid #CBD5E1; }
         td { padding: 9px 10px; border-bottom: 1px solid #E2E8F0; }
         .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+        td.ltr, th.ltr { display: table-cell; }
         .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; background: #E6F4F1; color: #0F6A5F; }
         .footer { background: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 12px 26px; font-size: 11px; color: #64748B; display: flex; justify-content: space-between; }
         @page { size: A4 landscape; margin: 0; }

@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\ActivityLog;
 use App\Models\Governorate;
 use App\Models\User;
+use App\Services\SmsService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -32,7 +33,7 @@ class UserProfile extends Component
         $user = auth()->user();
         $this->name = (string) $user->name;
         $this->email = (string) $user->email;
-        $this->phone = (string) ($user->phone ?? '');
+        $this->phone = $user->phone ? SmsService::toLocalPalestinianMobile($user->phone) : '';
         $this->organizationName = (string) ($user->organization_name ?? '');
         $this->governorateId = $user->governorate_id;
     }
@@ -42,12 +43,16 @@ class UserProfile extends Component
         /** @var User $user */
         $user = auth()->user();
 
+        $this->phone = trim($this->phone) !== '' ? substr(preg_replace('/\D+/', '', $this->phone), 0, 10) : '';
+
         $this->validate([
             'name' => 'required|string|max:120',
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
-            'phone' => 'nullable|string|max:32',
+            'phone' => ['nullable', 'regex:' . SmsService::LOCAL_MOBILE_REGEX],
             'organizationName' => 'nullable|string|max:160',
             'governorateId' => 'nullable|exists:governorates,id',
+        ], [
+            'phone.regex' => SmsService::mobileValidationMessage(),
         ]);
 
         $user->update([

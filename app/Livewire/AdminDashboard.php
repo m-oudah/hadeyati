@@ -138,6 +138,8 @@ class AdminDashboard extends Component
     public ?int $viewingIncompleteId = null;
 
     // Organization Campaigns Management
+    public ?int $selectedCampaignOrgId = null;
+    public string $campOrgSearch = '';
     public string $campSearch = '';
     public string $campFilterStatus = 'all'; // all | draft | pending_payment | in_progress | completed
 
@@ -561,13 +563,16 @@ class AdminDashboard extends Component
             'itemImageUpload' => 'nullable|image|max:4096',
         ]);
 
-        $imagePath = $this->itemExistingImage ?: 'images/item-flour.jpg';
+        $imagePath = $this->itemExistingImage ?: 'images/fallback-basket.jpg';
         if ($this->itemImageUpload) {
-            File::ensureDirectoryExists(public_path('images/items'));
+            File::ensureDirectoryExists(public_path('uploads/products'));
             $ext = strtolower($this->itemImageUpload->getClientOriginalExtension() ?: 'jpg');
-            $filename = Str::slug($this->itemNameEn ?: 'item') . '-' . substr(bin2hex(random_bytes(3)), 0, 6) . '.' . $ext;
-            file_put_contents(public_path('images/items/' . $filename), file_get_contents($this->itemImageUpload->getRealPath()));
-            $imagePath = 'images/items/' . $filename;
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                $ext = 'jpg';
+            }
+            $filename = Str::slug($this->itemNameEn ?: 'product') . '-' . substr(bin2hex(random_bytes(3)), 0, 6) . '.' . $ext;
+            file_put_contents(public_path('uploads/products/' . $filename), file_get_contents($this->itemImageUpload->getRealPath()));
+            $imagePath = 'uploads/products/' . $filename;
         }
 
         $priceUsd = round(((float) $this->itemPriceNis) / $this->nisRate(), 2);
@@ -670,12 +675,16 @@ class AdminDashboard extends Component
 
     public function addBeneficiary(): void
     {
+        $this->benPhone = substr(preg_replace('/\D+/', '', $this->benPhone), 0, 10);
+
         $this->validate([
             'benName' => 'required|string|max:120',
-            'benPhone' => 'required|string|max:32',
+            'benPhone' => ['required', 'regex:' . SmsService::LOCAL_MOBILE_REGEX],
             'benGovernorateId' => 'required|exists:governorates,id',
             'benFamilySize' => 'required|integer|min:1|max:20',
             'benCooldownDays' => 'required|integer|min:1|max:90',
+        ], [
+            'benPhone.regex' => SmsService::mobileValidationMessage(),
         ]);
 
         $normalized = SmsService::normalizePalestinianPhone($this->benPhone);
@@ -875,6 +884,28 @@ class AdminDashboard extends Component
 
     public function updatedIncSearch(): void
     {
+        $this->resetPage();
+    }
+
+    public function selectCampaignOrg(int $orgId): void
+    {
+        $this->selectedCampaignOrgId = $orgId;
+        $this->campSearch = '';
+        $this->campFilterStatus = 'all';
+        $this->campBenSearch = '';
+        $this->campBenFilterBatchId = '';
+        $this->campBenFilterStatus = 'all';
+        $this->resetPage();
+    }
+
+    public function backToCampaignOrgs(): void
+    {
+        $this->selectedCampaignOrgId = null;
+        $this->campSearch = '';
+        $this->campFilterStatus = 'all';
+        $this->campBenSearch = '';
+        $this->campBenFilterBatchId = '';
+        $this->campBenFilterStatus = 'all';
         $this->resetPage();
     }
 
@@ -1157,7 +1188,7 @@ class AdminDashboard extends Component
         $this->editingBeneficiaryId = $ben->id;
         $this->editBenName = (string) ($ben->full_name_encrypted ?? '');
         $this->editBenNationalId = (string) ($ben->national_id_encrypted ?? '');
-        $this->editBenPhone = (string) ($ben->phone_encrypted ?? '');
+        $this->editBenPhone = $ben->phone_encrypted ? SmsService::toLocalPalestinianMobile($ben->phone_encrypted) : '';
         $this->editBenGovernorateId = $ben->governorate_id;
         $this->editBenCityId = $ben->city_id;
         $this->editBenNeighborhood = (string) ($ben->neighborhood ?? '');
@@ -1189,13 +1220,12 @@ class AdminDashboard extends Component
         }
 
         $this->editBenNationalId = substr(preg_replace('/\D+/', '', $this->editBenNationalId), 0, 9);
-        $digitsPhone = preg_replace('/\D+/', '', $this->editBenPhone);
-        $this->editBenPhone = $digitsPhone;
+        $this->editBenPhone = substr(preg_replace('/\D+/', '', $this->editBenPhone), 0, 10);
 
         $this->validate([
             'editBenName' => 'required|string|max:140',
             'editBenNationalId' => 'required|digits:9',
-            'editBenPhone' => 'required|digits_between:9,15',
+            'editBenPhone' => ['required', 'regex:' . SmsService::LOCAL_MOBILE_REGEX],
             'editBenGovernorateId' => 'required|exists:governorates,id',
             'editBenCityId' => 'nullable|exists:cities,id',
             'editBenNeighborhood' => 'nullable|string|max:120',
@@ -1210,7 +1240,7 @@ class AdminDashboard extends Component
             'editBenNationalId.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال رقم هوية رب الأسرة (9 أرقام).' : 'National ID is required.',
             'editBenNationalId.digits' => app()->getLocale() === 'ar' ? 'رقم الهوية يجب أن يتكون من 9 أرقام فقط.' : 'National ID must be 9 digits.',
             'editBenPhone.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال رقم التواصل.' : 'Contact phone is required.',
-            'editBenPhone.digits_between' => app()->getLocale() === 'ar' ? 'رقم التواصل يجب أن يكون أرقاماً فقط (9 إلى 15 رقماً).' : 'Phone must contain digits only.',
+            'editBenPhone.regex' => SmsService::mobileValidationMessage(),
         ]);
 
         if (BeneficiaryPool::existsByNationalId($this->editBenNationalId, $this->editingBeneficiaryId)) {
@@ -1655,7 +1685,7 @@ class AdminDashboard extends Component
         $this->userEmail = $user->email;
         $this->userPassword = '';
         $this->userRole = $user->role;
-        $this->userPhone = (string) ($user->phone ?? '');
+        $this->userPhone = $user->phone ? SmsService::toLocalPalestinianMobile($user->phone) : '';
         $this->userOrgName = (string) ($user->organization_name ?? '');
         $this->userGovernorateId = $user->governorate_id;
         $this->userIsActive = (bool) $user->is_active;
@@ -1673,6 +1703,8 @@ class AdminDashboard extends Component
     public function saveUser(): void
     {
         $isEditing = $this->editingUserId !== null;
+        $this->userPhone = trim($this->userPhone) !== '' ? substr(preg_replace('/\D+/', '', $this->userPhone), 0, 10) : '';
+
         $rules = [
             'userName' => 'required|string|max:120',
             'userEmail' => [
@@ -1682,14 +1714,16 @@ class AdminDashboard extends Component
                 Rule::unique('users', 'email')->ignore($this->editingUserId),
             ],
             'userRole' => ['required', Rule::in([User::ROLE_ADMIN, User::ROLE_ORGANIZATION, User::ROLE_DISTRIBUTOR, User::ROLE_CUSTOMER])],
-            'userPhone' => 'nullable|string|max:32',
+            'userPhone' => ['nullable', 'regex:' . SmsService::LOCAL_MOBILE_REGEX],
             'userOrgName' => 'nullable|string|max:160',
             'userGovernorateId' => 'nullable|exists:governorates,id',
             'userIsActive' => 'boolean',
             'userPassword' => $isEditing ? 'nullable|string|min:6|max:100' : 'required|string|min:6|max:100',
         ];
 
-        $this->validate($rules);
+        $this->validate($rules, [
+            'userPhone.regex' => SmsService::mobileValidationMessage(),
+        ]);
 
         // Prevent current admin from demoting or deactivating their own account
         if ($isEditing && $this->editingUserId === auth()->id()) {
@@ -1873,90 +1907,144 @@ class AdminDashboard extends Component
 
     public function render()
     {
-        $nisRate = $this->nisRate();
-        $revenueUsd = (float) Order::query()
-            ->where('payment_status', 'paid')
-            ->where('delivery_status', '!=', 'cancelled')
-            ->sum('total_usd');
+        $nisRate = \App\Services\CurrencyService::ILS_RATE;
+        $tab = $this->activeTab;
 
-        $basketsQuery = Item::query()
-            ->with(['category', 'basketItems'])
-            ->whereIn('type', ['basket', 'custom_basket'])
-            ->orderBy('sort_order');
+        // 1. Overview KPIs & Counters (ONLY loaded on 'overview' tab)
+        $revenueUsd = 0.0;
+        $undeliveredOrdersCount = 0;
+        $pendingOrgCampaignsCount = 0;
+        $undeliveredBlindOrdersCount = 0;
+        $kpis = [
+            'paid_orders' => 0,
+            'revenue_nis' => 0.0,
+            'delivered_otp' => 0,
+            'delivered_exception' => 0,
+            'beneficiaries' => 0,
+            'org_batches' => 0,
+            'new_tickets' => 0,
+        ];
 
-        if ($this->basketFilterCategoryId) {
-            $basketsQuery->where('category_id', $this->basketFilterCategoryId);
-        }
-        if (trim($this->basketSearch) !== '') {
-            $term = '%' . trim($this->basketSearch) . '%';
-            $basketsQuery->where(function ($q) use ($term) {
-                $q->where('name_ar', 'like', $term)->orWhere('name_en', 'like', $term);
-            });
-        }
+        if ($tab === 'overview') {
+            $revenueUsd = (float) Order::query()
+                ->where('payment_status', 'paid')
+                ->where('delivery_status', '!=', 'cancelled')
+                ->sum('total_usd');
 
-        $basketsList = $basketsQuery->get()->filter(function (Item $b) use ($nisRate) {
-            $priceNis = (float) $b->price_usd * $nisRate;
-            return match ($this->basketFilterPrice) {
-                'under_150' => $priceNis < 150,
-                '150_250' => $priceNis >= 150 && $priceNis <= 250,
-                'over_250' => $priceNis > 250,
-                default => true,
-            };
-        })->values();
+            $undeliveredOrdersCount = Order::query()
+                ->whereNull('organization_batch_id')
+                ->where('payment_status', 'paid')
+                ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
+                ->count();
 
-        $singleItemsQuery = Item::query()
-            ->with('category')
-            ->where('type', 'single_item')
-            ->orderByDesc('id');
+            $pendingOrgCampaignsCount = OrganizationBatch::query()
+                ->whereNotIn('status', ['completed', 'draft'])
+                ->count();
 
-        $selectedCatIds = array_values(array_unique(array_filter(array_map('intval', $this->itemFilterCategoryIds))));
-        if (!empty($selectedCatIds)) {
-            $singleItemsQuery->whereIn('category_id', $selectedCatIds);
-        } elseif ($this->itemFilterCategoryId) {
-            $singleItemsQuery->where('category_id', $this->itemFilterCategoryId);
-        }
-        if ($this->itemFilterStatus === 'available') {
-            $singleItemsQuery->where('is_active', true);
-        } elseif ($this->itemFilterStatus === 'hidden') {
-            $singleItemsQuery->where('is_active', false);
-        }
-        if (trim($this->itemSearch) !== '') {
-            $term = '%' . trim($this->itemSearch) . '%';
-            $singleItemsQuery->where(function ($q) use ($term) {
-                $q->where('name_ar', 'like', $term)
-                  ->orWhere('name_en', 'like', $term)
-                  ->orWhere('unit_size_ar', 'like', $term)
-                  ->orWhere('unit_size_en', 'like', $term)
-                  ->orWhereHas('category', function ($cq) use ($term) {
-                      $cq->where('name_ar', 'like', $term)->orWhere('name_en', 'like', $term);
-                  });
-            });
+            $undeliveredBlindOrdersCount = Order::query()
+                ->where('payment_status', 'paid')
+                ->where('fulfillment_mode', 'blind_pool')
+                ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
+                ->count();
+
+            $kpis = [
+                'paid_orders' => Order::query()->where('payment_status', 'paid')->where('delivery_status', '!=', 'cancelled')->count(),
+                'revenue_nis' => round($revenueUsd * $nisRate, 2),
+                'delivered_otp' => Order::query()->where('delivery_status', 'delivered_otp')->count(),
+                'delivered_exception' => Order::query()->where('delivery_status', 'delivered_exception')->count(),
+                'beneficiaries' => BeneficiaryPool::query()->where('is_verified', true)->where('is_active', true)->count(),
+                'org_batches' => OrganizationBatch::query()->count(),
+                'new_tickets' => ContactMessage::query()->where('status', 'new')->count(),
+            ];
         }
 
+        // 2. Baskets tab (ONLY loaded on 'baskets' tab)
+        $basketsList = collect();
+        $basketCategories = collect();
+        $presetItems = collect();
+        if ($tab === 'baskets') {
+            $basketsQuery = Item::query()
+                ->with(['category', 'basketItems'])
+                ->whereIn('type', ['basket', 'custom_basket'])
+                ->orderBy('sort_order');
+
+            if ($this->basketFilterCategoryId) {
+                $basketsQuery->where('category_id', $this->basketFilterCategoryId);
+            }
+            if (trim($this->basketSearch) !== '') {
+                $term = '%' . trim($this->basketSearch) . '%';
+                $basketsQuery->where(function ($q) use ($term) {
+                    $q->where('name_ar', 'like', $term)->orWhere('name_en', 'like', $term);
+                });
+            }
+
+            $basketsList = $basketsQuery->get()->filter(function (Item $b) use ($nisRate) {
+                $priceNis = (float) $b->price_usd * $nisRate;
+                return match ($this->basketFilterPrice) {
+                    'under_150' => $priceNis < 150,
+                    '150_250' => $priceNis >= 150 && $priceNis <= 250,
+                    'over_250' => $priceNis > 250,
+                    default => true,
+                };
+            })->values();
+
+            $basketCategories = Category::query()->forBaskets()->orderBy('sort_order')->get();
+            if ($this->showBasketModal) {
+                $presetItems = Item::query()->where('is_active', true)->orderBy('sort_order')->get();
+            }
+        }
+
+        // 3. Catalog (Single Items) tab (ONLY loaded on 'catalog' tab)
+        $singleItemsList = collect();
+        $singleItemCategories = collect();
+        if ($tab === 'catalog') {
+            $singleItemsQuery = Item::query()
+                ->with('category')
+                ->where('type', 'single_item')
+                ->orderByDesc('id');
+
+            $selectedCatIds = array_values(array_unique(array_filter(array_map('intval', $this->itemFilterCategoryIds))));
+            if (!empty($selectedCatIds)) {
+                $singleItemsQuery->whereIn('category_id', $selectedCatIds);
+            } elseif ($this->itemFilterCategoryId) {
+                $singleItemsQuery->where('category_id', $this->itemFilterCategoryId);
+            }
+            if ($this->itemFilterStatus === 'available') {
+                $singleItemsQuery->where('is_active', true);
+            } elseif ($this->itemFilterStatus === 'hidden') {
+                $singleItemsQuery->where('is_active', false);
+            }
+            if (trim($this->itemSearch) !== '') {
+                $term = '%' . trim($this->itemSearch) . '%';
+                $singleItemsQuery->where(function ($q) use ($term) {
+                    $q->where('name_ar', 'like', $term)
+                      ->orWhere('name_en', 'like', $term)
+                      ->orWhere('unit_size_ar', 'like', $term)
+                      ->orWhere('unit_size_en', 'like', $term)
+                      ->orWhereHas('category', function ($cq) use ($term) {
+                          $cq->where('name_ar', 'like', $term)->orWhere('name_en', 'like', $term);
+                      });
+                });
+            }
+
+            $singleItemsList = $singleItemsQuery->paginate(10);
+            $singleItemCategories = Category::query()
+                ->forSingleItems()
+                ->withCount(['items' => fn ($q) => $q->where('type', 'single_item')])
+                ->orderBy('sort_order')
+                ->get();
+        }
+
+        // 4. Viewing Order Modal (ONLY when modal open)
         $viewingOrder = $this->viewingOrderId
             ? Order::query()
                 ->with(['governorate', 'city', 'pickupPoint', 'distributor', 'donor', 'beneficiary.governorate', 'batch', 'items', 'packaging', 'verification'])
                 ->find($this->viewingOrderId)
             : null;
 
-        $undeliveredOrdersCount = Order::query()
-            ->whereNull('organization_batch_id')
-            ->where('payment_status', 'paid')
-            ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
-            ->count();
-
-        $pendingOrgCampaignsCount = OrganizationBatch::query()
-            ->whereNotIn('status', ['completed', 'draft'])
-            ->count();
-
-        $undeliveredBlindOrdersCount = Order::query()
-            ->where('payment_status', 'paid')
-            ->where('fulfillment_mode', 'blind_pool')
-            ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
-            ->count();
-
+        // 5. Blind Orders tab
         $paginatedBlindOrders = null;
-        if ($this->activeTab === 'blind-orders') {
+        if ($tab === 'blind-orders') {
             $blindQuery = Order::query()
                 ->with(['governorate', 'distributor', 'beneficiary.governorate', 'verification', 'items.item'])
                 ->where('fulfillment_mode', 'blind_pool');
@@ -1992,19 +2080,18 @@ class AdminDashboard extends Component
             $paginatedBlindOrders = $blindQuery->paginate(15);
         }
 
-        $blindPoolOrders = collect();
+        // 6. Active Beneficiaries dropdown (ONLY needed on 'orders' and 'blind-orders')
+        $allActiveBeneficiaries = in_array($tab, ['orders', 'blind-orders'], true)
+            ? BeneficiaryPool::query()->with('governorate')->where('is_active', true)->orderBy('governorate_id')->get()
+            : collect();
 
-        $allActiveBeneficiaries = BeneficiaryPool::query()
-            ->with('governorate')
-            ->where('is_active', true)
-            ->orderBy('governorate_id')
-            ->get();
+        // 7. Individual Orders tab (ONLY loaded on 'orders' tab)
+        $paginatedOrders = null;
+        if ($tab === 'orders') {
+            $ordersQuery = Order::query()
+                ->with(['governorate', 'distributor', 'verification', 'items.item'])
+                ->whereNull('organization_batch_id');
 
-        // Individual orders only (Organization campaign orders are managed inside /admin/campaigns)
-        $ordersQuery = Order::query()
-            ->with(['governorate', 'distributor', 'verification', 'items.item'])
-            ->whereNull('organization_batch_id');
-        if ($this->activeTab === 'orders') {
             if (trim($this->orderSearch) !== '') {
                 $term = '%' . trim($this->orderSearch) . '%';
                 $ordersQuery->where(function ($q) use ($term) {
@@ -2030,16 +2117,13 @@ class AdminDashboard extends Component
                 'total_asc' => $ordersQuery->orderBy('total_usd', 'asc'),
                 default => $ordersQuery->latest(),
             };
-        } else {
-            $ordersQuery->latest();
+
+            $paginatedOrders = $ordersQuery->paginate(15);
         }
 
-        $paginatedOrders = $this->activeTab === 'orders'
-            ? $ordersQuery->paginate(15)
-            : null;
-
+        // 8. Activity Logs tab
         $activityLogs = null;
-        if ($this->activeTab === 'activity-logs' && \Illuminate\Support\Facades\Schema::hasTable('activity_logs')) {
+        if ($tab === 'activity-logs' && \Illuminate\Support\Facades\Schema::hasTable('activity_logs')) {
             $logsQuery = ActivityLog::query()->latest('created_at');
             if ($this->logCategory !== 'all') {
                 $logsQuery->where('category', $this->logCategory);
@@ -2060,8 +2144,9 @@ class AdminDashboard extends Component
             $activityLogs = $logsQuery->paginate(20);
         }
 
+        // 9. Beneficiaries tab
         $paginatedBeneficiaries = null;
-        if ($this->activeTab === 'beneficiaries') {
+        if ($tab === 'beneficiaries') {
             $benQuery = BeneficiaryPool::query()->with(['governorate', 'city']);
             if ($this->benFilterGovernorateId) {
                 $benQuery->where('governorate_id', $this->benFilterGovernorateId);
@@ -2112,9 +2197,10 @@ class AdminDashboard extends Component
             }
         }
 
+        // 10. Users tab
         $paginatedUsers = null;
         $userRoleCounts = [];
-        if ($this->activeTab === 'users') {
+        if ($tab === 'users') {
             $usersQuery = User::query()->with('governorate')->latest('id');
             if ($this->userFilterRole !== 'all') {
                 $usersQuery->where('role', $this->userFilterRole);
@@ -2143,8 +2229,9 @@ class AdminDashboard extends Component
             ];
         }
 
+        // 11. Categories tab
         $managedCategories = collect();
-        if ($this->activeTab === 'categories') {
+        if ($tab === 'categories') {
             $catsQuery = Category::query()->withCount('items')->orderBy('sort_order')->orderBy('id');
             if ($this->catFilterScope !== 'all' && \Illuminate\Support\Facades\Schema::hasColumn('categories', 'scope')) {
                 $catsQuery->where('scope', $this->catFilterScope);
@@ -2158,20 +2245,10 @@ class AdminDashboard extends Component
             $managedCategories = $catsQuery->get();
         }
 
-        $singleItemCategories = Category::query()
-            ->forSingleItems()
-            ->withCount(['items' => fn ($q) => $q->where('type', 'single_item')])
-            ->orderBy('sort_order')
-            ->get();
-
-        $basketCategories = Category::query()
-            ->forBaskets()
-            ->orderBy('sort_order')
-            ->get();
-
+        // 12. Incomplete Orders tab
         $paginatedIncompleteOrders = null;
         $viewingIncompleteOrder = null;
-        if ($this->activeTab === 'incomplete-orders' && \Illuminate\Support\Facades\Schema::hasTable('cart_items')) {
+        if ($tab === 'incomplete-orders' && \Illuminate\Support\Facades\Schema::hasTable('cart_items')) {
             $incQuery = CartItem::query()
                 ->with(['user', 'item'])
                 ->where('status', CartItem::STATUS_UNPAID)
@@ -2195,88 +2272,132 @@ class AdminDashboard extends Component
             }
         }
 
+        // 13 & 14. Organization Campaigns & Campaign Beneficiaries tabs
+        // Both start with Organization Cards -> then show ONLY that selected organization's campaigns or beneficiaries
+        $campaignOrganizations = collect();
+        $selectedCampaignOrg = null;
         $paginatedCampaigns = null;
-        if ($this->activeTab === 'campaigns') {
-            $campQuery = OrganizationBatch::query()
-                ->with(['organization', 'governorate', 'orders.items', 'orders.governorate'])
-                ->latest();
-
-            if ($this->campFilterStatus === 'draft') {
-                $campQuery->where('status', 'draft');
-            } elseif ($this->campFilterStatus === 'pending_payment') {
-                $campQuery->where('status', '!=', 'draft')->where('payment_status', '!=', 'paid');
-            } elseif ($this->campFilterStatus === 'in_progress') {
-                $campQuery->whereIn('status', ['ready_for_distribution', 'in_progress'])->where('payment_status', 'paid');
-            } elseif ($this->campFilterStatus === 'completed') {
-                $campQuery->where('status', 'completed');
-            }
-
-            if (trim($this->campSearch) !== '') {
-                $term = '%' . trim($this->campSearch) . '%';
-                $campQuery->where(function ($q) use ($term) {
-                    $q->where('title', 'like', $term)
-                      ->orWhere('batch_code', 'like', $term)
-                      ->orWhereHas('organization', fn ($oq) => $oq->where('name', 'like', $term)->orWhere('organization_name', 'like', $term));
-                });
-            }
-
-            $paginatedCampaigns = $campQuery->paginate(12);
-        }
-
         $paginatedCampaignBeneficiaries = null;
         $allCampaignsForFilter = collect();
-        if ($this->activeTab === 'campaign-beneficiaries') {
-            $allCampaignsForFilter = OrganizationBatch::query()
-                ->where('status', '!=', 'draft')
-                ->latest()
-                ->get(['id', 'title', 'batch_code']);
 
-            $cbQuery = Order::query()
-                ->with(['batch.organization', 'governorate', 'distributor', 'beneficiary', 'items.item'])
-                ->whereNotNull('organization_batch_id')
-                ->where('delivery_status', '!=', 'cancelled')
-                ->latest();
+        if (in_array($tab, ['campaigns', 'campaign-beneficiaries'], true)) {
+            if ($this->selectedCampaignOrgId) {
+                $selectedCampaignOrg = User::query()
+                    ->with('governorate')
+                    ->where('role', User::ROLE_ORGANIZATION)
+                    ->find($this->selectedCampaignOrgId);
 
-            if ($this->campBenFilterBatchId !== '' && $this->campBenFilterBatchId !== null) {
-                $cbQuery->where('organization_batch_id', (int) $this->campBenFilterBatchId);
+                if (!$selectedCampaignOrg) {
+                    $this->selectedCampaignOrgId = null;
+                }
             }
 
-            if ($this->campBenFilterStatus === 'delivered') {
-                $cbQuery->whereIn('delivery_status', ['delivered_otp', 'delivered_exception']);
-            } elseif ($this->campBenFilterStatus === 'pending') {
-                $cbQuery->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled']);
-            }
+            if (!$selectedCampaignOrg) {
+                $orgsQuery = User::query()
+                    ->with('governorate')
+                    ->where('role', User::ROLE_ORGANIZATION)
+                    ->withCount([
+                        'organizationBatches as total_campaigns_count',
+                        'organizationBatches as active_campaigns_count' => fn ($q) => $q->whereNotIn('status', ['completed', 'draft']),
+                        'organizationBatches as completed_campaigns_count' => fn ($q) => $q->where('status', 'completed'),
+                        'organizationBatches as draft_campaigns_count' => fn ($q) => $q->where('status', 'draft'),
+                    ])
+                    ->withSum('organizationBatches as total_recipients_sum', 'total_recipients')
+                    ->withSum('organizationBatches as total_amount_usd_sum', 'total_amount_usd')
+                    ->orderByDesc('active_campaigns_count')
+                    ->orderByDesc('total_campaigns_count')
+                    ->orderBy('name');
 
-            if (trim($this->campBenSearch) !== '') {
-                $needle = mb_strtolower(trim($this->campBenSearch));
-                $filtered = $cbQuery->get()->filter(function (Order $ord) use ($needle) {
-                    $haystack = mb_strtolower(implode(' ', array_filter([
-                        $ord->order_number,
-                        $ord->recipient_name_encrypted,
-                        $ord->recipient_phone_encrypted,
-                        $ord->beneficiary?->code,
-                        $ord->batch?->title,
-                        $ord->batch?->batch_code,
-                        $ord->batch?->organization?->organization_name,
-                        $ord->batch?->organization?->name,
-                    ])));
-                    return str_contains($haystack, $needle);
-                })->values();
+                if (trim($this->campOrgSearch) !== '') {
+                    $term = '%' . trim($this->campOrgSearch) . '%';
+                    $orgsQuery->where(function ($q) use ($term) {
+                        $q->where('name', 'like', $term)
+                          ->orWhere('organization_name', 'like', $term)
+                          ->orWhere('email', 'like', $term)
+                          ->orWhere('phone', 'like', $term);
+                    });
+                }
 
-                $perPage = 15;
-                $page = \Illuminate\Pagination\Paginator::resolveCurrentPage('page');
-                $paginatedCampaignBeneficiaries = new \Illuminate\Pagination\LengthAwarePaginator(
-                    $filtered->forPage($page, $perPage)->values(),
-                    $filtered->count(),
-                    $perPage,
-                    $page,
-                    ['path' => request()->url(), 'query' => request()->query()]
-                );
-            } else {
-                $paginatedCampaignBeneficiaries = $cbQuery->paginate(15);
+                $campaignOrganizations = $orgsQuery->get();
+            } elseif ($tab === 'campaigns') {
+                $campQuery = OrganizationBatch::query()
+                    ->with(['organization', 'governorate', 'orders.items', 'orders.governorate'])
+                    ->where('organization_id', $selectedCampaignOrg->id)
+                    ->latest();
+
+                if ($this->campFilterStatus === 'draft') {
+                    $campQuery->where('status', 'draft');
+                } elseif ($this->campFilterStatus === 'pending_payment') {
+                    $campQuery->where('status', '!=', 'draft')->where('payment_status', '!=', 'paid');
+                } elseif ($this->campFilterStatus === 'in_progress') {
+                    $campQuery->whereIn('status', ['ready_for_distribution', 'in_progress'])->where('payment_status', 'paid');
+                } elseif ($this->campFilterStatus === 'completed') {
+                    $campQuery->where('status', 'completed');
+                }
+
+                if (trim($this->campSearch) !== '') {
+                    $term = '%' . trim($this->campSearch) . '%';
+                    $campQuery->where(function ($q) use ($term) {
+                        $q->where('title', 'like', $term)
+                          ->orWhere('batch_code', 'like', $term);
+                    });
+                }
+
+                $paginatedCampaigns = $campQuery->paginate(12);
+            } elseif ($tab === 'campaign-beneficiaries') {
+                $allCampaignsForFilter = OrganizationBatch::query()
+                    ->where('organization_id', $selectedCampaignOrg->id)
+                    ->where('status', '!=', 'draft')
+                    ->latest()
+                    ->get(['id', 'title', 'batch_code']);
+
+                $cbQuery = Order::query()
+                    ->with(['batch.organization', 'governorate', 'distributor', 'beneficiary', 'items.item'])
+                    ->whereNotNull('organization_batch_id')
+                    ->where('delivery_status', '!=', 'cancelled')
+                    ->whereHas('batch', fn ($bq) => $bq->where('organization_id', $selectedCampaignOrg->id))
+                    ->latest();
+
+                if ($this->campBenFilterBatchId !== '' && $this->campBenFilterBatchId !== null) {
+                    $cbQuery->where('organization_batch_id', (int) $this->campBenFilterBatchId);
+                }
+
+                if ($this->campBenFilterStatus === 'delivered') {
+                    $cbQuery->whereIn('delivery_status', ['delivered_otp', 'delivered_exception']);
+                } elseif ($this->campBenFilterStatus === 'pending') {
+                    $cbQuery->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled']);
+                }
+
+                if (trim($this->campBenSearch) !== '') {
+                    $needle = mb_strtolower(trim($this->campBenSearch));
+                    $filtered = $cbQuery->get()->filter(function (Order $ord) use ($needle) {
+                        $haystack = mb_strtolower(implode(' ', array_filter([
+                            $ord->order_number,
+                            $ord->recipient_name_encrypted,
+                            $ord->recipient_phone_encrypted,
+                            $ord->beneficiary?->code,
+                            $ord->batch?->title,
+                            $ord->batch?->batch_code,
+                        ])));
+                        return str_contains($haystack, $needle);
+                    })->values();
+
+                    $perPage = 15;
+                    $page = \Illuminate\Pagination\Paginator::resolveCurrentPage('page');
+                    $paginatedCampaignBeneficiaries = new \Illuminate\Pagination\LengthAwarePaginator(
+                        $filtered->forPage($page, $perPage)->values(),
+                        $filtered->count(),
+                        $perPage,
+                        $page,
+                        ['path' => request()->url(), 'query' => request()->query()]
+                    );
+                } else {
+                    $paginatedCampaignBeneficiaries = $cbQuery->paginate(15);
+                }
             }
         }
 
+        // 15. Beneficiary History Modal (ONLY when modal open)
         $historyBeneficiary = null;
         $historyOrders = collect();
         if ($this->historyBeneficiaryId) {
@@ -2286,53 +2407,62 @@ class AdminDashboard extends Component
             }
         }
 
+        // Lazy-load secondary lookups ONLY for tabs that actually render them
+        $categories = in_array($tab, ['baskets', 'catalog', 'categories'], true)
+            ? Category::query()->orderBy('sort_order')->get()
+            : collect();
+
+        $governorates = in_array($tab, ['orders', 'blind-orders', 'beneficiaries', 'users', 'settings'], true)
+            ? ($tab === 'beneficiaries'
+                ? Governorate::query()->with('cities')->orderBy('sort_order')->get()
+                : Governorate::query()->orderBy('sort_order')->get())
+            : collect();
+
+        $distributors = in_array($tab, ['orders', 'blind-orders'], true)
+            ? User::query()->where('role', User::ROLE_DISTRIBUTOR)->get()
+            : collect();
+
         return view('livewire.admin-dashboard', [
             'nisRate' => $nisRate,
             'historyBeneficiary' => $historyBeneficiary,
             'historyOrders' => $historyOrders,
-            'categories' => Category::query()->orderBy('sort_order')->get(),
+            'categories' => $categories,
             'singleItemCategories' => $singleItemCategories,
             'basketCategories' => $basketCategories,
             'managedCategories' => $managedCategories,
-            'singleItemsList' => $this->activeTab === 'catalog' ? $singleItemsQuery->paginate(10) : collect(),
+            'singleItemsList' => $singleItemsList,
             'basketsList' => $basketsList,
-            'presetItems' => Item::query()->where('is_active', true)->orderBy('sort_order')->get(),
-            'governorates' => Governorate::query()->with('cities')->orderBy('sort_order')->get(),
-            'beneficiaries' => $this->activeTab === 'beneficiaries' ? collect() : BeneficiaryPool::query()->with('governorate')->latest()->take(15)->get(),
+            'presetItems' => $presetItems,
+            'governorates' => $governorates,
+            'beneficiaries' => collect(),
             'paginatedBeneficiaries' => $paginatedBeneficiaries,
-            'editBenCities' => $this->editBenGovernorateId
+            'editBenCities' => ($tab === 'beneficiaries' && $this->editBenGovernorateId)
                 ? City::query()->where('governorate_id', $this->editBenGovernorateId)->orderBy('id')->get()
                 : collect(),
             'paginatedUsers' => $paginatedUsers,
             'userRoleCounts' => $userRoleCounts,
             'allActiveBeneficiaries' => $allActiveBeneficiaries,
-            'recentOrders' => $this->activeTab === 'orders' ? collect() : $ordersQuery->take(10)->get(),
+            'recentOrders' => collect(),
             'paginatedOrders' => $paginatedOrders,
             'paginatedBlindOrders' => $paginatedBlindOrders,
             'paginatedIncompleteOrders' => $paginatedIncompleteOrders,
             'viewingIncompleteOrder' => $viewingIncompleteOrder,
+            'campaignOrganizations' => $campaignOrganizations,
+            'selectedCampaignOrg' => $selectedCampaignOrg,
             'paginatedCampaigns' => $paginatedCampaigns,
             'paginatedCampaignBeneficiaries' => $paginatedCampaignBeneficiaries,
             'allCampaignsForFilter' => $allCampaignsForFilter,
             'pendingOrgCampaignsCount' => $pendingOrgCampaignsCount,
             'activityLogs' => $activityLogs,
-            'blindPoolOrders' => $blindPoolOrders,
+            'blindPoolOrders' => collect(),
             'undeliveredOrdersCount' => $undeliveredOrdersCount,
             'undeliveredBlindOrdersCount' => $undeliveredBlindOrdersCount,
             'viewingOrder' => $viewingOrder,
-            'distributors' => User::query()->where('role', User::ROLE_DISTRIBUTOR)->get(),
-            'smsTemplates' => SmsTemplate::all(),
-            'contactMessages' => ContactMessage::query()->latest()->take(20)->get(),
-            'backupsList' => $this->activeTab === 'backups' ? app(DatabaseBackupService::class)->listBackups() : [],
-            'kpis' => [
-                'paid_orders' => Order::query()->where('payment_status', 'paid')->where('delivery_status', '!=', 'cancelled')->count(),
-                'revenue_nis' => round($revenueUsd * $nisRate, 2),
-                'delivered_otp' => Order::query()->where('delivery_status', 'delivered_otp')->count(),
-                'delivered_exception' => Order::query()->where('delivery_status', 'delivered_exception')->count(),
-                'beneficiaries' => BeneficiaryPool::query()->where('is_verified', true)->where('is_active', true)->count(),
-                'org_batches' => OrganizationBatch::query()->count(),
-                'new_tickets' => ContactMessage::query()->where('status', 'new')->count(),
-            ],
+            'distributors' => $distributors,
+            'smsTemplates' => $tab === 'settings' ? SmsTemplate::all() : collect(),
+            'contactMessages' => $tab === 'contacts' ? ContactMessage::query()->latest()->take(20)->get() : collect(),
+            'backupsList' => $tab === 'backups' ? app(DatabaseBackupService::class)->listBackups() : [],
+            'kpis' => $kpis,
         ]);
     }
 }

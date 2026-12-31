@@ -36,7 +36,7 @@
             <li class="text-slate-300">/</li>
             <li>
                 <a href="{{ route('admin.section', ['section' => 'users']) }}" class="text-slate-500 hover:text-sanad-primary transition">
-                    {{ $isAr ? 'حسابات وصلاحيات المستخدمين' : 'Users & Permissions' }}
+                    {{ $isAr ? 'حسابات المستخدمين' : 'Users & Permissions' }}
                 </a>
             </li>
             <li class="text-slate-300">/</li>
@@ -96,9 +96,13 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-extrabold text-slate-600 mb-1.5">{{ $isAr ? 'رقم الجوال' : 'Phone Number' }}</label>
-                    <input type="tel" wire:model="phone" dir="ltr" placeholder="0599123456"
+                    <label class="block text-xs font-extrabold text-slate-600 mb-1.5">{{ $isAr ? 'رقم الجوال (059 / 056 — 10 أرقام)' : 'Mobile (059 / 056 — 10 digits)' }}</label>
+                    <input type="tel" wire:model="phone" dir="ltr" inputmode="numeric" maxlength="10"
+                           pattern="(059|056)[0-9]{7}" placeholder="0599123456"
+                           title="{{ $isAr ? 'يجب أن يبدأ الرقم بـ 059 أو 056 ويتكون من 10 أرقام' : 'Must start with 059 or 056 and be 10 digits' }}"
+                           oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)"
                            class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-4 py-2.5 text-sm font-semibold focus:border-sanad-primary focus:outline-none">
+                    @error('phone') <p class="text-red-600 text-xs font-bold mt-1">{{ $message }}</p> @enderror
                 </div>
 
                 <div>

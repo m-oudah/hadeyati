@@ -5,49 +5,51 @@ namespace App\Services;
 use App\Models\CurrencyRate;
 use Illuminate\Support\Collection;
 
+/**
+ * Platform operates strictly in Israeli New Shekel (ILS / ₪).
+ * Zero database queries — pure in-memory fixed ILS conversion & formatting.
+ */
 class CurrencyService
 {
+    public const ILS_RATE = 3.70;
+
+    protected static ?CurrencyRate $ilsRateInstance = null;
+
+    protected static function ilsRateModel(): CurrencyRate
+    {
+        if (self::$ilsRateInstance === null) {
+            self::$ilsRateInstance = new CurrencyRate([
+                'code' => 'ILS',
+                'symbol' => '₪',
+                'name_ar' => 'شيكل إسرائيلي',
+                'name_en' => 'Israeli Shekel',
+                'rate_from_usd' => self::ILS_RATE,
+                'is_active' => true,
+            ]);
+        }
+
+        return self::$ilsRateInstance;
+    }
+
     public function activeCurrencies(): Collection
     {
-        return CurrencyRate::query()->where('is_active', true)->get();
+        return collect([self::ilsRateModel()]);
     }
 
-    public function getRate(string $currencyCode): CurrencyRate
+    public function getRate(?string $currencyCode = 'ILS'): CurrencyRate
     {
-        $code = strtoupper($currencyCode);
-
-        return CurrencyRate::query()
-            ->where('code', $code)
-            ->where('is_active', true)
-            ->first()
-            ?? CurrencyRate::query()->where('code', 'USD')->first()
-            ?? new CurrencyRate([
-                'code' => 'USD',
-                'symbol' => '$',
-                'name_ar' => 'دولار أمريكي',
-                'name_en' => 'US Dollar',
-                'rate_from_usd' => 1.0,
-            ]);
+        return self::ilsRateModel();
     }
 
-    public function convertFromUsd(float $amountUsd, string $currencyCode): float
+    public function convertFromUsd(float $amountUsd, ?string $currencyCode = 'ILS'): float
     {
-        $rate = $this->getRate($currencyCode);
-        return round($amountUsd * (float) $rate->rate_from_usd, 2);
+        return round($amountUsd * self::ILS_RATE, 2);
     }
 
-    public function format(float $amountUsd, ?string $currencyCode = null): string
+    public function format(float $amountUsd, ?string $currencyCode = 'ILS'): string
     {
-        $code = strtoupper($currencyCode ?? session('currency', 'ILS'));
-        $rate = $this->getRate($code);
-        $converted = round($amountUsd * (float) $rate->rate_from_usd, 2);
+        $converted = round($amountUsd * self::ILS_RATE, 2);
 
-        return match ($rate->code) {
-            'USD' => '$' . number_format($converted, 2),
-            'EUR' => '€' . number_format($converted, 2),
-            'JOD' => number_format($converted, 2) . ' ' . $rate->symbol,
-            'ILS' => '₪' . number_format($converted, 2),
-            default => number_format($converted, 2) . ' ' . $rate->code,
-        };
+        return '₪' . number_format($converted, 2);
     }
 }

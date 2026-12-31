@@ -17,6 +17,7 @@ use App\Services\BlindOtpService;
 use App\Services\BlindPoolService;
 use App\Services\CurrencyService;
 use App\Services\DeliveryPricingService;
+use App\Services\GiftBagService;
 use App\Services\OrdersCounterService;
 use App\Services\SmsService;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,7 @@ class GiftCheckout extends Component
 
     public ?int $itemId = null;
     public ?int $activeCartItemId = null;
+    public bool $fromGiftBag = false;
     public int $quantity = 1; // Number of baskets
     public ?int $governorateId = null;
     public ?int $cityId = null;
@@ -89,7 +91,16 @@ class GiftCheckout extends Component
             $this->fulfillmentMode = 'blind_pool';
         }
 
-        if ($slug = request('item')) {
+        if (request()->boolean('from_bag')) {
+            $giftBag = app(GiftBagService::class);
+            $bagEntries = $giftBag->entries();
+            if ($bagEntries->isNotEmpty()) {
+                $this->fromGiftBag = true;
+                $this->itemId = $bagEntries->first()['item']->id;
+            }
+        }
+
+        if (!$this->fromGiftBag && ($slug = request('item'))) {
             $item = Item::query()->where('slug', $slug)->where('is_active', true)->first();
             $this->itemId = $item?->id;
         }
@@ -124,14 +135,18 @@ class GiftCheckout extends Component
             $this->donorEmail = auth()->user()->email;
         }
 
-        $this->loadDefaultComponentsForItem();
+        if ($this->fromGiftBag) {
+            $this->customComponents = app(GiftBagService::class)->toCustomComponents();
+        } else {
+            $this->loadDefaultComponentsForItem();
+        }
 
         // If authenticated, resume an existing unpaid cart item or auto-save this item into customer's cart as 'unpaid'
         if (auth()->check() && $this->itemId && \Illuminate\Support\Facades\Schema::hasTable('cart_items')) {
             $requestedCartId = request('cart_item') ? (int) request('cart_item') : null;
             $existing = null;
 
-            if ($requestedCartId) {
+            if (!$this->fromGiftBag && $requestedCartId) {
                 $existing = CartItem::query()
                     ->whereKey($requestedCartId)
                     ->where('user_id', auth()->id())
@@ -139,7 +154,7 @@ class GiftCheckout extends Component
                     ->first();
             }
 
-            if (!$existing) {
+            if (!$this->fromGiftBag && !$existing) {
                 $existing = CartItem::query()
                     ->where('user_id', auth()->id())
                     ->where('item_id', $this->itemId)
@@ -595,16 +610,14 @@ class GiftCheckout extends Component
         if ($this->fulfillmentMode === 'specific_recipient') {
             $this->recipientPhone = substr(preg_replace('/\D+/', '', $this->recipientPhone), 0, 10);
             $rules['recipientName'] = 'required|string|max:120';
-            $rules['recipientPhone'] = 'required|digits:10';
+            $rules['recipientPhone'] = ['required', 'regex:' . SmsService::LOCAL_MOBILE_REGEX];
         }
 
         $this->validate($rules, [
             'recipientPhone.required' => app()->getLocale() === 'ar'
                 ? 'يرجى إدخال رقم جوال المستفيد.'
                 : 'Please enter the recipient mobile number.',
-            'recipientPhone.digits' => app()->getLocale() === 'ar'
-                ? 'رقم الجوال يجب أن يتكون من أرقام فقط وبحد أقصى 10 أرقام (مثل 0599123456).'
-                : 'Mobile number must contain digits only and be exactly 10 digits (e.g. 0599123456).',
+            'recipientPhone.regex' => SmsService::mobileValidationMessage(),
         ]);
 
         if ($this->fulfillmentMode === 'specific_recipient') {
@@ -664,11 +677,10 @@ class GiftCheckout extends Component
     public function sendJawwalPayOtp(): void
     {
         $this->resetErrorBag(['jawwalPayPhone', 'jawwalPayOtp']);
-        $raw = trim($this->jawwalPayPhone);
-        if (!preg_match('/^\d{10}$/', $raw) || !SmsService::normalizePalestinianPhone($raw)) {
-            $this->addError('jawwalPayPhone', app()->getLocale() === 'ar'
-                ? 'رقم محفظة جوال بي يجب أن يتكون من 10 أرقام فقط بدون حروف (مثل 0599123456).'
-                : 'Jawwal Pay wallet number must be exactly 10 digits only (e.g. 0599123456).');
+        $raw = preg_replace('/\D+/', '', trim($this->jawwalPayPhone));
+        $this->jawwalPayPhone = substr($raw, 0, 10);
+        if (!preg_match(SmsService::LOCAL_MOBILE_REGEX, $this->jawwalPayPhone)) {
+            $this->addError('jawwalPayPhone', SmsService::mobileValidationMessage());
             return;
         }
 
@@ -717,7 +729,8 @@ class GiftCheckout extends Component
             $rules['cardExpiry'] = ['required', 'regex:/^(0[1-9]|1[0-2])\s*\/\s*\d{2,4}$/'];
             $rules['cardCvc'] = 'required|digits_between:3,4';
         } elseif ($this->paymentGateway === 'jawwal_pay') {
-            $rules['jawwalPayPhone'] = 'required|digits:10';
+            $this->jawwalPayPhone = substr(preg_replace('/\D+/', '', $this->jawwalPayPhone), 0, 10);
+            $rules['jawwalPayPhone'] = ['required', 'regex:' . SmsService::LOCAL_MOBILE_REGEX];
         }
 
         $this->validate($rules, [
@@ -728,7 +741,7 @@ class GiftCheckout extends Component
             'cardExpiry.regex' => app()->getLocale() === 'ar' ? 'صيغة تاريخ الانتهاء يجب أن تكون MM/YY.' : 'Expiry must be in MM/YY format.',
             'cardCvc.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال رمز الأمان CVC.' : 'Please enter the CVC code.',
             'jawwalPayPhone.required' => app()->getLocale() === 'ar' ? 'يرجى إدخال رقم محفظة جوال بي.' : 'Please enter your Jawwal Pay wallet number.',
-            'jawwalPayPhone.digits' => app()->getLocale() === 'ar' ? 'رقم محفظة جوال بي يجب أن يتكون من 10 أرقام فقط بدون حروف (مثل 0599123456).' : 'Jawwal Pay number must be exactly 10 digits only.',
+            'jawwalPayPhone.regex' => SmsService::mobileValidationMessage(),
         ]);
 
         if ($this->paymentGateway === 'stripe') {
@@ -880,11 +893,19 @@ class GiftCheckout extends Component
 
                 $order = Order::create($orderPayload);
 
+                $isMultiBag = $this->fromGiftBag && count($this->customComponents) > 1;
+                $snapAr = $isMultiBag
+                    ? ('هدية مخصصة (' . count($this->customComponents) . ' أصناف)')
+                    : $item->name_ar;
+                $snapEn = $isMultiBag
+                    ? ('Custom Gift (' . count($this->customComponents) . ' items)')
+                    : $item->name_en;
+
                 OrderItem::create([
                     'order_id' => $order->id,
                     'item_id' => $item->id,
-                    'item_name_ar_snapshot' => $item->name_ar,
-                    'item_name_en_snapshot' => $item->name_en,
+                    'item_name_ar_snapshot' => $snapAr,
+                    'item_name_en_snapshot' => $snapEn,
                     'unit_price_usd_snapshot' => $unitPriceUsd,
                     'quantity' => $this->quantity,
                     'line_total_usd_snapshot' => $subtotalUsd,
@@ -920,6 +941,11 @@ class GiftCheckout extends Component
         }
 
         $freshOrder = $paidOrder->fresh(['items', 'packaging', 'governorate', 'city', 'pickupPoint', 'beneficiary']);
+
+        if ($this->fromGiftBag) {
+            app(GiftBagService::class)->clear();
+            $this->dispatch('gift-bag-updated');
+        }
 
         // Mark saved cart item as paid so it leaves the unpaid remarketing queue
         if (auth()->check() && \Illuminate\Support\Facades\Schema::hasTable('cart_items')) {

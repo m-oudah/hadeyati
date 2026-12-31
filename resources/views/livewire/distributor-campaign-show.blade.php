@@ -173,6 +173,7 @@
                                         <div class="flex flex-wrap items-center gap-2">
                                             <input type="text"
                                                    wire:model="otpInputs.{{ $order->id }}"
+                                                   wire:keydown.enter.prevent="verifyDelivery({{ $order->id }})"
                                                    dir="ltr"
                                                    maxlength="6"
                                                    inputmode="numeric"

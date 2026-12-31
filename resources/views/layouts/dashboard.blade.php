@@ -83,29 +83,40 @@
             $currentAdminSection = match(true) {
                 request()->routeIs('admin.orders.show') => 'orders',
                 request()->routeIs('admin.campaigns.show') => 'campaigns',
+                request()->routeIs('admin.accounts.transactions') => 'accounts-transactions',
+                request()->routeIs('admin.accounts*') => 'accounts',
                 request()->routeIs('admin.beneficiaries.create') => 'beneficiaries',
                 request()->routeIs('admin.users.*') => 'users',
                 request()->routeIs('admin.*') => (request()->route('section') ?? 'overview'),
                 default => null,
             };
 
-            $undeliveredOrdersBadge = \App\Models\Order::query()
-                ->whereNull('organization_batch_id')
-                ->where('payment_status', 'paid')
-                ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
-                ->count();
-            $orgCampaignsBadge = \App\Models\OrganizationBatch::query()
-                ->whereNotIn('status', ['completed', 'draft'])
-                ->count();
-            $incompleteOrdersBadge = \Illuminate\Support\Facades\Schema::hasTable('cart_items')
-                ? \App\Models\CartItem::query()->where('status', \App\Models\CartItem::STATUS_UNPAID)->count()
-                : 0;
-            $undeliveredBlindBadge = \App\Models\Order::query()
-                ->where('payment_status', 'paid')
-                ->where('fulfillment_mode', 'blind_pool')
-                ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
-                ->count();
-            $newTicketsBadge = \App\Models\ContactMessage::query()->where('status', 'new')->count();
+            $sidebarBadges = \Illuminate\Support\Facades\Cache::remember('hadeyati_admin_sidebar_badges', 20, function () {
+                return [
+                    'orders' => \App\Models\Order::query()
+                        ->whereNull('organization_batch_id')
+                        ->where('payment_status', 'paid')
+                        ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
+                        ->count(),
+                    'campaigns' => \App\Models\OrganizationBatch::query()
+                        ->whereNotIn('status', ['completed', 'draft'])
+                        ->count(),
+                    'incomplete' => \Illuminate\Support\Facades\Schema::hasTable('cart_items')
+                        ? \App\Models\CartItem::query()->where('status', \App\Models\CartItem::STATUS_UNPAID)->count()
+                        : 0,
+                    'blind' => \App\Models\Order::query()
+                        ->where('payment_status', 'paid')
+                        ->where('fulfillment_mode', 'blind_pool')
+                        ->whereNotIn('delivery_status', ['delivered_otp', 'delivered_exception', 'cancelled'])
+                        ->count(),
+                    'tickets' => \App\Models\ContactMessage::query()->where('status', 'new')->count(),
+                ];
+            });
+            $undeliveredOrdersBadge = $sidebarBadges['orders'];
+            $orgCampaignsBadge = $sidebarBadges['campaigns'];
+            $incompleteOrdersBadge = $sidebarBadges['incomplete'];
+            $undeliveredBlindBadge = $sidebarBadges['blind'];
+            $newTicketsBadge = $sidebarBadges['tickets'];
 
             $odooModules = [
                 'orders' => [
@@ -133,6 +144,18 @@
                         $user->hasPermission('admin.orders') ? ['href' => route('admin.section', ['section' => 'campaign-beneficiaries']), 'active' => $currentAdminSection === 'campaign-beneficiaries', 'icon' => 'families',  'label' => $isAr ? 'المستفيدين' : 'Beneficiaries',              'badge' => 0] : null,
                     ])),
                 ],
+                'accounts' => [
+                    'title' => $isAr ? 'إدارة الحسابات' : 'Accounts & Settlements',
+                    'desc' => $isAr ? 'دفعات تجار الجملة والموزعين وكشوف الحساب' : 'Wholesaler & Distributor Payments & Statements',
+                    'icon' => 'pricing',
+                    'color' => 'from-[#0F6A5F] to-[#0A4D45]',
+                    'badge' => 0,
+                    'href' => route('admin.accounts'),
+                    'links' => array_values(array_filter([
+                        $user->hasPermission('admin.accounts') ? ['href' => route('admin.accounts'),              'active' => $currentAdminSection === 'accounts',              'icon' => 'pricing', 'label' => $isAr ? 'حسابات التجار والموزعين' : 'Merchants & Distributors', 'badge' => 0] : null,
+                        $user->hasPermission('admin.accounts') ? ['href' => route('admin.accounts.transactions'), 'active' => $currentAdminSection === 'accounts-transactions', 'icon' => 'logs',    'label' => $isAr ? 'سجل الدفعات والحركات' : 'Transactions Ledger',          'badge' => 0] : null,
+                    ])),
+                ],
                 'catalog' => [
                     'title' => $isAr ? 'إدارة الأصناف والسلال' : 'Items & Baskets',
                     'desc' => $isAr ? 'السلال، الأصناف الفردية، التصنيفات، التسعير' : 'Baskets, Products, Categories & Pricing',
@@ -147,42 +170,32 @@
                         $user->hasPermission('admin.pricing')    ? ['href' => route('admin.section', ['section' => 'pricing']),    'active' => $currentAdminSection === 'pricing',    'icon' => 'pricing',    'label' => $isAr ? 'تسعيرة المحافظات' : 'Delivery Pricing', 'badge' => 0] : null,
                     ])),
                 ],
-                'users' => [
-                    'title' => $isAr ? 'إدارة المستخدمين' : 'Users & Support',
-                    'desc' => $isAr ? 'الحسابات والصلاحيات ورسائل التواصل' : 'Accounts, Permissions & Contact Tickets',
-                    'icon' => 'users',
+                'system' => [
+                    'title' => $isAr ? 'النظام والرقابة' : 'System & Governance',
+                    'desc' => $isAr ? 'المستخدمون والصلاحيات، رسائل التواصل، قوالب SMS، سجل الحركات، والنسخ الاحتياطي' : 'Users, Permissions, Messages, SMS, Logs & Backups',
+                    'icon' => 'settings',
                     'color' => 'from-[#0F6A5F] to-[#0A4D45]',
                     'badge' => $newTicketsBadge,
                     'href' => route('admin.section', ['section' => 'users']),
                     'links' => array_values(array_filter([
-                        $user->hasPermission('admin.users')    ? ['href' => route('admin.section', ['section' => 'users']),    'active' => $currentAdminSection === 'users' && !$isProfilePage,    'icon' => 'users',    'label' => $isAr ? 'حسابات وصلاحيات المستخدمين' : 'Users & Permissions', 'badge' => 0] : null,
-                        $user->hasPermission('admin.contacts') ? ['href' => route('admin.section', ['section' => 'contacts']), 'active' => $currentAdminSection === 'contacts' && !$isProfilePage, 'icon' => 'messages', 'label' => $isAr ? 'رسائل التواصل' : 'Contact Messages', 'badge' => $newTicketsBadge] : null,
+                        $user->hasPermission('admin.users')         ? ['href' => route('admin.section', ['section' => 'users']),         'active' => $currentAdminSection === 'users' && !$isProfilePage,    'icon' => 'users',    'label' => $isAr ? 'حسابات المستخدمين' : 'Users & Permissions', 'badge' => 0] : null,
+                        $user->hasPermission('admin.contacts')      ? ['href' => route('admin.section', ['section' => 'contacts']),      'active' => $currentAdminSection === 'contacts' && !$isProfilePage, 'icon' => 'messages', 'label' => $isAr ? 'رسائل التواصل' : 'Contact Messages', 'badge' => $newTicketsBadge] : null,
+                        $user->hasPermission('admin.sms_settings')  ? ['href' => route('admin.section', ['section' => 'sms-settings']),  'active' => $currentAdminSection === 'sms-settings' && !$isProfilePage,  'icon' => 'settings', 'label' => $isAr ? 'قوالب SMS والإعدادات' : 'SMS & Settings', 'badge' => 0] : null,
+                        $user->hasPermission('admin.activity_logs') ? ['href' => route('admin.section', ['section' => 'activity-logs']), 'active' => $currentAdminSection === 'activity-logs' && !$isProfilePage, 'icon' => 'logs',     'label' => $isAr ? 'سجل الحركات' : 'Activity Logs', 'badge' => 0] : null,
+                        $user->hasPermission('admin.backups')       ? ['href' => route('admin.section', ['section' => 'backups']),       'active' => $currentAdminSection === 'backups' && !$isProfilePage,       'icon' => 'backups',  'label' => $isAr ? 'النسخ الاحتياطي' : 'Database Backups', 'badge' => 0] : null,
                     ])),
                     'bottom_links' => [
                         ['href' => route('profile.edit'), 'active' => $isProfilePage, 'icon' => 'profile', 'label' => $isAr ? 'الملف الشخصي' : 'My Profile', 'badge' => 0],
                     ],
                 ],
-                'system' => [
-                    'title' => $isAr ? 'النظام والرقابة' : 'System & Governance',
-                    'desc' => $isAr ? 'قوالب SMS، سجل الحركات، النسخ الاحتياطي' : 'SMS Settings, Activity Logs & Backups',
-                    'icon' => 'settings',
-                    'color' => 'from-[#0F6A5F] to-[#0A4D45]',
-                    'badge' => 0,
-                    'href' => route('admin.section', ['section' => 'sms-settings']),
-                    'links' => array_values(array_filter([
-                        $user->hasPermission('admin.sms_settings')  ? ['href' => route('admin.section', ['section' => 'sms-settings']),  'active' => $currentAdminSection === 'sms-settings',  'icon' => 'settings', 'label' => $isAr ? 'قوالب SMS والإعدادات' : 'SMS & Settings', 'badge' => 0] : null,
-                        $user->hasPermission('admin.activity_logs') ? ['href' => route('admin.section', ['section' => 'activity-logs']), 'active' => $currentAdminSection === 'activity-logs', 'icon' => 'logs',     'label' => $isAr ? 'سجل الحركات' : 'Activity Logs', 'badge' => 0] : null,
-                        $user->hasPermission('admin.backups')       ? ['href' => route('admin.section', ['section' => 'backups']),       'active' => $currentAdminSection === 'backups',       'icon' => 'backups',  'label' => $isAr ? 'النسخ الاحتياطي' : 'Database Backups', 'badge' => 0] : null,
-                    ])),
-                ],
             ];
 
-            $activeModuleKey = $isProfilePage ? 'users' : match($currentAdminSection) {
+            $activeModuleKey = $isProfilePage ? 'system' : match($currentAdminSection) {
                 'orders', 'incomplete-orders', 'blind-orders', 'beneficiaries' => 'orders',
                 'campaigns', 'campaign-beneficiaries' => 'campaigns',
                 'baskets', 'catalog', 'categories', 'pricing' => 'catalog',
-                'users', 'contacts' => 'users',
-                'sms-settings', 'activity-logs', 'backups' => 'system',
+                'accounts', 'accounts-transactions' => 'accounts',
+                'users', 'contacts', 'sms-settings', 'activity-logs', 'backups' => 'system',
                 default => null,
             };
             $isOdooLauncher = ($currentAdminSection === 'overview' && !$isProfilePage);
@@ -250,6 +263,7 @@
                     'links' => [
                         ['href' => route('distributor.portal'),    'active' => request()->routeIs('distributor.portal'),     'icon' => 'orders',    'label' => $isAr ? 'الطلبات' : 'Orders', 'badge' => $pendingDistOrdersBadge],
                         ['href' => route('distributor.campaigns'), 'active' => request()->routeIs('distributor.campaigns*'), 'icon' => 'campaigns', 'label' => $isAr ? 'حملات' : 'Campaigns', 'badge' => $pendingDistCampaignsBadge],
+                        ['href' => route('distributor.account'),   'active' => request()->routeIs('distributor.account*'),   'icon' => 'pricing',   'label' => $isAr ? 'الملف المالي' : 'Financial Profile', 'badge' => 0],
                         ['href' => route('distributor.sms'),       'active' => request()->routeIs('distributor.sms'),        'icon' => 'messages',  'label' => $isAr ? 'إرسال رسائل SMS' : 'Send SMS Reminders', 'badge' => 0],
                     ],
                 ],

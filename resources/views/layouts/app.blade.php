@@ -437,7 +437,10 @@
                 @endauth
             </nav>
 
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2.5">
+                <!-- Gift Bag Icon (Available for Both Guests & Logged-In Users) -->
+                <livewire:navbar-gift-bag />
+
                 @auth
                     @php
                         $unpaidCartCount = auth()->user()->unpaidCartCount();

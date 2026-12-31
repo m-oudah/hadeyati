@@ -77,13 +77,14 @@
                         <ul class="divide-y divide-sanad-border/80">
                             @foreach($item->basketItems as $component)
                                 @php
-                                    $thumbUrl = $component->componentItem?->imageUrl() ?? asset('images/fallback-basket.svg');
+                                    $thumbUrl = $component->componentItem?->imageUrl() ?? asset('images/fallback-basket.jpg');
                                 @endphp
                                 <li class="py-3 flex items-center justify-between gap-3 text-sm">
                                     <div class="flex items-center gap-3 min-w-0">
                                         <img src="{{ $thumbUrl }}"
                                              alt="{{ $component->localized('label') }}"
-                                             onerror="this.src='{{ asset('images/fallback-basket.svg') }}'"
+                                             loading="lazy" decoding="async"
+                                             onerror="this.onerror=null;this.src='{{ asset('images/fallback-basket.jpg') }}'"
                                              class="w-12 h-12 rounded-xl object-cover border border-sanad-border bg-white shrink-0 shadow-2xs">
                                         <div class="min-w-0">
                                             <div class="font-extrabold text-sanad-slate truncate">
@@ -107,7 +108,8 @@
                             <div class="flex items-center gap-3 min-w-0">
                                 <img src="{{ $item->imageUrl() }}"
                                      alt="{{ $item->localized('name') }}"
-                                     onerror="this.src='{{ asset('images/fallback-basket.svg') }}'"
+                                     loading="lazy" decoding="async"
+                                     onerror="this.onerror=null;this.src='{{ asset('images/fallback-basket.jpg') }}'"
                                      class="w-12 h-12 rounded-xl object-cover border border-sanad-border bg-white shrink-0 shadow-2xs">
                                 <div class="min-w-0">
                                     <div class="font-extrabold text-sanad-slate">{{ $item->localized('name') }}</div>
@@ -137,10 +139,11 @@
                                 class="px-4 py-3 rounded-xl border border-sanad-border text-xs font-extrabold text-slate-600 hover:border-sanad-primary transition">
                             {{ $isAr ? 'إغلاق' : 'Close' }}
                         </button>
-                        <a href="{{ route('gift.checkout', array_filter(['item' => $item->slug, 'mode' => $mode ?: null])) }}"
-                           class="btn-shimmer px-6 py-3 rounded-xl bg-sanad-gold text-white text-xs sm:text-sm font-extrabold hover:bg-sanad-goldDark transition shadow-md">
-                            🎁 {{ $isAr ? 'أهدِ هذا الصنف الآن' : 'Gift This Now' }}
-                        </a>
+                        <button type="button"
+                                wire:click="addToGiftBag({{ $item->id }})"
+                                class="btn-shimmer px-6 py-3 rounded-xl bg-sanad-gold text-white text-xs sm:text-sm font-extrabold hover:bg-sanad-goldDark transition shadow-md">
+                            🎁 {{ $isAr ? 'أضف للهدية' : 'Add to Gift' }}
+                        </button>
                     </div>
                 </div>
             </div>

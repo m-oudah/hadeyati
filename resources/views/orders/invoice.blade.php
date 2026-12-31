@@ -31,6 +31,7 @@
         .label { color: #64748B; }
         .val { font-weight: 700; color: #1E293B; }
         .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+        td.ltr, th.ltr { display: table-cell; }
         table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
         th { background: #E6F4F1; color: #0A4D45; text-align: start; padding: 10px 12px; font-weight: 800; }
         td { padding: 10px 12px; border-bottom: 1px solid #E2E8F0; }

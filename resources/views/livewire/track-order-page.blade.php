@@ -83,6 +83,43 @@
                 </div>
             @endif
 
+            <!-- Delivery Method & Distributor / Pickup Location (Shown When With Accredited Distributor) -->
+            @if(!empty($trackedOrder['is_with_distributor']))
+                <div class="rounded-2xl bg-sanad-goldLight/65 border-2 border-sanad-gold/45 p-5 space-y-3">
+                    <div class="flex items-center gap-2 text-xs sm:text-sm font-black text-sanad-goldDark">
+                        <span>{{ !empty($trackedOrder['is_parcel_delivery']) ? '🚚' : '🏪' }}</span>
+                        <span>{{ $isAr ? 'تفاصيل التسليم — الطلب لدى الموزع المعتمد' : 'Delivery Details — With Accredited Distributor' }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                        <div class="rounded-xl bg-white border border-sanad-gold/30 p-3.5 space-y-1">
+                            <div class="text-[11px] font-bold text-slate-400">
+                                {{ $isAr ? 'طريقة التسليم' : 'Delivery Method' }}
+                            </div>
+                            <div class="font-extrabold text-sanad-primary">
+                                {{ $trackedOrder['delivery_method_label'] }}
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl bg-white border border-sanad-gold/30 p-3.5 space-y-1">
+                            <div class="text-[11px] font-bold text-slate-400">
+                                {{ !empty($trackedOrder['is_parcel_delivery'])
+                                    ? ($isAr ? 'جهة التوصيل والمنطقة' : 'Delivery Courier & Area')
+                                    : ($isAr ? 'الموزع / مكان التسليم' : 'Distributor / Pickup Location') }}
+                            </div>
+                            <div class="font-extrabold text-sanad-primary">
+                                {{ $trackedOrder['delivery_place_title'] }}
+                            </div>
+                            @if(!empty($trackedOrder['delivery_place_subtitle']))
+                                <div class="text-[11px] font-semibold text-slate-500">
+                                    📍 {{ $trackedOrder['delivery_place_subtitle'] }}
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             <!-- Privacy-Safe Order Details -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
                 <div class="rounded-2xl bg-sanad-surface border border-sanad-border p-4 space-y-1">

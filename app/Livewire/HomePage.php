@@ -6,13 +6,43 @@ use App\Models\Item;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Services\CurrencyService;
+use App\Services\GiftBagService;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 #[Layout('layouts.app')]
 class HomePage extends Component
 {
     public ?int $selectedItemId = null;
+    public ?string $bagToast = null;
+
+    #[On('gift-bag-updated')]
+    public function syncGiftBag(): void
+    {
+        // Keeps per-card bag counts in sync with navbar dropdown
+    }
+
+    public function addToGiftBag(int $itemId, GiftBagService $giftBag): void
+    {
+        $item = Item::query()->whereKey($itemId)->where('is_active', true)->first();
+        if (!$item) {
+            return;
+        }
+
+        $giftBag->add($item->id, 1);
+        $this->dispatch('gift-bag-updated');
+
+        $name = $item->localized('name');
+        $this->bagToast = app()->getLocale() === 'ar'
+            ? "تمت إضافة «{$name}» إلى الهدية."
+            : "Added \"{$name}\" to your gift bag.";
+    }
+
+    public function dismissBagToast(): void
+    {
+        $this->bagToast = null;
+    }
 
     public function showDetails(int $itemId): void
     {
@@ -24,7 +54,7 @@ class HomePage extends Component
         $this->selectedItemId = null;
     }
 
-    public function render(CurrencyService $currencyService)
+    public function render(CurrencyService $currencyService, GiftBagService $giftBag)
     {
         $globalShowCounter = (bool) Setting::getValue('show_orders_counter_globally', true);
 
@@ -103,6 +133,7 @@ class HomePage extends Component
             'globalShowCounter' => $globalShowCounter,
             'currency' => 'ILS',
             'currencyService' => $currencyService,
+            'bagQuantities' => $giftBag->raw(),
             'totalGiftedCount' => (int) Item::query()->sum('orders_count'),
         ]);
     }

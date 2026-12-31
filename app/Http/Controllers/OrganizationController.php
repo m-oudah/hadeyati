@@ -260,7 +260,7 @@ class OrganizationController extends Controller
         if ($firstOrder && $firstOrder->items->isNotEmpty()) {
             $campaignItems = $firstOrder->items->map(fn (OrderItem $oi) => [
                 'name' => $oi->localizedSnapshotName(),
-                'photo' => $oi->item?->imageUrl() ?? asset('images/fallback-basket.svg'),
+                'photo' => $oi->item?->imageUrl() ?? asset('images/fallback-basket.jpg'),
                 'quantity' => (int) $oi->quantity,
             ])->values();
         }
@@ -307,7 +307,7 @@ class OrganizationController extends Controller
 
         return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="wasanad-bilingual-import-template.csv"',
+            'Content-Disposition' => 'attachment; filename="hadeyati-bilingual-import-template.csv"',
         ]);
     }
 
@@ -596,19 +596,25 @@ class OrganizationController extends Controller
 
         return response($bom . implode("\r\n", $lines), 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="closure-report-' . $batch->batch_code . '.csv"',
+            'Content-Disposition' => 'attachment; filename="hadeyati-closure-report-' . $batch->batch_code . '.csv"',
         ]);
     }
 
     public function storeCandidate(Request $request): RedirectResponse
     {
+        if ($request->filled('phone')) {
+            $request->merge(['phone' => preg_replace('/\D+/', '', (string) $request->input('phone'))]);
+        }
+
         $data = $request->validate([
             'full_name' => 'required|string|max:120',
-            'phone' => 'required|string|max:32',
+            'phone' => ['required', 'regex:' . SmsService::LOCAL_MOBILE_REGEX],
             'governorate_id' => 'required|exists:governorates,id',
             'family_size' => 'required|integer|min:1|max:20',
             'proposed_item_id' => 'nullable|exists:items,id',
             'vulnerability_note' => 'nullable|string|max:500',
+        ], [
+            'phone.regex' => SmsService::mobileValidationMessage(),
         ]);
 
         $normalized = SmsService::normalizePalestinianPhone($data['phone']);

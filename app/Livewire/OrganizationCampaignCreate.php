@@ -109,7 +109,25 @@ class OrganizationCampaignCreate extends Component
             }
         }
 
-        // Immediately create a new draft campaign upon opening "Create New Campaign"
+        // Reuse an existing untouched empty draft from the last 24h to avoid duplicate empty drafts on F5 refresh
+        $existingEmptyDraft = OrganizationBatch::query()
+            ->where('organization_id', $user->id)
+            ->where('status', 'draft')
+            ->where('total_recipients', 0)
+            ->whereIn('title', ['مسودة حملة جديدة', 'New Campaign Draft'])
+            ->where('created_at', '>=', now()->subDay())
+            ->latest()
+            ->first();
+
+        if ($existingEmptyDraft && ((int) ($existingEmptyDraft->current_step ?? 1)) <= 1) {
+            $state = is_array($existingEmptyDraft->draft_state_json) ? $existingEmptyDraft->draft_state_json : [];
+            if (empty($state['selectedItemIds']) && empty($state['selectedKeys'])) {
+                $this->draftBatchId = $existingEmptyDraft->id;
+                return;
+            }
+        }
+
+        // Otherwise create a new draft campaign upon opening "Create New Campaign"
         $rate = app(CurrencyService::class)->getRate('ILS');
         $payload = [
             'organization_id' => $user->id,
@@ -731,11 +749,19 @@ class OrganizationCampaignCreate extends Component
             'selectedItemIds' => 'required|array|min:1',
             'selectedGovernorateIds' => 'required|array|min:1',
             'selectedKeys' => 'required|array|min:1',
-            'distributorId' => 'required|exists:users,id',
+            'distributorId' => [
+                'required',
+                \Illuminate\Validation\Rule::exists('users', 'id')
+                    ->where('role', User::ROLE_DISTRIBUTOR)
+                    ->where('is_active', true),
+            ],
         ], [
             'distributorId.required' => app()->getLocale() === 'ar'
                 ? 'يرجى اختيار الموزع الميداني / المتجر المعتمد لتسليم الحملة.'
                 : 'Please select a field distributor for campaign handover.',
+            'distributorId.exists' => app()->getLocale() === 'ar'
+                ? 'الموزع المختار غير صالح أو غير نشط.'
+                : 'Selected distributor is invalid or inactive.',
         ]);
 
         $allPool = collect($this->buildFullPool())->keyBy('key');
@@ -787,7 +813,13 @@ class OrganizationCampaignCreate extends Component
                 $finalBatchData['current_step'] = 5;
             }
             if (\Illuminate\Support\Facades\Schema::hasColumn('organization_batches', 'draft_state_json')) {
-                $finalBatchData['draft_state_json'] = null;
+                // Retain SMS configuration until Admin confirms payment, when fresh OTPs & SMS are dispatched
+                $finalBatchData['draft_state_json'] = [
+                    'sms_config' => [
+                        'send_sms' => $canSendSms,
+                        'sms_message' => trim($this->smsMessage),
+                    ],
+                ];
             }
 
             $batch = null;
@@ -865,45 +897,6 @@ class OrganizationCampaignCreate extends Component
                         ->update(['status' => 'converted_to_order', 'reviewed_at' => now()]);
                 }
 
-                if ($canSendSms && !empty($entry['phone'])) {
-                    $rawOtp = (string) random_int(100000, 999999);
-                    OrderVerification::query()->updateOrCreate(
-                        ['order_id' => $order->id],
-                        [
-                            'otp_hash' => Hash::make($rawOtp),
-                            'otp_sent_at' => now(),
-                            'otp_expires_at' => now()->addHours(72),
-                            'attempts_count' => 0,
-                            'locked_until' => null,
-                            'verification_method' => 'pending',
-                        ]
-                    );
-
-                    $distModel = $this->distributorId
-                        ? User::query()->with('governorate')->find((int) $this->distributorId)
-                        : null;
-                    $template = trim($this->smsMessage) !== ''
-                        ? trim($this->smsMessage)
-                        : $this->buildDefaultSmsTemplate($distModel);
-
-                    $orgName = trim((string) ($user->organization_name ?: $user->name));
-                    $distName = $distModel ? trim((string) ($distModel->organization_name ?: $distModel->name)) : 'الموزع المعتمد';
-                    $distAddress = $distModel?->governorate?->name_ar ?: ($order->governorate?->name_ar ?? 'غزة');
-
-                    $msgBody = str_replace(
-                        ['[اسم المؤسسة]', '[اسم الموزع]', '[عنوان الموزع]', '[كود الاستلام]'],
-                        [$orgName, $distName, $distAddress, $rawOtp],
-                        $template
-                    );
-
-                    try {
-                        $smsService->send($entry['phone'], $msgBody);
-                        $smsCount++;
-                    } catch (\Throwable) {
-                        // Do not abort campaign creation if SMS gateway is offline
-                    }
-                }
-
                 $batchTotalUsd += $orderTotalUsd;
             }
 
@@ -915,15 +908,15 @@ class OrganizationCampaignCreate extends Component
             ActivityLog::record(
                 'orders',
                 'organization.campaign_created',
-                "إنشاء حملة المؤسسة «{$batch->title}» لعدد ({$chosen->count()}) مستفيد" . ($canSendSms ? " (إرسال {$smsCount} رسالة SMS)" : ''),
-                "Created organization campaign '{$batch->title}' for {$chosen->count()} beneficiaries",
+                "إنشاء حملة المؤسسة «{$batch->title}» لعدد ({$chosen->count()}) مستفيد (بانتظار اعتماد الدفع من إدارة المنصة)",
+                "Created organization campaign '{$batch->title}' for {$chosen->count()} beneficiaries (pending admin payment)",
                 $batch
             );
         });
 
         session()->flash('status', app()->getLocale() === 'ar'
-            ? "تم إنشاء الحملة «{$this->campaignTitle}» بنجاح لعدد ({$chosen->count()}) مستفيد وإسنادها للموزع الميداني" . ($canSendSms ? " مع إرسال ({$smsCount}) رسالة SMS." : '.')
-            : "Campaign '{$this->campaignTitle}' created for {$chosen->count()} recipients.");
+            ? "تم إنشاء الحملة «{$this->campaignTitle}» بنجاح لعدد ({$chosen->count()}) مستفيد. الحملة الآن بانتظار اعتماد الدفع من إدارة المنصة" . ($canSendSms ? '، وسيتم إرسال رسائل SMS وأكواد الاستلام للمستفيدين تلقائياً فور اعتماد الدفع.' : ' لتفعيلها لدى الموزع المعتمد.')
+            : "Campaign '{$this->campaignTitle}' created for {$chosen->count()} recipients and is awaiting admin payment confirmation.");
 
         return $this->redirect(route('organization.batches'));
     }

@@ -227,10 +227,23 @@
                                 </td>
                                 <td class="px-4 py-3 text-end space-x-1.5 rtl:space-x-reverse">
                                     @if($isDraft)
-                                        <a href="{{ route('organization.campaigns.create', ['draft' => $batch->id]) }}"
-                                           class="inline-block px-4 py-1.5 rounded-lg bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-xs">
-                                            ✎ {{ $isAr ? 'استكمال الحملة' : 'Resume Draft' }}
-                                        </a>
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <a href="{{ route('organization.campaigns.create', ['draft' => $batch->id]) }}"
+                                               class="inline-block px-3.5 py-1.5 rounded-lg bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-xs">
+                                                ✎ {{ $isAr ? 'استكمال الحملة' : 'Resume Draft' }}
+                                            </a>
+                                            <form method="POST" action="{{ route('organization.batches.destroy_draft', $batch) }}"
+                                                  onsubmit="return confirm('{{ $isAr ? 'هل أنت متأكد من حذف هذه المسودة نهائياً؟' : 'Delete this draft permanently?' }}')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                        title="{{ $isAr ? 'حذف المسودة' : 'Delete Draft' }}"
+                                                        aria-label="{{ $isAr ? 'حذف المسودة' : 'Delete Draft' }}"
+                                                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-600 hover:text-white text-xs font-extrabold transition">
+                                                    🗑
+                                                </button>
+                                            </form>
+                                        </div>
                                     @else
                                         <a href="{{ route('organization.batches.show', $batch) }}"
                                            title="{{ $isAr ? 'عرض تفاصيل الحملة' : 'View Campaign Details' }}"

@@ -186,7 +186,39 @@ class CustomerDashboardController extends Controller
     {
         $this->authorizeCustomerOrder($request, $order);
 
-        if ($order->delivery_status !== 'pending') {
+        if ($order->organization_batch_id !== null) {
+            return redirect()
+                ->route('customer.orders.show', $order)
+                ->with('error', app()->getLocale() === 'ar'
+                    ? 'لا يمكن إلغاء طلب تابع لحملة مؤسسة.'
+                    : 'Organization campaign orders cannot be cancelled.');
+        }
+
+        $didCancel = \Illuminate\Support\Facades\DB::transaction(function () use ($order) {
+            $locked = Order::query()->with('items')->whereKey($order->id)->lockForUpdate()->first();
+            if (!$locked || $locked->delivery_status !== 'pending') {
+                return false;
+            }
+
+            $locked->delivery_status = 'cancelled';
+
+            if ($locked->orders_counted_at !== null) {
+                foreach ($locked->items as $ordItem) {
+                    if ($ordItem->item_id) {
+                        Item::query()
+                            ->whereKey($ordItem->item_id)
+                            ->where('orders_count', '>=', $ordItem->quantity)
+                            ->decrement('orders_count', $ordItem->quantity);
+                    }
+                }
+                $locked->orders_counted_at = null;
+            }
+
+            $locked->save();
+            return true;
+        });
+
+        if (!$didCancel) {
             return redirect()
                 ->route('customer.orders.show', $order)
                 ->with('error', app()->getLocale() === 'ar'
@@ -194,22 +226,7 @@ class CustomerDashboardController extends Controller
                     : 'This order can no longer be cancelled because it has already entered Stage 2 (Preparation/Dispatch).');
         }
 
-        $order->update([
-            'delivery_status' => 'cancelled',
-        ]);
-
-        if ($order->orders_counted_at !== null) {
-            foreach ($order->items as $ordItem) {
-                if ($ordItem->item_id) {
-                    Item::query()
-                        ->whereKey($ordItem->item_id)
-                        ->where('orders_count', '>=', $ordItem->quantity)
-                        ->decrement('orders_count', $ordItem->quantity);
-                }
-            }
-            $order->update(['orders_counted_at' => null]);
-        }
-
+        $order->refresh();
         $refundedUsd = $order->refundToDonorWalletIfEligible();
         $nisRate = max(0.01, (float) app(\App\Services\CurrencyService::class)->getRate('ILS')->rate_from_usd);
         $refundedNis = round($refundedUsd * $nisRate, 2);

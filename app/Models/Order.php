@@ -46,6 +46,7 @@ class Order extends Model
         'wallet_refunded_at',
         'orders_counted_at',
         'delivery_status',
+        'preparation_step',
         'delivery_method',
         'delivery_courier_name',
         'delivered_at',
@@ -77,6 +78,7 @@ class Order extends Model
         'wallet_refunded_at' => 'datetime',
         'orders_counted_at' => 'datetime',
         'delivered_at' => 'datetime',
+        'preparation_step' => 'integer',
     ];
 
     public function donor(): BelongsTo
@@ -280,7 +282,7 @@ class Order extends Model
      */
     public function refundToDonorWalletIfEligible(): float
     {
-        if (!$this->donor_id || $this->payment_status !== 'paid') {
+        if (!$this->donor_id || $this->organization_batch_id !== null || $this->payment_status !== 'paid') {
             return 0.0;
         }
         if (

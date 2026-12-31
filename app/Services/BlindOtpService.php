@@ -159,12 +159,7 @@ class BlindOtpService
             if ($lockedOrder->organization_batch_id) {
                 $batch = $lockedOrder->batch()->lockForUpdate()->first();
                 if ($batch) {
-                    $batch->increment('delivered_count');
-                    if (($batch->delivered_count + $batch->exception_count) >= $batch->total_recipients) {
-                        $batch->update(['status' => 'completed']);
-                    } elseif ($batch->status === 'ready_for_distribution') {
-                        $batch->update(['status' => 'in_progress']);
-                    }
+                    $batch->recalculateProgress();
                 }
             }
 

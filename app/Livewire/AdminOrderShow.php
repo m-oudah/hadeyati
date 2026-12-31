@@ -103,7 +103,12 @@ class AdminOrderShow extends Component
             $this->recipientVerified = true;
             $this->activeStep = 4;
         } else {
-            $this->activeStep = 1;
+            $savedStep = Schema::hasColumn('orders', 'preparation_step')
+                ? max(1, min(3, (int) ($this->order->preparation_step ?? 1)))
+                : 1;
+            $this->activeStep = $savedStep;
+            $this->itemsConfirmed = $savedStep >= 2;
+            $this->recipientVerified = $savedStep >= 3;
         }
     }
 
@@ -161,6 +166,10 @@ class AdminOrderShow extends Component
                 : 'Please confirm all basket contents are prepared before continuing.',
         ]);
 
+        if (Schema::hasColumn('orders', 'preparation_step')) {
+            $this->order->update(['preparation_step' => 2]);
+            $this->refreshOrder();
+        }
         $this->activeStep = 2;
     }
 
@@ -191,6 +200,10 @@ class AdminOrderShow extends Component
                 : 'Please confirm recipient details and address before continuing.',
         ]);
 
+        if (Schema::hasColumn('orders', 'preparation_step')) {
+            $this->order->update(['preparation_step' => 3]);
+            $this->refreshOrder();
+        }
         $this->activeStep = 3;
     }
 
@@ -214,9 +227,13 @@ class AdminOrderShow extends Component
             return;
         }
 
-        $this->order->update([
+        $step3Data = [
             'delivery_status' => 'assigned',
-        ]);
+        ];
+        if (Schema::hasColumn('orders', 'preparation_step')) {
+            $step3Data['preparation_step'] = 4;
+        }
+        $this->order->update($step3Data);
         $this->refreshOrder();
         $this->activeStep = 4;
 
@@ -300,6 +317,10 @@ class AdminOrderShow extends Component
             'distributor_id' => $distId ?: $this->order->distributor_id,
             'delivery_status' => 'out_for_delivery',
         ];
+
+        if (Schema::hasColumn('orders', 'preparation_step')) {
+            $updateData['preparation_step'] = 5;
+        }
 
         if (Schema::hasColumn('orders', 'delivery_method')) {
             $updateData['delivery_method'] = $this->deliveryMethod;
@@ -435,6 +456,10 @@ class AdminOrderShow extends Component
             'delivered_at' => $this->order->delivered_at ?? now(),
         ];
 
+        if (Schema::hasColumn('orders', 'preparation_step')) {
+            $data['preparation_step'] = 6;
+        }
+
         if (Schema::hasColumn('orders', 'delivery_proof_photo') && $photoPath) {
             $data['delivery_proof_photo'] = $photoPath;
         }
@@ -445,14 +470,7 @@ class AdminOrderShow extends Component
         $this->order->update($data);
         $this->order->recordBeneficiaryBenefitIfBlind();
         if ($this->order->organization_batch_id) {
-            \App\Models\OrganizationBatch::query()
-                ->whereKey($this->order->organization_batch_id)
-                ->update([
-                    'delivered_count' => Order::query()
-                        ->where('organization_batch_id', $this->order->organization_batch_id)
-                        ->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])
-                        ->count(),
-                ]);
+            \App\Models\OrganizationBatch::query()->find($this->order->organization_batch_id)?->recalculateProgress();
         }
         $this->deliveryProofPhoto = null;
 
@@ -490,12 +508,27 @@ class AdminOrderShow extends Component
         }
 
         if ($targetStep <= 3 && in_array($this->order->delivery_status, ['assigned', 'out_for_delivery'], true)) {
-            $this->order->update(['delivery_status' => 'pending']);
+            $backData = ['delivery_status' => 'pending'];
+            if (Schema::hasColumn('orders', 'preparation_step')) {
+                $backData['preparation_step'] = $targetStep;
+            }
+            $this->order->update($backData);
             $this->refreshOrder();
-            $this->itemsConfirmed = true;
-            $this->recipientVerified = true;
+            $this->itemsConfirmed = $targetStep >= 2;
+            $this->recipientVerified = $targetStep >= 3;
+        } elseif ($targetStep <= 3) {
+            if (Schema::hasColumn('orders', 'preparation_step')) {
+                $this->order->update(['preparation_step' => $targetStep]);
+                $this->refreshOrder();
+            }
+            $this->itemsConfirmed = $targetStep >= 2;
+            $this->recipientVerified = $targetStep >= 3;
         } elseif ($targetStep === 4 && $this->order->delivery_status === 'out_for_delivery') {
-            $this->order->update(['delivery_status' => 'assigned']);
+            $backData = ['delivery_status' => 'assigned'];
+            if (Schema::hasColumn('orders', 'preparation_step')) {
+                $backData['preparation_step'] = 4;
+            }
+            $this->order->update($backData);
             $this->refreshOrder();
             $this->distributorId = $this->order->distributor_id;
             $this->deliveryCourierName = (string) ($this->order->delivery_courier_name ?? '');
@@ -639,24 +672,50 @@ class AdminOrderShow extends Component
         $this->notice = null;
         $this->errorNotice = null;
 
+        if ($this->order->organization_batch_id !== null) {
+            $this->errorNotice = app()->getLocale() === 'ar'
+                ? 'لا يمكن إلغاء طلب فرعي تابع لحملة مؤسسة.'
+                : 'Cannot cancel a child order belonging to an organization campaign.';
+            return;
+        }
+
         if ($this->isDelivered() || $this->order->delivery_status === 'cancelled') {
             return;
         }
 
-        $this->order->update(['delivery_status' => 'cancelled']);
-
-        if ($this->order->orders_counted_at !== null) {
-            foreach ($this->order->items as $ordItem) {
-                if ($ordItem->item_id) {
-                    \App\Models\Item::query()
-                        ->whereKey($ordItem->item_id)
-                        ->where('orders_count', '>=', $ordItem->quantity)
-                        ->decrement('orders_count', $ordItem->quantity);
-                }
+        $didCancel = \Illuminate\Support\Facades\DB::transaction(function () {
+            $locked = Order::query()->with('items')->whereKey($this->order->id)->lockForUpdate()->first();
+            if (
+                !$locked
+                || $locked->organization_batch_id !== null
+                || in_array($locked->delivery_status, ['delivered_otp', 'delivered_exception', 'cancelled'], true)
+            ) {
+                return false;
             }
-            $this->order->update(['orders_counted_at' => null]);
+
+            $locked->delivery_status = 'cancelled';
+
+            if ($locked->orders_counted_at !== null) {
+                foreach ($locked->items as $ordItem) {
+                    if ($ordItem->item_id) {
+                        \App\Models\Item::query()
+                            ->whereKey($ordItem->item_id)
+                            ->where('orders_count', '>=', $ordItem->quantity)
+                            ->decrement('orders_count', $ordItem->quantity);
+                    }
+                }
+                $locked->orders_counted_at = null;
+            }
+
+            $locked->save();
+            return true;
+        });
+
+        if (!$didCancel) {
+            return;
         }
 
+        $this->refreshOrder();
         $refundedUsd = $this->order->refundToDonorWalletIfEligible();
         $nisRate = max(0.01, (float) app(CurrencyService::class)->getRate('ILS')->rate_from_usd);
         $refundedNis = round($refundedUsd * $nisRate, 2);

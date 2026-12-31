@@ -823,14 +823,7 @@ class AdminDashboard extends Component
                 ]);
                 $order->recordBeneficiaryBenefitIfBlind();
                 if ($order->organization_batch_id) {
-                    OrganizationBatch::query()
-                        ->whereKey($order->organization_batch_id)
-                        ->update([
-                            'delivered_count' => Order::query()
-                                ->where('organization_batch_id', $order->organization_batch_id)
-                                ->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])
-                                ->count(),
-                        ]);
+                    OrganizationBatch::query()->find($order->organization_batch_id)?->recalculateProgress();
                 }
                 $updatedIds[] = $order->id;
             }
@@ -925,8 +918,11 @@ class AdminDashboard extends Component
         $this->resetPage();
     }
 
-    public function confirmCampaignPayment(int $batchId): void
-    {
+    public function confirmCampaignPayment(
+        int $batchId,
+        \App\Services\OrdersCounterService $ordersCounterService,
+        \App\Services\SmsService $smsService
+    ): void {
         abort_unless(auth()->user()?->hasPermission('admin.orders'), 403);
 
         $batch = OrganizationBatch::query()->find($batchId);
@@ -934,31 +930,19 @@ class AdminDashboard extends Component
             return;
         }
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($batch) {
-            $batch->update([
-                'payment_status' => 'paid',
-                'paid_at' => now(),
-                'status' => 'in_progress',
-            ]);
-
-            $batch->orders()->where('delivery_status', '!=', 'cancelled')->update([
-                'payment_status' => 'paid',
-                'paid_at' => now(),
-                'delivery_status' => 'out_for_delivery',
-            ]);
-        });
+        $smsSent = $batch->activateAfterPayment($ordersCounterService, $smsService);
 
         ActivityLog::record(
             'orders',
             'organization.batch_paid_by_admin',
-            "اعتماد دفع حملة المؤسسة ({$batch->title} — {$batch->batch_code}) وتفعيل التوزيع",
+            "اعتماد دفع حملة المؤسسة ({$batch->title} — {$batch->batch_code}) وتفعيل التوزيع وإصدار أكواد OTP" . ($smsSent > 0 ? " (إرسال {$smsSent} رسالة SMS)" : ''),
             "Admin confirmed payment for organization campaign ({$batch->batch_code})",
             $batch
         );
 
         $this->notice = app()->getLocale() === 'ar'
-            ? "✓ تم اعتماد الدفع لحملة ({$batch->title}) وتحويل طلباتها للتوزيع بنجاح."
-            : "✓ Payment confirmed for campaign ({$batch->title}).";
+            ? "تم اعتماد دفع الحملة «{$batch->title}» وتفعيلها لدى الموزع مع إصدار أكواد OTP" . ($smsSent > 0 ? " وإرسال ({$smsSent}) رسالة SMS للمستفيدين." : '.')
+            : "Campaign '{$batch->title}' payment confirmed and activated for distributor.";
     }
 
     public function viewIncompleteOrder(int $cartItemId): void

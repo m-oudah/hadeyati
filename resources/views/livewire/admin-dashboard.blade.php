@@ -3195,7 +3195,7 @@
 
                     @if($viewingOrder->verification)
                         <div class="rounded-2xl bg-sanad-emeraldLight/55 border border-sanad-emerald/35 p-4 space-y-1.5">
-                            <div class="font-extrabold text-sanad-emerald">🔐 {{ $isAr ? 'حالة التوثيق (Blind OTP)' : 'Verification Status (Blind OTP)' }}</div>
+                            <div class="font-extrabold text-sanad-emerald">🔐 {{ $isAr ? 'حالة التوثيق (توثيق رمز استلام عبر الـ SMS)' : 'Verification Status (SMS Code)' }}</div>
                             <div><span class="text-slate-500">{{ $isAr ? 'طريقة التحقق:' : 'Method:' }}</span> <span class="font-bold">{{ $viewingOrder->verification->verification_method }}</span></div>
                             <div><span class="text-slate-500">{{ $isAr ? 'عدد المحاولات:' : 'Attempts:' }}</span> <span class="font-bold ltr-num">{{ $viewingOrder->verification->attempts_count }}</span></div>
                             @if($viewingOrder->verification->verified_at)

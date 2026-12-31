@@ -91,7 +91,7 @@ class OrganizationController extends Controller
     {
         $orders = Order::query()
             ->with(['governorate', 'city', 'items', 'beneficiary', 'batch'])
-            ->where('delivery_status', '!=', 'cancelled')
+            ->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])
             ->when(!$user->isAdmin(), fn ($q) => $q->where('donor_id', $user->id))
             ->latest()
             ->get();
@@ -255,6 +255,16 @@ class OrganizationController extends Controller
             ->unique()
             ->values();
 
+        $campaignItems = collect();
+        $firstOrder = $batch->orders->first();
+        if ($firstOrder && $firstOrder->items->isNotEmpty()) {
+            $campaignItems = $firstOrder->items->map(fn (OrderItem $oi) => [
+                'name' => $oi->localizedSnapshotName(),
+                'photo' => $oi->item?->imageUrl() ?? asset('images/fallback-basket.svg'),
+                'quantity' => (int) $oi->quantity,
+            ])->values();
+        }
+
         $deliveredCount = $batch->orders->filter(fn (Order $o) => in_array($o->delivery_status, ['delivered_otp', 'delivered_exception'], true))->count();
         $pendingCount = max(0, $batch->orders->count() - $deliveredCount);
 
@@ -262,11 +272,33 @@ class OrganizationController extends Controller
             'batch',
             'nisRate',
             'itemNames',
+            'campaignItems',
             'govNames',
             'distributorNames',
             'deliveredCount',
             'pendingCount'
         ));
+    }
+
+    public function destroyDraft(Request $request, OrganizationBatch $batch): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->isAdmin() || (int) $batch->organization_id === (int) $user->id, 403);
+
+        if ($batch->status !== 'draft') {
+            return redirect()->route('organization.batches')
+                ->with('error', app()->getLocale() === 'ar'
+                    ? 'يمكن حذف المسودات فقط، ولا يمكن حذف حملة تم اعتماد إنشائها.'
+                    : 'Only draft campaigns can be deleted.');
+        }
+
+        $title = $batch->title;
+        $batch->delete();
+
+        return redirect()->route('organization.batches')
+            ->with('status', app()->getLocale() === 'ar'
+                ? "تم حذف مسودة الحملة «{$title}» بنجاح."
+                : "Draft campaign '{$title}' deleted successfully.");
     }
 
     public function downloadTemplate(ExcelImportService $excelService): Response

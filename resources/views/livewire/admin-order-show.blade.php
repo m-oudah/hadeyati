@@ -643,7 +643,7 @@
                 </div>
             </div>
 
-            @if(!$isDelivered && !$isCancelled)
+            @if(!$isDelivered && !$isCancelled && !$order->organization_batch_id)
                 <div class="bg-white rounded-2xl border border-red-200 px-5 py-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
                     <div class="text-xs sm:text-sm font-black text-red-700">{{ $isAr ? 'إلغاء الطلب وتحويل حالته إلى ملغي' : 'Cancel this order' }}</div>
                     <button type="button" wire:click="cancelOrder"

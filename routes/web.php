@@ -84,6 +84,7 @@ Route::middleware(['auth', 'role:organization'])->prefix('organization')->name('
     Route::post('/bulk', [OrganizationController::class, 'createBulkOrder'])->name('bulk');
     Route::post('/import', [OrganizationController::class, 'uploadImport'])->name('import');
     Route::get('/batches/{batch}', [OrganizationController::class, 'showBatch'])->whereNumber('batch')->name('batches.show');
+    Route::delete('/batches/{batch}/draft', [OrganizationController::class, 'destroyDraft'])->whereNumber('batch')->name('batches.destroy_draft');
     Route::post('/batches/{batch}/pay', [OrganizationController::class, 'payBatch'])->name('batches.pay');
     Route::get('/batches/{batch}/export', [OrganizationController::class, 'exportClosureCsv'])->name('batches.export');
     Route::get('/candidates/create', OrganizationCandidateCreate::class)->name('candidates.create');

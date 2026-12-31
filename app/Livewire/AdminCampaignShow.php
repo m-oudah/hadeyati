@@ -50,40 +50,30 @@ class AdminCampaignShow extends Component
         ]);
     }
 
-    public function confirmBatchPayment(): void
-    {
+    public function confirmBatchPayment(
+        \App\Services\OrdersCounterService $ordersCounterService,
+        \App\Services\SmsService $smsService
+    ): void {
         abort_unless(auth()->user()?->hasPermission('admin.orders'), 403);
 
         if ($this->batch->status === 'draft' || $this->batch->payment_status === 'paid') {
             return;
         }
 
-        DB::transaction(function () {
-            $this->batch->update([
-                'payment_status' => 'paid',
-                'paid_at' => now(),
-                'status' => 'in_progress',
-            ]);
-
-            $this->batch->orders()->where('delivery_status', '!=', 'cancelled')->update([
-                'payment_status' => 'paid',
-                'paid_at' => now(),
-                'delivery_status' => 'out_for_delivery',
-            ]);
-        });
+        $smsSent = $this->batch->activateAfterPayment($ordersCounterService, $smsService);
 
         ActivityLog::record(
             'orders',
             'organization.batch_paid_by_admin',
-            "اعتماد دفع حملة المؤسسة ({$this->batch->title} — {$this->batch->batch_code}) وتفعيل التوزيع",
+            "اعتماد دفع حملة المؤسسة ({$this->batch->title} — {$this->batch->batch_code}) وتفعيل التوزيع وإصدار أكواد OTP" . ($smsSent > 0 ? " (إرسال {$smsSent} رسالة SMS)" : ''),
             "Admin confirmed payment for organization campaign ({$this->batch->batch_code})",
             $this->batch
         );
 
         $this->refreshBatch();
         $this->notice = app()->getLocale() === 'ar'
-            ? '✓ تم اعتماد الدفع للحملة وتحويل جميع طلباتها إلى «قيد التوزيع لدى الموزع» بنجاح.'
-            : '✓ Campaign payment confirmed and all child orders dispatched for delivery.';
+            ? '✓ تم اعتماد الدفع للحملة وتفعيلها لدى الموزع وإصدار أكواد الاستلام بنجاح' . ($smsSent > 0 ? " (تم إرسال {$smsSent} رسالة SMS للمستفيدين)." : '.')
+            : '✓ Campaign payment confirmed, OTPs issued, and all child orders dispatched for delivery.';
     }
 
     public function markChildOrderDelivered(int $orderId): void
@@ -109,19 +99,7 @@ class AdminCampaignShow extends Component
 
             $order->recordBeneficiaryBenefitOnDelivery();
 
-            $deliveredCount = Order::query()
-                ->where('organization_batch_id', $this->batch->id)
-                ->whereIn('delivery_status', ['delivered_otp', 'delivered_exception'])
-                ->count();
-
-            $newBatchStatus = $deliveredCount >= $this->batch->total_recipients && $this->batch->total_recipients > 0
-                ? 'completed'
-                : 'in_progress';
-
-            $this->batch->update([
-                'delivered_count' => $deliveredCount,
-                'status' => $newBatchStatus,
-            ]);
+            $this->batch->recalculateProgress();
         });
 
         ActivityLog::record(

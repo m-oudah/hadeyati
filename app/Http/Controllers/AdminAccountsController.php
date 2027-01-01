@@ -72,7 +72,7 @@ class AdminAccountsController extends Controller
             'periodCharges' => $periodCharges,
             'periodPayments' => $periodPayments,
             'closingBalance' => $running,
-            'rows' => $rows,
+            'rows' => array_reverse($rows),
         ]);
     }
 
@@ -142,7 +142,7 @@ class AdminAccountsController extends Controller
             'periodCharges' => $periodCharges,
             'periodPayments' => $periodPayments,
             'closingBalance' => $running,
-            'rows' => $rows,
+            'rows' => array_reverse($rows),
         ]);
     }
 }

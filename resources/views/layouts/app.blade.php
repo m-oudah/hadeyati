@@ -455,11 +455,6 @@
                                 {{ mb_substr(auth()->user()->name, 0, 1) }}
                             </span>
                             <span class="max-w-[120px] sm:max-w-[160px] truncate">{{ auth()->user()->name }}</span>
-                            @if($unpaidCartCount > 0)
-                                <span class="px-1.5 py-0.5 rounded-full bg-sanad-gold text-white text-[10px] font-black ltr-num leading-none" title="{{ $isArNav ? 'أصناف في سلة الشراء' : 'Items in Cart' }}">
-                                    {{ $unpaidCartCount }}
-                                </span>
-                            @endif
                             <svg class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" :class="userMenuOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
                             </svg>

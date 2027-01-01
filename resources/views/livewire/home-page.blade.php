@@ -235,19 +235,74 @@
             </div>
         </div>
 
-        <!-- Full-Bleed Left-Half Photo (RTL) / Right-Half Photo (LTR) with Crossfade Slider, Ken Burns & Slanted Divider -->
-        <div class="relative h-80 sm:h-96 lg:h-auto lg:absolute lg:inset-y-0 lg:end-0 lg:w-[51%] overflow-hidden {{ $isAr ? 'hero-slant-rtl' : 'hero-slant-ltr' }}">
-            <!-- Slide 0 Photo: Gaza Delivery Courier -->
-            <img src="{{ asset('images/hero-gifting.jpg') }}?v=7"
-                 alt="{{ $isAr ? 'عامل توصيل على دراجة كهربائية يسلّم كيس مواد غذائية لطفل عند مدخل بيت في غزة عبر هديتي' : 'Palestinian courier on an electric bike handing a food bag to a child at a Gaza home doorway via Hadeyati' }}"
-                 class="absolute inset-0 w-full h-full object-cover object-center"
-                 :class="slide === 0 ? 'hero-photo-active' : 'hero-photo-inactive'">
+        <!-- Full-Bleed Left-Half Video (RTL) / Right-Half Video (LTR) with Smooth Reveal & Loop Fade Effect -->
+        <div x-data="{
+                ready: false,
+                loopFading: false,
+                init() {
+                    const v = this.$refs.heroVideo;
+                    if (v && v.readyState >= 2) {
+                        this.ready = true;
+                    }
+                },
+                onTimeUpdate(e) {
+                    const v = e.target;
+                    if (v.duration && v.duration > 1.5) {
+                        const remaining = v.duration - v.currentTime;
+                        if (remaining <= 0.55 && !this.loopFading) {
+                            this.loopFading = true;
+                        } else if (remaining > 0.7 && this.loopFading && v.currentTime < 1) {
+                            this.loopFading = false;
+                        }
+                    }
+                },
+                onEnded(e) {
+                    const v = e.target;
+                    this.loopFading = true;
+                    v.currentTime = 0;
+                    const playPromise = v.play();
+                    if (playPromise && typeof playPromise.catch === 'function') {
+                        playPromise.catch(() => {});
+                    }
+                    setTimeout(() => { this.loopFading = false; }, 120);
+                }
+             }"
+             class="relative h-80 sm:h-96 lg:h-auto lg:absolute lg:inset-y-0 lg:end-0 lg:w-[51%] overflow-hidden bg-[#073832] {{ $isAr ? 'hero-slant-rtl' : 'hero-slant-ltr' }}">
+            <!-- Loading Shimmer Overlay (Fades Out Smoothly When Video Is Ready) -->
+            <div x-show="!ready"
+                 x-transition:leave="transition ease-out duration-700"
+                 x-transition:leave-start="opacity-100"
+                 x-transition:leave-end="opacity-0"
+                 aria-hidden="true"
+                 class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-gradient-to-br from-[#073832] via-[#0B4F47] to-[#073832]">
+                <div class="flex flex-col items-center gap-3 animate-pulse">
+                    <img src="{{ asset('images/logo-hadeyati-white.png') }}?v=1" alt="" class="w-16 h-16 object-contain mix-blend-screen opacity-40">
+                    <span class="w-24 h-1 rounded-full bg-white/15 overflow-hidden">
+                        <span class="block h-full w-1/2 bg-sanad-gold/80 rounded-full animate-pulse"></span>
+                    </span>
+                </div>
+            </div>
 
-            <!-- Slide 1 Photo: Organization Distribution in Gaza -->
-            <img src="{{ asset('images/org-packing-parcels.jpg') }}?v=4"
-                 alt="{{ $isAr ? 'منسق مؤسسة في غزة يسلم كرتونة تموينية كبيرة لمستلم من غزة بكرامة' : 'Organization coordinator in Gaza handing a large food carton to a recipient in dignity' }}"
-                 class="absolute inset-0 w-full h-full object-cover object-center"
-                 :class="slide === 1 ? 'hero-photo-active' : 'hero-photo-inactive'">
+            <!-- Hero Video with Smooth Initial Bloom & Seamless Loop Cross-Fade -->
+            <video x-ref="heroVideo"
+                   autoplay
+                   muted
+                   playsinline
+                   preload="auto"
+                   @loadeddata="ready = true"
+                   @canplay="ready = true"
+                   @timeupdate="onTimeUpdate($event)"
+                   @ended="onEnded($event)"
+                   aria-label="{{ $isAr ? 'فيديو تعريفي لمنصة هديتي للإهداء الكريم في قطاع غزة' : 'Hadeyati dignified gifting hero video for Gaza' }}"
+                   class="absolute inset-0 w-full h-full object-cover object-center transition-all duration-700 ease-out will-change-transform"
+                   :class="!ready ? 'opacity-0 scale-105 blur-[3px]' : (loopFading ? 'opacity-30 scale-[1.03]' : 'opacity-100 scale-100 blur-0')">
+                <source src="{{ asset('images/hero%20section%20video.mp4') }}" type="video/mp4">
+            </video>
+
+            <!-- Soft Emerald-Gold Glow Pulse During Loop Transition -->
+            <div aria-hidden="true"
+                 class="pointer-events-none absolute inset-0 z-10 bg-gradient-to-br from-[#073832]/65 via-sanad-gold/15 to-[#073832]/75 transition-opacity duration-500 ease-in-out"
+                 :class="loopFading ? 'opacity-100' : 'opacity-0'"></div>
 
             <!-- Deep Edge & Slanted Seam Vignette for Seamless Blending -->
             <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#073832]/70 via-transparent to-[#073832]/20 z-10"></div>
@@ -1041,11 +1096,11 @@
                             ✓ {{ $isAr ? 'خدمات الموزعين الميدانيين' : 'Field Distributor Services' }}
                         </div>
                         <h3 class="text-xl font-black text-sanad-primary">
-                            {{ $isAr ? 'توثيق رمز استلام عبر الـ (SMS Code) بتطبيق خفيف' : 'Low-Bandwidth SMS Code Verification Portal' }}
+                            {{ $isAr ? '  بوابة إدارة عمليات التوزيع وتوثيق الاستلام عبر رسائل الـ SMS ' : ' SMS Code Verification and Customised Portal' }}
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium">
                             {{ $isAr
-                                ? 'لوحة تحكم خفيفة للمتاجر والموزعين مصممة للعمل مع ضعف الشبكة في محافظات قطاع غزة الخمس، تتيح توثيق التسليم الكريم عبر توثيق رمز استلام عبر الـ SMS (SMS Code) دون تصوير وجوه.'
+                                ? 'لوحة تحكم خفيفة للمتاجر والموزعين مصممة للعمل مع ضعف الشبكة في محافظات قطاع غزة الخمس، تتيح توثيق التسليم عبر توثيق رمز استلام عبر الـ SMS (SMS Code) دون تصوير وجوه.'
                                 : 'A lightweight portal built for partner stores across Gaza, enabling dignified handover verification via SMS Code without face photography.' }}
                         </p>
                     </div>

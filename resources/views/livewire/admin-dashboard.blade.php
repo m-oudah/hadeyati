@@ -2702,42 +2702,218 @@
 
     {{-- ==================== CONTACT TICKETS TAB ==================== --}}
     @elseif($activeTab === 'contacts')
-        <div class="bg-white rounded-2xl border border-sanad-border overflow-hidden">
-            <table class="w-full text-xs sm:text-sm">
-                <thead class="bg-sanad-surface text-xs text-slate-500">
-                    <tr>
-                        <th class="px-4 py-3 text-start">{{ $isAr ? 'التذكرة' : 'Ticket' }}</th>
-                        <th class="px-4 py-3 text-start">{{ $isAr ? 'المرسل' : 'Sender' }}</th>
-                        <th class="px-4 py-3 text-start">{{ $isAr ? 'الموضوع والرسالة' : 'Subject & Message' }}</th>
-                        <th class="px-4 py-3 text-end">{{ $isAr ? 'الحالة' : 'Status' }}</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-sanad-border">
-                    @forelse($contactMessages as $msg)
-                        <tr>
-                            <td class="px-4 py-3 font-extrabold text-sanad-primary ltr-num">{{ $msg->ticket_number }}</td>
-                            <td class="px-4 py-3">
-                                <div class="font-bold">{{ $msg->name }}</div>
-                                <div class="text-xs text-slate-500 ltr-num">{{ $msg->email }}</div>
-                            </td>
-                            <td class="px-4 py-3">
-                                <div class="font-bold">{{ $msg->subject }}</div>
-                                <div class="text-xs text-slate-600">{{ $msg->message }}</div>
-                            </td>
-                            <td class="px-4 py-3 text-end">
-                                @if($msg->status !== 'resolved')
-                                    <button wire:click="markTicketResolved({{ $msg->id }})" class="px-3 py-1 rounded-lg bg-sanad-emerald text-white text-xs font-bold">{{ $isAr ? 'تم الحل' : 'Resolve' }}</button>
-                                @else
-                                    <span class="px-2.5 py-1 rounded-full bg-sanad-emeraldLight text-sanad-emerald text-xs font-bold">✓ {{ $isAr ? 'مغلقة' : 'Resolved' }}</span>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="4" class="px-4 py-8 text-center text-slate-400">{{ $isAr ? 'لا توجد رسائل تواصل بعد.' : 'No contact tickets yet.' }}</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
+        @php
+            $contactTypeMeta = [
+                'individual' => ['ar' => 'إهداء أفراد', 'en' => 'Individual Gifting', 'cls' => 'bg-sanad-primaryLight text-sanad-primary'],
+                'organization' => ['ar' => 'مؤسسات وكميات', 'en' => 'Organizations & Bulk', 'cls' => 'bg-indigo-50 text-indigo-700'],
+                'order_support' => ['ar' => 'متابعة طلب', 'en' => 'Order Support', 'cls' => 'bg-amber-50 text-amber-700'],
+                'partnership' => ['ar' => 'شراكة وتعاون', 'en' => 'Partnership', 'cls' => 'bg-emerald-50 text-emerald-700'],
+                'other' => ['ar' => 'استفسار عام', 'en' => 'General Inquiry', 'cls' => 'bg-slate-100 text-slate-600'],
+            ];
+        @endphp
+
+        <!-- Filter Bar -->
+        <div class="bg-white rounded-2xl border border-sanad-border p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-black text-sanad-primary">
+                        📬 {{ $isAr ? 'رسائل وتذاكر التواصل الواردة' : 'Incoming Contact Messages' }}
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        {{ $isAr ? 'اضغط على أي رسالة لعرض تفاصيلها الكاملة والرد مباشرة على البريد الإلكتروني للمرسل.' : 'Click any message row to view full details and reply directly to the sender via email.' }}
+                    </p>
+                </div>
+                @if($contactMessages)
+                    <span class="px-3 py-1 rounded-full bg-sanad-surface border border-sanad-border text-xs font-extrabold text-sanad-primary">
+                        {{ $isAr ? 'الإجمالي:' : 'Total:' }} <span class="ltr-num">{{ $contactMessages->total() }}</span>
+                    </span>
+                @endif
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-3 border-t border-sanad-border items-end">
+                <div class="lg:col-span-6">
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">
+                        {{ $isAr ? 'بحث بالمرسل أو البريد الإلكتروني' : 'Search by Sender or Email' }}
+                    </label>
+                    <input type="text" wire:model.live.debounce.250ms="contactSearch"
+                           placeholder="🔍 {{ $isAr ? 'ابحث باسم المرسل، البريد الإلكتروني، أو رقم التذكرة...' : 'Search sender name, email, or ticket #...' }}"
+                           class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2 text-xs font-semibold">
+                </div>
+                <div class="lg:col-span-4">
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">
+                        {{ $isAr ? 'نوع الطلب' : 'Request Type' }}
+                    </label>
+                    <select wire:model.live="contactFilterType"
+                            class="w-full rounded-xl border border-sanad-border bg-sanad-surface px-3.5 py-2 text-xs font-bold">
+                        <option value="all">{{ $isAr ? 'جميع أنواع الطلبات' : 'All Request Types' }}</option>
+                        <option value="individual">{{ $isAr ? 'إهداء أفراد' : 'Individual Gifting' }}</option>
+                        <option value="organization">{{ $isAr ? 'مؤسسات وكميات' : 'Organizations & Bulk' }}</option>
+                        <option value="order_support">{{ $isAr ? 'متابعة طلب' : 'Order Support' }}</option>
+                        <option value="partnership">{{ $isAr ? 'شراكة وتعاون' : 'Partnership' }}</option>
+                        <option value="other">{{ $isAr ? 'استفسار عام' : 'General Inquiry' }}</option>
+                    </select>
+                </div>
+                <div class="lg:col-span-2">
+                    @if($contactSearch !== '' || $contactFilterType !== 'all')
+                        <button type="button" wire:click="resetContactFilters"
+                                class="w-full px-3 py-2 rounded-xl border border-sanad-border bg-white hover:bg-sanad-surface text-xs font-extrabold text-slate-600 transition">
+                            ↺ {{ $isAr ? 'إعادة ضبط' : 'Reset' }}
+                        </button>
+                    @endif
+                </div>
+            </div>
         </div>
+
+        <!-- Incoming Messages Table (4 Columns Only — Clickable Rows) -->
+        <div class="bg-white rounded-2xl border border-sanad-border overflow-hidden shadow-sm">
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm">
+                    <thead class="bg-sanad-surface text-xs text-slate-500">
+                        <tr>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'رقم التذكرة' : 'Ticket #' }}</th>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'تاريخ الاستلام' : 'Received At' }}</th>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'نوع الطلب' : 'Request Type' }}</th>
+                            <th class="px-4 py-3 text-start">{{ $isAr ? 'المرسل' : 'Sender' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-sanad-border">
+                        @forelse($contactMessages ?? [] as $msg)
+                            @php
+                                $typeInfo = $contactTypeMeta[$msg->inquiry_type] ?? ['ar' => $msg->inquiry_type, 'en' => $msg->inquiry_type, 'cls' => 'bg-slate-100 text-slate-600'];
+                            @endphp
+                            <tr wire:key="contact-row-{{ $msg->id }}"
+                                wire:click="openContactModal({{ $msg->id }})"
+                                class="cursor-pointer hover:bg-sanad-primaryLight/35 transition">
+                                <td class="px-4 py-3.5 font-extrabold text-sanad-primary whitespace-nowrap">
+                                    <span class="ltr-num inline-block">{{ $msg->ticket_number }}</span>
+                                    @if($msg->status === 'new')
+                                        <span class="inline-block w-2 h-2 rounded-full bg-sanad-gold ms-1.5" title="{{ $isAr ? 'رسالة جديدة' : 'New message' }}"></span>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3.5 text-xs text-slate-600 whitespace-nowrap">
+                                    <span class="ltr-num inline-block">{{ $msg->created_at?->format('Y-m-d H:i') }}</span>
+                                </td>
+                                <td class="px-4 py-3.5 whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold {{ $typeInfo['cls'] }}">
+                                        {{ $isAr ? $typeInfo['ar'] : $typeInfo['en'] }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3.5">
+                                    <div class="font-bold text-slate-800">{{ $msg->name }}</div>
+                                    <div class="text-xs text-slate-500 ltr-num inline-block">{{ $msg->email }}</div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="4" class="px-4 py-10 text-center text-slate-400">
+                                    {{ $isAr ? 'لا توجد رسائل مطابقة لخيارات البحث الحالية.' : 'No contact messages match your current filters.' }}
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            @if($contactMessages && $contactMessages->hasPages())
+                <div class="px-4 py-3 border-t border-sanad-border bg-sanad-surface/40">
+                    {{ $contactMessages->links() }}
+                </div>
+            @endif
+        </div>
+
+        <!-- Contact Details & Email Reply Modal -->
+        @if($viewingContact)
+            @php
+                $vcType = $contactTypeMeta[$viewingContact->inquiry_type] ?? ['ar' => $viewingContact->inquiry_type, 'en' => $viewingContact->inquiry_type, 'cls' => 'bg-slate-100 text-slate-600'];
+            @endphp
+            <div class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+                 wire:click.self="closeContactModal">
+                <div class="bg-white rounded-3xl border border-sanad-border shadow-2xl w-full max-w-2xl overflow-hidden animate-fade-in">
+                    <!-- Modal Header -->
+                    <div class="bg-gradient-to-l from-sanad-primary to-sanad-primaryDark text-white px-6 py-4 flex items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <span class="text-base font-black ltr-num">{{ $viewingContact->ticket_number }}</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-white text-[11px] font-bold">
+                                {{ $isAr ? $vcType['ar'] : $vcType['en'] }}
+                            </span>
+                            <span class="text-[11px] text-white/75 ltr-num">
+                                {{ $viewingContact->created_at?->format('Y-m-d H:i') }}
+                            </span>
+                        </div>
+                        <button type="button" wire:click="closeContactModal"
+                                class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white text-sm font-black transition">
+                            ✕
+                        </button>
+                    </div>
+
+                    <!-- Modal Body -->
+                    <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                        <!-- Sender & Ticket Info -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-sanad-surface rounded-2xl border border-sanad-border p-4 text-xs">
+                            <div>
+                                <div class="text-[11px] font-bold text-slate-400">{{ $isAr ? 'المرسل' : 'Sender' }}</div>
+                                <div class="font-extrabold text-slate-800 mt-0.5">{{ $viewingContact->name }}</div>
+                            </div>
+                            <div>
+                                <div class="text-[11px] font-bold text-slate-400">{{ $isAr ? 'البريد الإلكتروني' : 'Email' }}</div>
+                                <div class="font-bold text-sanad-primary mt-0.5 ltr-num inline-block">{{ $viewingContact->email }}</div>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <div class="text-[11px] font-bold text-slate-400">{{ $isAr ? 'موضوع الرسالة' : 'Subject' }}</div>
+                                <div class="font-extrabold text-slate-800 mt-0.5">{{ $viewingContact->subject }}</div>
+                            </div>
+                            @if($viewingContact->order_number)
+                                <div class="sm:col-span-2 pt-1 border-t border-sanad-border/70">
+                                    <span class="text-[11px] font-bold text-slate-400">{{ $isAr ? 'رقم الطلب المذكور:' : 'Referenced Order #:' }}</span>
+                                    <span class="font-black text-sanad-gold ms-1 ltr-num inline-block">#{{ ltrim($viewingContact->order_number, '#') }}</span>
+                                </div>
+                            @endif
+                        </div>
+
+                        <!-- Full Message -->
+                        <div>
+                            <div class="text-xs font-extrabold text-sanad-primary mb-1.5">
+                                💬 {{ $isAr ? 'نص الرسالة' : 'Message Content' }}
+                            </div>
+                            <div class="rounded-2xl border border-sanad-border bg-white p-4 text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                                {{ $viewingContact->message }}
+                            </div>
+                        </div>
+
+                        <!-- Direct Email Reply Form -->
+                        <form wire:submit.prevent="sendContactReply" class="space-y-3 pt-4 border-t border-sanad-border">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="text-xs font-extrabold text-sanad-primary">
+                                    ✉ {{ $isAr ? 'إرسال رد عبر البريد الإلكتروني' : 'Reply via Email' }}
+                                </label>
+                                <span class="text-[11px] font-bold text-slate-500">
+                                    {{ $isAr ? 'إلى:' : 'To:' }} <span class="text-sanad-primary ltr-num">{{ $viewingContact->email }}</span>
+                                </span>
+                            </div>
+
+                            <textarea wire:model="contactReplyBody" rows="4"
+                                      placeholder="{{ $isAr ? 'اكتب ردك هنا ليتم إرساله مباشرة إلى البريد الإلكتروني للمرسل...' : 'Write your reply here to send directly to the sender email...' }}"
+                                      class="w-full rounded-2xl border border-sanad-border bg-sanad-surface px-4 py-3 text-xs sm:text-sm focus:outline-none focus:border-sanad-primary"></textarea>
+                            @error('contactReplyBody')
+                                <p class="text-xs font-bold text-rose-600">{{ $message }}</p>
+                            @enderror
+
+                            <div class="flex items-center justify-end gap-2.5 pt-1">
+                                <button type="button" wire:click="closeContactModal"
+                                        class="px-4 py-2.5 rounded-xl border border-sanad-border bg-white hover:bg-sanad-surface text-xs font-extrabold text-slate-600 transition">
+                                    {{ $isAr ? 'إغلاق' : 'Close' }}
+                                </button>
+                                <button type="submit" wire:loading.attr="disabled" wire:target="sendContactReply"
+                                        class="px-5 py-2.5 rounded-xl bg-sanad-primary hover:bg-sanad-primaryDark text-white text-xs font-extrabold shadow-sm transition inline-flex items-center gap-2">
+                                    <span wire:loading.remove wire:target="sendContactReply">✉ {{ $isAr ? 'إرسال الرد إلى البريد الإلكتروني' : 'Send Email Reply' }}</span>
+                                    <span wire:loading wire:target="sendContactReply">⏳ {{ $isAr ? 'جاري الإرسال...' : 'Sending...' }}</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
 
     {{-- ==================== ACTIVITY LOGS TAB ("سجل الحركات") ==================== --}}
     @elseif($activeTab === 'activity-logs')

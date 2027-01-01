@@ -32,10 +32,18 @@
                 </span>
                 <span class="text-xs font-bold text-slate-400 ltr-num">({{ $unpaidItems->count() }})</span>
             </div>
-            <a href="{{ route('gifts.index') }}"
-               class="px-4 py-2 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
-                + {{ $isAr ? 'تصفح السلال والأصناف' : 'Browse Gifts' }}
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+                @if($unpaidItems->isNotEmpty())
+                    <a href="{{ route('gift.checkout', ['from_bag' => 1]) }}"
+                       class="px-4 py-2 rounded-xl bg-sanad-emerald text-white text-xs font-extrabold hover:bg-sanad-emeraldDark transition shadow-sm">
+                        🎁 {{ $isAr ? 'استكمال الدفع لجميع الأصناف معاً' : 'Checkout All Items Together' }}
+                    </a>
+                @endif
+                <a href="{{ route('gifts.index') }}"
+                   class="px-4 py-2 rounded-xl bg-sanad-gold text-white text-xs font-extrabold hover:bg-sanad-goldDark transition shadow-sm">
+                    + {{ $isAr ? 'تصفح السلال والأصناف' : 'Browse Gifts' }}
+                </a>
+            </div>
         </div>
 
         <div class="overflow-x-auto">

@@ -91,7 +91,7 @@
                         @click="$dispatch('open-ai-chatbot')"
                         class="w-full py-2.5 px-4 rounded-xl bg-white text-sanad-primary hover:bg-sanad-gold hover:text-white text-xs font-extrabold transition shadow-sm flex items-center justify-center gap-2">
                     <span>💬</span>
-                    <span>{{ $isAr ? 'افتح المساعد الذكي الآن' : 'Open AI Assistant Now' }}</span>
+                    <span>{{ $isAr ? 'اسأل المساعد الذكي الآن' : 'Ask AI Assistant Now' }}</span>
                 </button>
             </div>
         </div>
@@ -106,6 +106,11 @@
                             {{ $isAr ? 'رقم التذكرة المرجعي الخاص بك:' : 'Your reference ticket number:' }}
                             <span class="ltr-num font-black text-sanad-primary bg-white px-2.5 py-0.5 rounded-lg border border-sanad-emerald/30">{{ $submittedTicket }}</span>
                         </p>
+                        @if($confirmationEmailed)
+                            <p class="text-xs font-bold text-sanad-primary pt-1">
+                                ✉ {{ $isAr ? 'تم إرسال نسخة من بيانات رسالتك وتفاصيل الطلب إلى بريدك الإلكتروني بنجاح.' : 'A copy of your message & order details has been emailed to you.' }}
+                            </p>
+                        @endif
                     </div>
                 @endif
 

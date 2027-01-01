@@ -22,6 +22,7 @@ class ContactPage extends Component
     public string $recaptchaToken = '';
 
     public ?string $submittedTicket = null;
+    public bool $confirmationEmailed = false;
 
     public function mount(): void
     {
@@ -109,8 +110,10 @@ class ContactPage extends Component
             'status' => 'new',
         ]);
 
+        $this->confirmationEmailed = false;
         try {
             Mail::to($ticket->email)->send(new ContactTicketConfirmationMail($ticket));
+            $this->confirmationEmailed = true;
         } catch (\Throwable) {
             // Do not interrupt user confirmation if SMTP server is unavailable
         }

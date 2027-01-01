@@ -248,13 +248,90 @@ class AuthController extends Controller
 
     protected function syncGuestCartToUser(User $user): void
     {
-        $guestCart = session()->pull('guest_cart_items', []);
-        if (empty($guestCart) || !\Illuminate\Support\Facades\Schema::hasTable('cart_items')) {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('cart_items')) {
             return;
         }
 
         $hasStep = \Illuminate\Support\Facades\Schema::hasColumn('cart_items', 'current_step');
         $hasState = \Illuminate\Support\Facades\Schema::hasColumn('cart_items', 'checkout_state_json');
+
+        // 1. Merge guest Gift Bag items (from navbar / "أضف للهدية") into user's unified cart_items
+        $guestBag = session()->pull(\App\Services\GiftBagService::SESSION_KEY, []);
+        if (is_array($guestBag) && !empty($guestBag)) {
+            $bagItems = \App\Models\Item::query()
+                ->whereIn('id', array_map('intval', array_keys($guestBag)))
+                ->where('is_active', true)
+                ->get()
+                ->keyBy('id');
+
+            foreach ($guestBag as $itemId => $qty) {
+                $item = $bagItems->get((int) $itemId);
+                $addQty = max(1, (int) $qty);
+                if (!$item) {
+                    continue;
+                }
+                $unitUsd = round((float) $item->effectivePriceUsd(null), 2);
+                $existing = CartItem::query()
+                    ->where('user_id', $user->id)
+                    ->where('item_id', $item->id)
+                    ->where('status', CartItem::STATUS_UNPAID)
+                    ->latest('updated_at')
+                    ->first();
+
+                if ($existing) {
+                    $newQty = min(50, max(1, (int) $existing->quantity) + $addQty);
+                    $effectiveUnit = ((float) $existing->unit_price_usd) > 0 ? (float) $existing->unit_price_usd : $unitUsd;
+                    $existing->update([
+                        'quantity' => $newQty,
+                        'subtotal_usd' => round($effectiveUnit * $newQty, 2),
+                    ]);
+                } else {
+                    $payload = [
+                        'user_id' => $user->id,
+                        'item_id' => $item->id,
+                        'quantity' => min(50, $addQty),
+                        'unit_price_usd' => $unitUsd,
+                        'subtotal_usd' => round($unitUsd * min(50, $addQty), 2),
+                        'status' => CartItem::STATUS_UNPAID,
+                        'customer_email' => $user->email,
+                    ];
+                    if ($hasStep) {
+                        $payload['current_step'] = 1;
+                    }
+                    CartItem::query()->create($payload);
+                }
+            }
+
+            // Preserve any saved guest Gift Bag checkout progress onto the user's cart_items
+            $bagProgress = session(\App\Services\GiftBagService::CHECKOUT_STATE_KEY);
+            if (is_array($bagProgress) && !empty($bagProgress['state'])) {
+                $progressUpdate = [];
+                if ($hasStep) {
+                    $progressUpdate['current_step'] = max(1, min(5, (int) ($bagProgress['current_step'] ?? 1)));
+                }
+                if ($hasState) {
+                    $progressUpdate['checkout_state_json'] = array_merge(
+                        is_array($bagProgress['state']) ? $bagProgress['state'] : [],
+                        ['bagQuantity' => max(1, (int) ($bagProgress['quantity'] ?? 1))]
+                    );
+                }
+                if (!empty($progressUpdate)) {
+                    $rows = CartItem::query()
+                        ->where('user_id', $user->id)
+                        ->where('status', CartItem::STATUS_UNPAID)
+                        ->get();
+                    foreach ($rows as $row) {
+                        $row->update($progressUpdate);
+                    }
+                }
+            }
+        }
+
+        // 2. Merge guest checkout drafts (if any)
+        $guestCart = session()->pull('guest_cart_items', []);
+        if (empty($guestCart)) {
+            return;
+        }
 
         foreach ($guestCart as $draft) {
             if (empty($draft['item_id'])) {

@@ -65,7 +65,7 @@
 
             <div class="lg:col-span-6 order-1 lg:order-2 reveal-scale reveal-delay-2">
                 <div class="rounded-3xl overflow-hidden border border-sanad-border shadow-lg aspect-[4/3] relative group">
-                    <img src="{{ asset('images/org-packing-parcels.jpg') }}?v=4"
+                    <img src="{{ asset('images/org-packing-parcels.jpg') }}?v=5"
                          alt="{{ $isAr ? 'منسقة مؤسسة في غزة تتحقق من بيانات مستفيد على اللابتوب وسط أكياس السلال الغذائية' : 'Organization coordinator in Gaza verifying beneficiary details on a laptop surrounded by food basket bags' }}"
                          class="w-full h-full object-cover group-hover:scale-105 transition duration-700">
                     <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent p-4">

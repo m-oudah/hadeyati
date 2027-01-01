@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Mail\AbandonedCartReminderMail;
+use App\Mail\ContactTicketReplyMail;
 use App\Models\ActivityLog;
 use App\Models\BasketItem;
 use App\Models\BeneficiaryPool;
@@ -45,6 +46,12 @@ class AdminDashboard extends Component
     public string $logSearch = '';
     public string $logCategory = 'all';
     public string $logRole = 'all';
+
+    // Contact Messages Management (Filters, Details Modal & Email Reply)
+    public string $contactSearch = '';
+    public string $contactFilterType = 'all'; // all | individual | organization | order_support | partnership | other
+    public ?int $viewingContactId = null;
+    public string $contactReplyBody = '';
 
     // Basket Management Filters & Popup Modal
     public bool $showBasketModal = false;
@@ -1905,6 +1912,94 @@ class AdminDashboard extends Component
             : "Deleted user ({$name}) successfully.";
     }
 
+    public function updatedContactSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedContactFilterType(): void
+    {
+        $this->resetPage();
+    }
+
+    public function resetContactFilters(): void
+    {
+        $this->contactSearch = '';
+        $this->contactFilterType = 'all';
+        $this->resetPage();
+    }
+
+    public function openContactModal(int $id): void
+    {
+        $this->resetValidation();
+        $this->viewingContactId = $id;
+        $this->contactReplyBody = '';
+    }
+
+    public function closeContactModal(): void
+    {
+        $this->viewingContactId = null;
+        $this->contactReplyBody = '';
+        $this->resetValidation();
+    }
+
+    public function sendContactReply(): void
+    {
+        if (!$this->viewingContactId) {
+            return;
+        }
+
+        $this->validate([
+            'contactReplyBody' => 'required|string|min:3|max:3000',
+        ], [
+            'contactReplyBody.required' => app()->getLocale() === 'ar' ? 'يرجى كتابة نص الرد قبل الإرسال.' : 'Please write a reply message before sending.',
+            'contactReplyBody.min' => app()->getLocale() === 'ar' ? 'يجب أن يحتوي الرد على 3 أحرف على الأقل.' : 'Reply must be at least 3 characters.',
+        ]);
+
+        $ticket = ContactMessage::query()->find($this->viewingContactId);
+        if (!$ticket) {
+            $this->closeContactModal();
+            return;
+        }
+
+        $replyText = trim($this->contactReplyBody);
+
+        try {
+            Mail::to($ticket->email)->send(new ContactTicketReplyMail(
+                $ticket,
+                $replyText,
+                auth()->user()?->name
+            ));
+        } catch (\Throwable $e) {
+            report($e);
+            $this->notice = app()->getLocale() === 'ar'
+                ? 'تعذر إرسال البريد الإلكتروني حالياً. يرجى التحقق من إعدادات البريد في النظام.'
+                : 'Could not send email right now. Please check mail configuration.';
+            return;
+        }
+
+        if ($ticket->status !== 'resolved') {
+            $ticket->update(['status' => 'resolved']);
+        }
+        \Illuminate\Support\Facades\Cache::forget('hadeyati_admin_sidebar_badges');
+
+        ActivityLog::record(
+            'contacts',
+            'contact.replied',
+            "إرسال رد عبر البريد الإلكتروني على تذكرة التواصل ({$ticket->ticket_number}) إلى {$ticket->email}",
+            "Sent email reply to contact ticket ({$ticket->ticket_number}) at {$ticket->email}",
+            $ticket
+        );
+
+        $emailSentTo = $ticket->email;
+        $ticketNo = $ticket->ticket_number;
+        $this->closeContactModal();
+
+        $this->notice = app()->getLocale() === 'ar'
+            ? "تم إرسال الرد بنجاح إلى البريد الإلكتروني ({$emailSentTo}) للتذكرة رقم {$ticketNo}."
+            : "Reply sent successfully to ({$emailSentTo}) for ticket #{$ticketNo}.";
+    }
+
     public function render()
     {
         $nisRate = \App\Services\CurrencyService::ILS_RATE;
@@ -2422,6 +2517,30 @@ class AdminDashboard extends Component
             ? User::query()->where('role', User::ROLE_DISTRIBUTOR)->get()
             : collect();
 
+        // 16. Contact Messages tab (Filtered + Paginated + Details Modal)
+        $contactMessages = null;
+        $viewingContact = null;
+        if ($tab === 'contacts') {
+            $contactsQuery = ContactMessage::query()->latest();
+            if ($this->contactFilterType !== 'all') {
+                $contactsQuery->where('inquiry_type', $this->contactFilterType);
+            }
+            if (trim($this->contactSearch) !== '') {
+                $term = '%' . trim($this->contactSearch) . '%';
+                $contactsQuery->where(function ($q) use ($term) {
+                    $q->where('name', 'like', $term)
+                      ->orWhere('email', 'like', $term)
+                      ->orWhere('ticket_number', 'like', $term)
+                      ->orWhere('subject', 'like', $term);
+                });
+            }
+            $contactMessages = $contactsQuery->paginate(15);
+
+            if ($this->viewingContactId) {
+                $viewingContact = ContactMessage::query()->find($this->viewingContactId);
+            }
+        }
+
         return view('livewire.admin-dashboard', [
             'nisRate' => $nisRate,
             'historyBeneficiary' => $historyBeneficiary,
@@ -2460,7 +2579,8 @@ class AdminDashboard extends Component
             'viewingOrder' => $viewingOrder,
             'distributors' => $distributors,
             'smsTemplates' => $tab === 'settings' ? SmsTemplate::all() : collect(),
-            'contactMessages' => $tab === 'contacts' ? ContactMessage::query()->latest()->take(20)->get() : collect(),
+            'contactMessages' => $contactMessages,
+            'viewingContact' => $viewingContact,
             'backupsList' => $tab === 'backups' ? app(DatabaseBackupService::class)->listBackups() : [],
             'kpis' => $kpis,
         ]);

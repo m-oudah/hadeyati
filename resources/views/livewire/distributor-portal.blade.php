@@ -143,6 +143,7 @@
                                         <div class="flex flex-wrap items-center gap-2">
                                             <input type="text"
                                                    wire:model="otpInputs.{{ $order->id }}"
+                                                   wire:keydown.enter.prevent="verifyDelivery({{ $order->id }})"
                                                    dir="ltr"
                                                    maxlength="6"
                                                    inputmode="numeric"
@@ -247,13 +248,13 @@
 
                         @foreach($viewingOrder->items as $ordItem)
                             @php
-                                $itemImg = $ordItem->item?->imageUrl() ?? asset('images/fallback-basket.svg');
+                                $itemImg = $ordItem->item?->imageUrl() ?? asset('images/fallback-basket.jpg');
                             @endphp
                             <div class="rounded-2xl border border-sanad-border overflow-hidden bg-white">
                                 <div class="p-4 flex items-center justify-between gap-4 bg-sanad-surface/50 border-b border-sanad-border/70">
                                     <div class="flex items-center gap-3 min-w-0">
                                         <img src="{{ $itemImg }}" alt="{{ $ordItem->localizedSnapshotName() }}"
-                                             onerror="this.src='{{ asset('images/fallback-basket.svg') }}'"
+                                             onerror="this.onerror=null;this.src='{{ asset('images/fallback-basket.jpg') }}'"
                                              class="w-14 h-14 rounded-xl object-cover border border-sanad-border shrink-0 bg-white">
                                         <div class="min-w-0">
                                             <div class="font-black text-sm text-sanad-primary truncate">{{ $ordItem->localizedSnapshotName() }}</div>

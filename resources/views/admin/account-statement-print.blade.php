@@ -134,13 +134,6 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr style="background:#F8FAFC; font-weight:700;">
-                        <td>—</td>
-                        <td>{{ $isAr ? 'رصيد افتتاحي / مرحّل' : 'Opening Balance' }}</td>
-                        <td class="text-center">—</td>
-                        <td class="text-center">—</td>
-                        <td class="text-center ltr" style="font-weight:900;">₪{{ number_format($openingBalance, 2) }}</td>
-                    </tr>
                     @forelse($rows as $row)
                         @php
                             $tx = $row['tx'];
@@ -173,6 +166,13 @@
                             </td>
                         </tr>
                     @endforelse
+                    <tr style="background:#F8FAFC; font-weight:700;">
+                        <td>—</td>
+                        <td>{{ $isAr ? 'رصيد افتتاحي / مرحّل' : 'Opening Balance' }}</td>
+                        <td class="text-center">—</td>
+                        <td class="text-center">—</td>
+                        <td class="text-center ltr" style="font-weight:900;">₪{{ number_format($openingBalance, 2) }}</td>
+                    </tr>
                 </tbody>
             </table>
 

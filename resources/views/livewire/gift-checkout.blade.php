@@ -684,13 +684,14 @@
                                 @foreach($packagingTypes as $pkg)
                                     @php
                                         $isFreePkg = (float) $pkg->price_usd <= 0;
-                                        $isSelectedPkg = $packagingTypeId === $pkg->id;
+                                        $isDisabledPkg = !$isFreePkg;
+                                        $isSelectedPkg = !$isDisabledPkg && $packagingTypeId === $pkg->id;
                                     @endphp
-                                    <label class="cursor-pointer rounded-2xl p-5 border-2 transition duration-200 flex flex-col justify-between gap-3 {{ $isSelectedPkg ? 'border-sanad-gold bg-sanad-goldLight shadow-md ring-2 ring-sanad-gold/15' : 'border-sanad-border bg-white hover:border-sanad-gold/50' }}">
-                                        <input type="radio" wire:model.live="packagingTypeId" value="{{ $pkg->id }}" class="sr-only">
+                                    <label class="rounded-2xl p-5 border-2 transition duration-200 flex flex-col justify-between gap-3 {{ $isDisabledPkg ? 'cursor-not-allowed opacity-65 bg-slate-50 border-slate-200 select-none' : ($isSelectedPkg ? 'cursor-pointer border-sanad-gold bg-sanad-goldLight shadow-md ring-2 ring-sanad-gold/15' : 'cursor-pointer border-sanad-border bg-white hover:border-sanad-gold/50') }}">
+                                        <input type="radio" wire:model.live="packagingTypeId" value="{{ $pkg->id }}" class="sr-only" @disabled($isDisabledPkg)>
                                         <div class="space-y-2.5">
                                             <div class="flex items-center justify-between gap-3">
-                                                <div class="w-12 h-12 rounded-2xl flex items-center justify-center transition {{ $isSelectedPkg ? 'bg-sanad-gold text-white shadow-sm' : 'bg-sanad-primaryLight text-sanad-primary' }}">
+                                                <div class="w-12 h-12 rounded-2xl flex items-center justify-center transition {{ $isDisabledPkg ? 'bg-slate-200/80 text-slate-400' : ($isSelectedPkg ? 'bg-sanad-gold text-white shadow-sm' : 'bg-sanad-primaryLight text-sanad-primary') }}">
                                                     @if($isFreePkg)
                                                         <!-- Dignified Standard Wrap Box Icon -->
                                                         <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -707,13 +708,19 @@
                                                         </svg>
                                                     @endif
                                                 </div>
-                                                <span class="px-3 py-1 rounded-full text-xs font-black ltr-num {{ $isFreePkg ? 'bg-sanad-emeraldLight text-sanad-emerald' : ($isSelectedPkg ? 'bg-sanad-gold text-white' : 'bg-sanad-goldLight text-sanad-goldDark') }}">
-                                                    {{ !$isFreePkg ? $currencyService->format((float) $pkg->price_usd, $currency) : (app()->getLocale() === 'ar' ? 'مجاني' : 'Free') }}
-                                                </span>
+                                                @if($isDisabledPkg)
+                                                    <span class="px-3 py-1 rounded-full text-xs font-black bg-slate-200 text-slate-600">
+                                                        {{ app()->getLocale() === 'ar' ? 'قريباً..' : 'Coming Soon..' }}
+                                                    </span>
+                                                @else
+                                                    <span class="px-3 py-1 rounded-full text-xs font-black bg-sanad-emeraldLight text-sanad-emerald">
+                                                        {{ app()->getLocale() === 'ar' ? 'مجاني' : 'Free' }}
+                                                    </span>
+                                                @endif
                                             </div>
                                             <div>
-                                                <div class="font-extrabold text-sm text-sanad-primary">{{ $pkg->localized('name') }}</div>
-                                                <p class="text-xs text-slate-600 mt-1 leading-relaxed">{{ $pkg->localized('description') }}</p>
+                                                <div class="font-extrabold text-sm {{ $isDisabledPkg ? 'text-slate-500' : 'text-sanad-primary' }}">{{ $pkg->localized('name') }}</div>
+                                                <p class="text-xs {{ $isDisabledPkg ? 'text-slate-400' : 'text-slate-600' }} mt-1 leading-relaxed">{{ $pkg->localized('description') }}</p>
                                             </div>
                                         </div>
                                     </label>
@@ -1018,12 +1025,12 @@
                                             </div>
                                             <div>
                                                 <label class="block text-xs font-bold text-slate-600 mb-1.5">
-                                                    {{ app()->getLocale() === 'ar' ? 'أدخل رمز التأكيد المكون من 6 أرقام' : 'Enter 6-digit OTP Code' }}
+                                                    {{ app()->getLocale() === 'ar' ? 'أدخل رمز التأكيد المرسل (OTP)' : 'Enter Verification OTP Code' }}
                                                 </label>
                                                 <div class="flex flex-wrap items-center gap-3">
-                                                    <input type="text" wire:model="jawwalPayOtp" dir="ltr" inputmode="numeric" maxlength="6" placeholder="••••••"
-                                                           oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
-                                                           class="w-full sm:w-56 rounded-xl border border-sanad-emerald/40 bg-sanad-surface px-4 py-2.5 text-center text-base font-black tracking-[0.35em] focus:outline-none focus:border-sanad-emerald">
+                                                    <input type="text" wire:model="jawwalPayOtp" dir="ltr" inputmode="numeric" maxlength="10" placeholder="••••••"
+                                                           oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)"
+                                                           class="w-full sm:w-56 rounded-xl border border-sanad-emerald/40 bg-sanad-surface px-4 py-2.5 text-center text-base font-black tracking-[0.25em] focus:outline-none focus:border-sanad-emerald">
                                                     <button type="button" wire:click="submitOrder" wire:loading.attr="disabled"
                                                             class="px-5 py-2.5 rounded-xl bg-sanad-emerald text-white text-xs sm:text-sm font-extrabold hover:bg-sanad-emeraldDark transition shadow-sm">
                                                         <span wire:loading.remove wire:target="submitOrder">✓ {{ app()->getLocale() === 'ar' ? 'التحقق من OTP وتأكيد الدفع' : 'Verify OTP & Confirm Payment' }}</span>

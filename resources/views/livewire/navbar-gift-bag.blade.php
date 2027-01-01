@@ -113,6 +113,12 @@
                         {{ $isAr ? 'إفراغ' : 'Clear' }}
                     </button>
                 </div>
+                @auth
+                    <a href="{{ route('cart.index') }}"
+                       class="block text-center text-[11px] font-extrabold text-sanad-primary hover:text-sanad-gold transition pt-0.5">
+                        🛒 {{ $isAr ? 'عرض صفحة سلة المشتريات الكاملة ←' : 'View Full Shopping Cart →' }}
+                    </a>
+                @endauth
             </div>
         @else
             <div class="p-6 text-center space-y-3">

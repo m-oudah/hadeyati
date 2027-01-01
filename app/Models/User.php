@@ -76,7 +76,7 @@ class User extends Authenticatable
             return 0;
         }
 
-        return (int) $this->cartItems()->where('status', CartItem::STATUS_UNPAID)->count();
+        return (int) $this->cartItems()->where('status', CartItem::STATUS_UNPAID)->sum('quantity');
     }
 
     public function walletBalanceUsd(): float

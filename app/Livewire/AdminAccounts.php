@@ -524,7 +524,7 @@ class AdminAccounts extends Component
             'governorates' => $this->showAccountModal ? Governorate::query()->orderBy('sort_order')->get() : collect(),
             'summary' => $summary,
             'statementAccount' => $statementAccount,
-            'statementRows' => $statementRows,
+            'statementRows' => $statementRows->reverse()->values(),
             'statementOpening' => $statementOpening,
             'statementTotals' => $statementTotals,
         ]);

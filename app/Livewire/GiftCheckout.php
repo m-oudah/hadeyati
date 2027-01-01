@@ -127,8 +127,13 @@ class GiftCheckout extends Component
 
         $this->packagingTypeId = PackagingType::query()
             ->where('is_active', true)
+            ->where('price_usd', '<=', 0)
             ->orderByDesc('is_default')
-            ->value('id');
+            ->value('id')
+            ?? PackagingType::query()
+                ->where('is_active', true)
+                ->orderByDesc('is_default')
+                ->value('id');
 
         if (auth()->check()) {
             $this->donorName = auth()->user()->name;
@@ -136,17 +141,25 @@ class GiftCheckout extends Component
         }
 
         if ($this->fromGiftBag) {
-            $this->customComponents = app(GiftBagService::class)->toCustomComponents();
+            $giftBag = app(GiftBagService::class);
+            $this->customComponents = $giftBag->toCustomComponents();
+
+            // Restore previously saved step & checkout inputs for /gift?from_bag=1
+            $savedProgress = $giftBag->getCheckoutProgress();
+            if ($savedProgress) {
+                $this->quantity = max(1, (int) $savedProgress['quantity']);
+                $this->restoreCheckoutStateArray($savedProgress['state'], (int) $savedProgress['current_step']);
+            }
         } else {
             $this->loadDefaultComponentsForItem();
         }
 
-        // If authenticated, resume an existing unpaid cart item or auto-save this item into customer's cart as 'unpaid'
-        if (auth()->check() && $this->itemId && \Illuminate\Support\Facades\Schema::hasTable('cart_items')) {
+        // If authenticated (and not already checking out from unified Gift Bag), resume or auto-save single item checkout into cart_items
+        if (!$this->fromGiftBag && auth()->check() && $this->itemId && \Illuminate\Support\Facades\Schema::hasTable('cart_items')) {
             $requestedCartId = request('cart_item') ? (int) request('cart_item') : null;
             $existing = null;
 
-            if (!$this->fromGiftBag && $requestedCartId) {
+            if ($requestedCartId) {
                 $existing = CartItem::query()
                     ->whereKey($requestedCartId)
                     ->where('user_id', auth()->id())
@@ -154,7 +167,7 @@ class GiftCheckout extends Component
                     ->first();
             }
 
-            if (!$this->fromGiftBag && !$existing) {
+            if (!$existing) {
                 $existing = CartItem::query()
                     ->where('user_id', auth()->id())
                     ->where('item_id', $this->itemId)
@@ -221,13 +234,20 @@ class GiftCheckout extends Component
             'packagingTypeId' => $this->packagingTypeId,
             'giftMessage' => $this->giftMessage,
             'hideSender' => $this->hideSender,
+            'donorName' => $this->donorName,
+            'donorEmail' => $this->donorEmail,
         ];
     }
 
     protected function restoreCheckoutStateFromCart(CartItem $cartItem): void
     {
         $state = is_array($cartItem->checkout_state_json) ? $cartItem->checkout_state_json : [];
+        $savedStep = (int) ($cartItem->current_step ?? 1);
+        $this->restoreCheckoutStateArray($state, $savedStep);
+    }
 
+    protected function restoreCheckoutStateArray(array $state, int $savedStep = 1): void
+    {
         if (!empty($state['fulfillmentMode']) && in_array($state['fulfillmentMode'], ['specific_recipient', 'blind_pool'], true)) {
             $this->fulfillmentMode = $state['fulfillmentMode'];
         }
@@ -256,7 +276,11 @@ class GiftCheckout extends Component
             $this->recipientAddress = (string) $state['recipientAddress'];
         }
         if (!empty($state['packagingTypeId'])) {
-            $this->packagingTypeId = (int) $state['packagingTypeId'];
+            $pkg = PackagingType::query()->whereKey((int) $state['packagingTypeId'])->where('is_active', true)->first();
+            // Only restore enabled (free) packaging types; paid custom bag is currently disabled ("Coming soon")
+            if ($pkg && (float) $pkg->price_usd <= 0) {
+                $this->packagingTypeId = $pkg->id;
+            }
         }
         if (isset($state['giftMessage'])) {
             $this->giftMessage = (string) $state['giftMessage'];
@@ -264,8 +288,13 @@ class GiftCheckout extends Component
         if (isset($state['hideSender'])) {
             $this->hideSender = (bool) $state['hideSender'];
         }
+        if (!empty($state['donorName']) && trim($this->donorName) === '') {
+            $this->donorName = (string) $state['donorName'];
+        }
+        if (!empty($state['donorEmail']) && trim($this->donorEmail) === '') {
+            $this->donorEmail = (string) $state['donorEmail'];
+        }
 
-        $savedStep = (int) ($cartItem->current_step ?? 1);
         if ($savedStep >= 1 && $savedStep <= 5) {
             if ($this->fulfillmentMode === 'blind_pool' && $savedStep === 3) {
                 $savedStep = 4;
@@ -293,8 +322,18 @@ class GiftCheckout extends Component
         session(['guest_cart_items' => $guestCart]);
     }
 
-    protected function syncActiveCartItem(): void
+    protected function syncActiveCartItem(bool $syncBagItems = false): void
     {
+        if ($this->fromGiftBag) {
+            $giftBag = app(GiftBagService::class);
+            if ($syncBagItems) {
+                $giftBag->syncFromCustomComponents($this->customComponents);
+                $this->dispatch('gift-bag-updated');
+            }
+            $giftBag->saveCheckoutProgress($this->currentStep, $this->quantity, $this->captureCheckoutState());
+            return;
+        }
+
         if (!auth()->check()) {
             $this->saveGuestCartSession();
             return;
@@ -319,11 +358,16 @@ class GiftCheckout extends Component
             $update['checkout_state_json'] = $this->captureCheckoutState();
         }
 
-        CartItem::query()
+        $cartRow = CartItem::query()
             ->whereKey($this->activeCartItemId)
             ->where('user_id', auth()->id())
             ->where('status', CartItem::STATUS_UNPAID)
-            ->update($update);
+            ->first();
+
+        if ($cartRow) {
+            // Update via Eloquent model instance so array casts encode JSON columns properly
+            $cartRow->update($update);
+        }
     }
 
     public function loadDefaultComponentsForItem(): void
@@ -382,7 +426,7 @@ class GiftCheckout extends Component
     {
         if (isset($this->customComponents[$index]) && $this->customComponents[$index]['qty'] < 20) {
             $this->customComponents[$index]['qty']++;
-            $this->syncActiveCartItem();
+            $this->syncActiveCartItem(true);
         }
     }
 
@@ -391,7 +435,7 @@ class GiftCheckout extends Component
         if (isset($this->customComponents[$index])) {
             if ($this->customComponents[$index]['qty'] > 1) {
                 $this->customComponents[$index]['qty']--;
-                $this->syncActiveCartItem();
+                $this->syncActiveCartItem(true);
             } else {
                 $this->removeComponent($index);
             }
@@ -403,7 +447,7 @@ class GiftCheckout extends Component
         if (isset($this->customComponents[$index])) {
             unset($this->customComponents[$index]);
             $this->customComponents = array_values($this->customComponents);
-            $this->syncActiveCartItem();
+            $this->syncActiveCartItem(true);
         }
     }
 
@@ -418,11 +462,12 @@ class GiftCheckout extends Component
             return;
         }
 
-        $key = 'addon-' . $addon->id;
+        $key = $this->fromGiftBag ? ('bag-' . $addon->id) : ('addon-' . $addon->id);
         foreach ($this->customComponents as $idx => $comp) {
-            if ($comp['id'] === $key) {
+            if ($comp['id'] === $key || $comp['id'] === ('bag-' . $addon->id) || $comp['id'] === ('addon-' . $addon->id)) {
                 $this->customComponents[$idx]['qty']++;
                 $this->extraAddonItemId = null;
+                $this->syncActiveCartItem(true);
                 return;
             }
         }
@@ -431,21 +476,25 @@ class GiftCheckout extends Component
             'id' => $key,
             'label_ar' => $addon->name_ar,
             'label_en' => $addon->name_en,
-            'unit_label_ar' => 'إضافة مخصصة',
-            'unit_label_en' => 'Custom Add-on',
+            'unit_label_ar' => $addon->unit_size_ar ?: 'إضافة مخصصة',
+            'unit_label_en' => $addon->unit_size_en ?: 'Custom Add-on',
             'qty' => 1,
             'unit_price_usd' => (float) $addon->price_usd,
         ];
 
         $this->extraAddonItemId = null;
-        $this->syncActiveCartItem();
+        $this->syncActiveCartItem(true);
     }
 
     public function resetComponents(): void
     {
-        $this->loadDefaultComponentsForItem();
+        if ($this->fromGiftBag) {
+            $this->customComponents = app(GiftBagService::class)->toCustomComponents();
+        } else {
+            $this->loadDefaultComponentsForItem();
+        }
         $this->errorMessage = null;
-        $this->syncActiveCartItem();
+        $this->syncActiveCartItem(true);
     }
 
     public function customBasketUnitUsd(): float
@@ -469,6 +518,17 @@ class GiftCheckout extends Component
                 : null;
         }
         $this->resetErrorBag(['recipientAddress']);
+        $this->syncActiveCartItem();
+    }
+
+    public function updatedFulfillmentMode(): void
+    {
+        $this->syncActiveCartItem();
+    }
+
+    public function updatedHideSender(): void
+    {
+        $this->syncActiveCartItem();
     }
 
     public function updatedGovernorateId(): void
@@ -480,10 +540,8 @@ class GiftCheckout extends Component
         $this->pickupPointId = ($this->deliveryOption === 'pickup' && $this->cityId)
             ? PickupPoint::query()->where('city_id', $this->cityId)->where('is_active', true)->value('id')
             : null;
-        $this->pickupPointId = ($this->deliveryOption === 'pickup' && $this->cityId)
-            ? PickupPoint::query()->where('city_id', $this->cityId)->where('is_active', true)->value('id')
-            : null;
         $this->errorMessage = null;
+        $this->syncActiveCartItem();
     }
 
     public function updatedCityId(): void
@@ -491,6 +549,7 @@ class GiftCheckout extends Component
         $this->pickupPointId = ($this->deliveryOption === 'pickup' && $this->cityId)
             ? PickupPoint::query()->where('city_id', $this->cityId)->where('is_active', true)->value('id')
             : null;
+        $this->syncActiveCartItem();
     }
 
     public function incrementQty(): void
@@ -564,15 +623,31 @@ class GiftCheckout extends Component
         }
     }
 
+    public function updatedPackagingTypeId($value): void
+    {
+        $pkg = PackagingType::query()->find($value);
+        if ($pkg && (float) $pkg->price_usd > 0) {
+            // Custom paid bag is disabled ("Coming soon") — revert to free default packaging
+            $this->packagingTypeId = PackagingType::query()
+                ->where('is_active', true)
+                ->where('price_usd', '<=', 0)
+                ->orderByDesc('is_default')
+                ->value('id');
+        }
+        $this->syncActiveCartItem();
+    }
+
     public function previousStep(): void
     {
         $this->errorMessage = null;
         if ($this->currentStep === 4 && $this->fulfillmentMode === 'blind_pool') {
             $this->currentStep = 2;
+            $this->syncActiveCartItem();
             return;
         }
         if ($this->currentStep > 1) {
             $this->currentStep--;
+            $this->syncActiveCartItem();
         }
     }
 
@@ -584,6 +659,7 @@ class GiftCheckout extends Component
         if ($step >= 1 && $step < $this->currentStep) {
             $this->errorMessage = null;
             $this->currentStep = $step;
+            $this->syncActiveCartItem();
         }
     }
 
@@ -684,7 +760,7 @@ class GiftCheckout extends Component
             return;
         }
 
-        $this->jawwalPayDemoCode = (string) random_int(100000, 999999);
+        $this->jawwalPayDemoCode = str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
         $this->jawwalPayOtpSent = true;
         $this->jawwalPayOtp = '';
     }
@@ -763,11 +839,13 @@ class GiftCheckout extends Component
             }
             if (!$this->jawwalPayOtpSent) {
                 $this->addError('jawwalPayPhone', app()->getLocale() === 'ar'
-                    ? 'يرجى الضغط على زر «إرسال رمز التحقق (OTP)» أولاً ثم إدخال الرمز المكون من 6 أرقام.'
-                    : 'Please click "Send Verification OTP" first and enter the 6-digit code.');
+                    ? 'يرجى الضغط على زر «إرسال رمز التحقق (OTP)» أولاً ثم إدخال رمز التحقق المرسل.'
+                    : 'Please click "Send Verification OTP" first and enter the verification code.');
                 return;
             }
-            if (trim($this->jawwalPayOtp) !== (string) $this->jawwalPayDemoCode) {
+            $cleanOtp = preg_replace('/\D+/', '', (string) $this->jawwalPayOtp);
+            $expectedOtp = preg_replace('/\D+/', '', (string) $this->jawwalPayDemoCode);
+            if ($cleanOtp === '' || $cleanOtp !== $expectedOtp) {
                 $this->addError('jawwalPayOtp', app()->getLocale() === 'ar'
                     ? 'رمز التحقق غير مطابق للرمز المرسل إلى محفظة جوال بي.'
                     : 'OTP code does not match the code sent to your Jawwal Pay wallet.');
@@ -943,7 +1021,7 @@ class GiftCheckout extends Component
         $freshOrder = $paidOrder->fresh(['items', 'packaging', 'governorate', 'city', 'pickupPoint', 'beneficiary']);
 
         if ($this->fromGiftBag) {
-            app(GiftBagService::class)->clear();
+            app(GiftBagService::class)->markAllPaid($freshOrder->id);
             $this->dispatch('gift-bag-updated');
         }
 

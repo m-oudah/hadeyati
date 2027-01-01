@@ -412,16 +412,91 @@
 
                     <form wire:submit.prevent="saveTransaction" class="space-y-3">
                         <div class="grid grid-cols-1 sm:grid-cols-6 gap-3">
-                            <div class="sm:col-span-6">
+                            @php
+                                $accountDropdownOptions = $allAccounts->map(fn ($opt) => [
+                                    'id' => $opt->id,
+                                    'name' => $opt->name,
+                                    'type' => $opt->shortTypeLabel($isAr),
+                                    'is_dist' => $opt->type === \App\Models\MerchantAccount::TYPE_DISTRIBUTOR,
+                                    'phone' => (string) ($opt->phone ?? ''),
+                                    'remaining' => number_format($opt->remainingBalanceNis(), 2),
+                                    'search' => mb_strtolower(implode(' ', array_filter([
+                                        $opt->name,
+                                        $opt->shortTypeLabel(true),
+                                        $opt->shortTypeLabel(false),
+                                        $opt->phone,
+                                        $opt->address,
+                                    ]))),
+                                ])->values();
+                            @endphp
+                            <div class="sm:col-span-6"
+                                 x-data="{
+                                    open: false,
+                                    q: '',
+                                    options: @js($accountDropdownOptions),
+                                    selectedId: @entangle('txAccountId'),
+                                    get filtered() {
+                                        const term = this.q.trim().toLowerCase();
+                                        if (!term) return this.options;
+                                        return this.options.filter(o => o.search.includes(term));
+                                    },
+                                    get selectedObj() {
+                                        return this.options.find(o => String(o.id) === String(this.selectedId)) || null;
+                                    },
+                                    pick(opt) {
+                                        this.selectedId = opt.id;
+                                        this.open = false;
+                                        this.q = '';
+                                    }
+                                 }"
+                                 @click.outside="open = false">
                                 <label class="block text-[11px] font-extrabold text-slate-600 mb-1">{{ $isAr ? 'التاجر / الموزع المعتمد *' : 'Merchant / Distributor *' }}</label>
-                                <select wire:model="txAccountId" required class="w-full h-10 rounded-xl border border-sanad-border bg-sanad-surface px-3 text-xs sm:text-sm font-bold text-sanad-primary focus:border-sanad-primary focus:outline-none">
-                                    <option value="">{{ $isAr ? '— اختر التاجر أو الموزع —' : '— Select Account —' }}</option>
-                                    @foreach($allAccounts as $opt)
-                                        <option value="{{ $opt->id }}">
-                                            {{ $opt->name }} ({{ $opt->shortTypeLabel($isAr) }}) — {{ $isAr ? 'المتبقي:' : 'Due:' }} ₪{{ number_format($opt->remainingBalanceNis(), 2) }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                                <div class="relative">
+                                    <button type="button"
+                                            @click="open = !open; if (open) { $nextTick(() => $refs.accSearchInput.focus()) }"
+                                            class="w-full h-10 rounded-xl border border-sanad-border bg-sanad-surface hover:border-sanad-primary px-3 text-xs sm:text-sm font-bold flex items-center justify-between gap-2 text-start transition">
+                                        <span class="truncate" :class="selectedObj ? 'text-sanad-primary' : 'text-slate-400'">
+                                            <template x-if="selectedObj">
+                                                <span x-text="`${selectedObj.is_dist ? '🏪' : '🏭'} ${selectedObj.name} (${selectedObj.type}) — {{ $isAr ? 'المتبقي:' : 'Due:' }} ₪${selectedObj.remaining}`"></span>
+                                            </template>
+                                            <template x-if="!selectedObj">
+                                                <span>{{ $isAr ? '— ابحث واختر التاجر أو الموزع —' : '— Search & Select Account —' }}</span>
+                                            </template>
+                                        </span>
+                                        <span class="text-slate-400 text-[10px] shrink-0 transition-transform" :class="open ? 'rotate-180' : ''">▾</span>
+                                    </button>
+
+                                    <div x-show="open" x-transition.opacity x-cloak
+                                         class="absolute top-full mt-1.5 inset-x-0 z-50 rounded-2xl border border-sanad-border bg-white shadow-2xl overflow-hidden">
+                                        <div class="p-2 border-b border-sanad-border bg-sanad-surface">
+                                            <input type="text"
+                                                   x-ref="accSearchInput"
+                                                   x-model="q"
+                                                   placeholder="🔍 {{ $isAr ? 'ابحث باسم التاجر أو الموزع أو رقم الجوال...' : 'Search by name, type or phone...' }}"
+                                                   class="w-full rounded-xl border border-sanad-border bg-white px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sanad-primary">
+                                        </div>
+                                        <ul class="max-h-52 overflow-y-auto divide-y divide-sanad-border/60">
+                                            <template x-for="opt in filtered" :key="opt.id">
+                                                <li>
+                                                    <button type="button"
+                                                            @click="pick(opt)"
+                                                            class="w-full px-3.5 py-2.5 text-xs flex items-center justify-between gap-2 hover:bg-sanad-primaryLight/70 transition text-start"
+                                                            :class="String(selectedId) === String(opt.id) ? 'bg-sanad-primaryLight font-black text-sanad-primary' : 'font-bold text-sanad-slate'">
+                                                        <span class="truncate">
+                                                            <span x-text="opt.is_dist ? '🏪' : '🏭'"></span>
+                                                            <span x-text="opt.name"></span>
+                                                            <span class="text-[10px] text-slate-400 ms-1" x-text="'(' + opt.type + ')'"></span>
+                                                        </span>
+                                                        <span class="ltr-num text-[11px] font-extrabold text-sanad-goldDark shrink-0" x-text="'₪' + opt.remaining"></span>
+                                                    </button>
+                                                </li>
+                                            </template>
+                                            <li x-show="filtered.length === 0" class="px-3.5 py-4 text-center text-xs text-slate-400 font-semibold">
+                                                {{ $isAr ? 'لا توجد نتائج مطابقة للبحث' : 'No matching accounts found' }}
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
                                 @error('txAccountId') <p class="text-[11px] text-red-600 font-bold mt-0.5">{{ $message }}</p> @enderror
                             </div>
 
@@ -572,13 +647,6 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-sanad-border">
-                                <tr class="bg-slate-50 font-bold text-slate-600">
-                                    <td class="px-3 py-2.5">—</td>
-                                    <td class="px-3 py-2.5">{{ $isAr ? 'رصيد افتتاحي / مرحّل' : 'Opening Balance' }}</td>
-                                    <td class="px-3 py-2.5 text-center">—</td>
-                                    <td class="px-3 py-2.5 text-center">—</td>
-                                    <td class="px-3 py-2.5 text-center font-black ltr-num">₪{{ number_format($statementOpening, 2) }}</td>
-                                </tr>
                                 @forelse($statementRows as $row)
                                     @php
                                         $tx = $row['tx'];
@@ -609,6 +677,13 @@
                                         <td colspan="5" class="px-3 py-8 text-center text-slate-400">{{ $isAr ? 'لا توجد حركات في هذه الفترة.' : 'No transactions in this period.' }}</td>
                                     </tr>
                                 @endforelse
+                                <tr class="bg-slate-50 font-bold text-slate-600">
+                                    <td class="px-3 py-2.5">—</td>
+                                    <td class="px-3 py-2.5">{{ $isAr ? 'رصيد افتتاحي / مرحّل' : 'Opening Balance' }}</td>
+                                    <td class="px-3 py-2.5 text-center">—</td>
+                                    <td class="px-3 py-2.5 text-center">—</td>
+                                    <td class="px-3 py-2.5 text-center font-black ltr-num">₪{{ number_format($statementOpening, 2) }}</td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>

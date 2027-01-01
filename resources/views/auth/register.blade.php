@@ -51,7 +51,7 @@
     <div class="h-full w-full grid grid-cols-1 lg:grid-cols-12">
         <!-- Visual Brand Side -->
         <div class="hidden lg:flex lg:col-span-6 relative bg-[#083D37] text-white flex-col justify-between p-10 overflow-hidden">
-            <img src="{{ asset('images/hero-gifting.jpg') }}?v=4" alt=""
+            <img src="{{ asset('images/org-packing-parcels.jpg') }}" alt=""
                  class="absolute inset-0 w-full h-full object-cover object-center pointer-events-none">
             <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#083D37]/80 via-[#083D37]/25 to-[#083D37]/90"></div>
 

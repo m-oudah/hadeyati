@@ -39,7 +39,7 @@
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div class="lg:col-span-6 relative reveal-scale">
                 <div class="rounded-3xl overflow-hidden border border-sanad-border shadow-xl shadow-sanad-primary/10 bg-sanad-primaryDark aspect-[4/3] relative group">
-                    <img src="{{ asset('images/store-distributor-handover.jpg') }}?v=4"
+                    <img src="{{ asset('images/store-distributor-handover.jpg') }}?v=6"
                          alt="{{ $isAr ? 'شاب فلسطيني صاحب متجر في غزة يسلّم كيساً بلاستيكياً أزرق يحتوي على مواد غذائية لزبونة بخصوصية وكرامة' : 'Young Palestinian store owner in Gaza handing a blue plastic grocery bag of food supplies to a customer with dignity' }}"
                          class="w-full h-full object-cover group-hover:scale-105 transition duration-700">
                     <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-5">
@@ -107,7 +107,7 @@
 
             <div class="lg:col-span-6 order-1 lg:order-2 reveal-scale reveal-delay-2">
                 <div class="rounded-3xl overflow-hidden border border-sanad-border shadow-lg aspect-[4/3] relative group">
-                    <img src="{{ asset('images/store-distributor-prep.jpg') }}?v=5"
+                    <img src="{{ asset('images/store-distributor-prep.jpg') }}?v=6"
                          alt="{{ $isAr ? 'صاحب سوبرماركت في غزة يجلس أمام جهاز POS وتظهر أمامه لوحة تحكم منصة هديتي' : 'Supermarket owner in Gaza seated at a POS terminal displaying the Hadeyati store dashboard' }}"
                          class="w-full h-full object-cover group-hover:scale-105 transition duration-700">
                     <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent p-4">
